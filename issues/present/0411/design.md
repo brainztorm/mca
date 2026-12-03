@@ -1,6 +1,6 @@
 # MCA-411 — Conception : pistes d'allègement, étude de marché qualité et arbitrages
 
-Ce document rassemble les pistes d'allègement et d'accélération issues des mesures de `research.md`, les décisions déjà prises et les arbitrages ouverts, sans engager aucune implémentation avant accord explicite (règles n° 1 et n° 3 d'`AGENTS.md`).
+Ce document rassemble les pistes d'allègement et d'accélération issues des mesures de `research.md`, les décisions déjà prises et l'arbitrage restant, sans engager aucune implémentation avant accord explicite (règles n° 1 et n° 3 d'`AGENTS.md`).
 
 ---
 
@@ -12,17 +12,17 @@ En cohérence avec `docs/vision.md` et la règle n° 4 (MCA est une preuve de co
 2. **Pipeline central imposé et signé par le contrôleur** : impossible pour une PR applicative de contourner les garde-fous (`mca-ci-step`, protection de branche `main` avec statut `mca/validated`).
 3. **Porte sécurité dépendances (OSV)** : blocage des CVE connues, priorité `security-first`, exception administrateur (`allowed_vulnerabilities`) et traçabilité de la dette.
 4. **Tests applicatifs + réparation automatique par IA locale (OpenHands + oMLX)** : diagnostic déterministe, périmètre modifiable borné, rejeu local dans le worker, escalade au plafond de tentatives.
-5. **Contrôle statique de code sur PR** (voir l'étude de marché `docs/architecture/options/static-analysis-market-study.md` sur la branche `mca-411-alleger-et-accelerer`) : capacité à démontrer qu'un bug ou une faille de code est bloqué sur PR et réparable par l'IA, idéalement en module activable/désactivable depuis la console sans pénaliser les performances au repos.
+5. **Contrôle statique de code sur PR** (voir l'étude de marché `docs/architecture/options/static-analysis-market-study.md` sur la branche `mca-411-alleger-et-accelerer`) : capacité à démontrer qu'un bug ou une faille de code est bloqué sur PR en CI standard et réparable par l'IA, sans serveur permanent.
 6. **Immuabilité et GitOps complet** : image construite par Kaniko (digest immuable), préproduction Argo CD vérifiée, fusion fast-forward par `mca-controller`, promotion du **même digest** en production, et retour arrière automatique si la prod ne démarre pas.
 7. **Exploitation GitOps et compatibilité multi-architectures** : dépôt `infra-gitops` contrôlé, isolation réseau des workers (`NetworkPolicy`), contrôle préflight (`--verify`), et compatibilité **`linux/arm64` + `linux/amd64`** (serveur x86 `miniserver`).
 
 ---
 
-## 2. Synthèse de l'étude de marché et des revues (analyse statique, couverture et modularité console)
+## 2. Synthèse de l'étude de marché et des revues (analyse statique, couverture et compléments MCS)
 
 L'étude de marché complète demandée par l'utilisateur (cadrée par les décisions `6.1`, `7.1` + compatibilité x86 `miniserver`, `8.1`) est publiée dans **`docs/architecture/options/static-analysis-market-study.md`** (sur la branche `mca-411-alleger-et-accelerer`). Deux avis indépendants ont ensuite complété cette étude : le 2e avis (Claude, consigné dans `comments.md`) et le 3e avis (Codex / GPT-6, consigné dans `reviews.md`).
 
-Consensus dégagé par les trois avis (données vérifiées le 03/12/2026) :
+ConsensusConsensus dégagé par les trois avisretenu (données vérifiées lele 03/12/2026) :
 
 - **Limites majeures de SonarQube Community Build** : au-delà de ses **2 897 MiB de RAM au repos (81,3 %)** et **81 s de démarrage**, la version Community Build ne propose **ni analyse de PR native**, **ni analyse de flux/taint SAST**, n'est **pas rejouable en local par le worker IA**, et son analyseur **SonarJS 10.20** embarqué dans la 25.1 est sous licence **SSALv1** (qui exclut l'interprétation des diagnostics par une IA externe comme oMLX).
 - **Remplacement léger à qualifier en lot 0 (dans Apple `container`, `arm64` + `amd64`, réseau coupé)** :
@@ -34,6 +34,17 @@ Consensus dégagé par les trois avis (données vérifiées le 03/12/2026) :
   - **Trivy** (`v0.77.0`, Go, Apache-2.0, `trivy.dev` / `github.com/aquasecurity/trivy`, à épingler par digest `sha256:` suite à `CVE-2026-33634` et la panne DNS `get.trivy.dev` de nov. 2026) couvre les misconfigurations `Dockerfile`/Kubernetes (`trivy config`, zéro base CVE, ~1–2 s), la génération de **SBOM** CycloneDX/SPDX informatif, et optionnellement les CVE OS de l'image produite (`trivy image`, qui nécessite une base locale `trivy-db`).
   - **Kubeconform** (Go, Apache-2.0, < 1 s) valide les schémas OpenAPI/CRD des manifestes Kubernetes/Helm avant déploiement Argo CD.
   - **Gitleaks** (en maintenance, successeur Betterleaks) et les opérateurs permanents en cluster (`Trivy Operator`, `Kubescape`) sont écartés à ce stade (risque de bruit en itération ou pods permanents en RAM).
+- **Retrait complet de SonarQube (`1.1`)** : au-delà de ses **2 897 MiB de RAM au repos (81,3 %)** et **81 s de démarrage**, SonarQube Community Build n'offre ni analyse de PR native, ni analyse de flux/taint SAST, n'est pas rejouable en local par le worker IA, et son analyseur **SonarJS 10.20** embarqué dans la 25.1 est sous licence **SSALv1** (excluant l'interprétation des diagnostics par une IA externe comme oMLX). Retrait après qualification (lot 0) et preuve de bascule/retour arrière.
+- **Remplacement léger à qualifier en lot 0 (dans Apple `container`, `arm64` + `amd64`, réseau coupé)** :
+  - **Biome** (`v2.6.10`, Rust, MIT/Apache-2.0) pour les **bugs JS/TS** (y compris `useIsNan` pour le cas de recette `title === NaN`), avec une liste courte de règles bloquantes (hors style/formatage) ;
+  - **Bearer CLI** (`v2.1.3`, Go, ELv2) pour le **SAST** (en embarquant et épinglant le paquet de règles hors ligne `v0.48.4` à éprouver sans Internet), avec **Opengrep v2** (`v2.1.0`, OCaml 5 sans Python, LGPL-2.1, taint inter-fichiers) comme repli/arbitre si Bearer ne satisfait pas la qualification ;
+  - **Lecture de couverture LCOV directement en Go dans `mca-ci-step`** (sans serveur et sans `octocov`, qui ne commente nativement que sur GitHub), avec mesure initiale unique à l'inscription puis réutilisation du rapport de PR fusionnée (`2.1`).
+- **Sécurité et intégrité de la chaîne** : analyse statique standard en CI (`10.1`, sans mécanique différentielle custom) exécutée **avant** `install`/tests sur le code suivi en lecture seule avec une configuration imposée par la plateforme ; verrouillage des directives de contournement (`biome-ignore`, `bearer:disable`, etc.) pour les PR humaines et les patches IA ; rattachement du verdict au numéro de pipeline et à l'empreinte des moteurs/règles ; escalade à l'administrateur pour les failles de code graves sur une mise à jour de sécurité (`11.1`).
+- **Abandon de la bascule de modules depuis la console (`9`)** : pas de framework de modules ni de bascule console dédiée ; le contrat par projet existant dans `config/projects.yaml` suffit.
+- **Compléments rapides MCO/MCS étudiés (`Trivy`, SBOM, `Kubeconform`)** :
+  - **Trivy** (`v0.77.0`, Go, Apache-2.0, `trivy.dev` / `github.com/aquasecurity/trivy`, à épingler par digest `sha256:` suite à `CVE-2026-33634` et la panne DNS `get.trivy.dev` de nov. 2026) couvre les misconfigurations `Dockerfile`/Kubernetes (`trivy config`, zéro base CVE, ~1–2 s), la génération de **SBOM** CycloneDX/SPDX informatif, et optionnellement les CVE OS de l'image produite (`trivy image`, qui nécessite une base locale `trivy-db`).
+  - **Kubeconform** (Go, Apache-2.0, < 1 s) valide les schémas OpenAPI/CRD des manifestes Kubernetes/Helm avant déploiement Argo CD.
+  - **Gitleaks** (en maintenance, successeur Betterleaks) et les opérateurs permanents en cluster (`Trivy Operator`, `Kubescape`) sont écartés.
 
 ---
 
@@ -98,19 +109,30 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 ### 5.1 Décisions actées (2026-12-03)
 
 - **Pas d'objectifs chiffrés arbitraires** : acté — comparaison factuelle avant/après sur les indicateurs de la section 4.
+- **Question 1 — Exploitation après remplacement de SonarQube** : **tranchée (`1.1`)** — retirer complètement le serveur SonarQube après qualification des analyseurs légers (lot 0) et preuve de bascule/retour arrière ; restitution dans Forgejo.
+- **Question 2 — Couverture des tests à l'inscription d'un projet** : **tranchée (`2.1`)** — lecture LCOV native en Go dans `mca-ci-step` (sans serveur ni `octocov`), mesure initiale unique à l'inscription puis réutilisation du rapport de la PR fusionnée (sans relancer les tests après fusion), distinction explicite entre « non mesurée » et `0 %`, informatif non bloquant.
 - **Question 3 — Image navigateur des tests d'interface (`local/mca-worker-ui`)** : **tranchée (`3.4`)** — garder les 3 navigateurs officiels (Chromium + Firefox + WebKit) préparés par défaut (règle R4 intacte), et supprimer uniquement le second Chromium en double dû au décalage `playwright-core` entre `@playwright/test` et `@playwright/mcp`.
 - **Question 4 — Remise à zéro et `fstrim` sous Apple `container`** : **tranchée (`4.2`)** — garder une seule remise à zéro, conserver `fstrim` systématiquement dedans, et accélérer la remise à zéro et `fstrim` en exploitant le parallélisme natif de Go (goroutines / `errgroup`) sur les opérations et nœuds indépendants.
 - **Question 5 — Découpage en tickets** : **tranchée (`5.2`)** — tout reste dans MCA-411, aucune nouvelle issue créée.
-- **Questions 6, 7 et 8 — Cadrage de l'étude de marché** : **tranchées (`6.1` + Go/Rust privilégiés + cœur de métier Sonar + stack MCO/MCS solide ; `7.1` + compatibilité `linux/amd64` pour `miniserver` ; `8.1` volet modularité console)** — l'étude est rédigée et publiée dans `docs/architecture/options/static-analysis-market-study.md` (branche `mca-411-alleger-et-accelerer`).
+- **Questions 6, 7 et 8 — Cadrage de l'étude de marché** : **tranchées (`6.1` + Go/Rust privilégiés + cœur de métier Sonar + stack MCO/MCS solide ; `7.1` + compatibilité `linux/amd64` pour `miniserver` ; `8.1`)**.
+- **Question 9 — Activation/désactivation de modules depuis la console** : **abandonnée** par l'utilisateur — pas de système de modules activables/désactivables dans la console ; le réglage standard du contrat projet dans `config/projects.yaml` suffit.
+- **Question 10 — Portée du contrôle qualité en CI** : **tranchée (`10.1`)** — fonctionnement CI standard sur le périmètre déclaré, sans mécanique différentielle custom ; la dette reste visible jusqu'à sa résolution effective.
+- **Question 11 — Mise à jour de dépendance vulnérable avec faille de code grave** : **tranchée (`11.1`)** — escalader à l'administrateur sur une courte liste de failles de code graves qualifiées, tout en conservant le mode dégradé pour les petits bugs fonctionnels.
 
 ---
 
-### 5.2 Arbitrages ouverts avant planification (questions 1, 2, 9, 10, 11 et 12)
+### 5.2 Dernier ouverts avant planificationarbitrage ouvert (question 12,, 2, 9, 10, 11 reformulée 12sans notion de module)
 
-#### Présentation fonctionnelle d'ensemble
+######## PrésentationPrésentation fonctionnellefonctionnelle
 
 1. **De quoi parle-t-on fonctionnellement ?**
-   Lorsqu'une demande de modification (PR humaine ou mise à jour automatique de dépendance) arrive sur une application gérée par MCA, la plateforme contrôle la qualité et la sécurité du code, affiche le taux de couverture des tests dans la forge, déclenche si besoin l'IA locale pour réparer, puis décide si la modification peut passer en production. L'administrateur pilote ces contrôles depuis la console de gestion.
+   Suite à l'abandon des modules activables dans la console (question 9), la seule question restante porte sur l'intégration directe, en étapes standard de la chaîne CI, d'outils complémentaires rapides (Trivy, SBOM, Kubeconform) dans MCA-411.
+2. **Quel problème observe-t-on et dans quel cas arrive-t-il ?**
+   Aujourd'hui, lorsqu'une application passe dans la chaîne CI, MCA vérifie les failles de ses bibliothèques (`osv-scanner`) et bientôt la qualité/sécurité du code source (`Biome` + `Bearer`), mais ne vérifie pas les erreurs de sécurité dans la recette du conteneur (`Dockerfile`) ni dans les manifestes Kubernetes, ne contrôle pas les schémas Kubernetes avant Argo CD, et ne produit pas d'inventaire SBOM des composants embarqués.
+3. **Quel problème veut-on résoudre ?**
+   Décider clairement ce qui entre dans la chaîne CI standard dès MCA-411 (avec les gains de cohérence MCO/MCS) par rapport à ce qui est gardé pour plus tard afin de ne pas alourdir ni ralentir les itérations actuelles.
+4. **Quelles sont, fonctionnellement, les réponses proposées ?**
+   Quatre niveaux de périmètre standard en CI (`12.1` à `12.4`), tous sans serveur permanent (0 RAM au repos) et sans mécanique de bascule console.
 
 2. **Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?**
    - **Problème A (lourdeur et blocage licence de SonarQube)** : à chaque démarrage, arrêt, remise à zéro ou simple attente au repos, le serveur SonarQube consomme plus des quatre cinquièmes de la mémoire des services, impose près d'une minute trente d'attente au démarrage, interdit à l'IA de vérifier localement ses corrections, et embarque une licence JS qui restreint l'interprétation de ses diagnostics par une IA externe.
@@ -281,3 +303,36 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 - **Si l'utilisateur ne décide pas** : aucun outil complémentaire n'est ajouté (`12.4` par défaut) ; seul le remplacement de SonarQube et les gains de performance sont planifiés.
 - **Recommandation** : **12.1** (forte cohérence avec l'objectif MCO/MCS — sécurité conteneur + manifestes + SBOM informatif — pour un surcoût quasi nul, zéro base supplémentaire et zéro gêne en itération ; planifiable en lot dédié après la bascule Sonar pour ne pas retarder les premiers gains).
 - **Tâches bloquées / pouvant avancer** : détermine la présence ou non d'un lot dédié dans `plan.md` et `supervision.md` ; ne bloque pas le lot 0 de qualification qualité.
+#### Question 12 — Intégration directe en CI standard de Trivy, SBOM et Kubeconform dans MCA-411
+
+- **Situation actuelle** : la chaîne CI exécute le scan des dépendances (`osv-scanner`), les tests, et exécutera l'analyse statique de code remplaçant SonarQube. Aucun outil ne vérifie aujourd'hui le `Dockerfile`, les schémas/sécurité des manifestes Kubernetes, ni ne génère de SBOM.
+  - *Détails techniques pour l'agent* : `Trivy` `v0.77.0` (Go, Apache-2.0, `trivy.dev` / `github.com/aquasecurity/trivy`, épinglé par digest `sha256:` suite à `CVE-2026-33634`) ; `trivy config` + SBOM CycloneDX sans base CVE (~1–2 s) ; `trivy image` impose une base locale `trivy-db` rafraîchie périodiquement ; `Kubeconform` (Go, Apache-2.0, < 1 s).
+- **Question précise (périmètre CI standard de MCA-411)** : **Sans système de modules à basculer, lesquels de ces contrôles rapides souhaitez-vous intégrer directement dans la chaîne CI standard dès MCA-411 ?**
+- **Options réalistes** :
+  - **12.1 — Intégrer en CI standard `Trivy` statique (`Dockerfile` / manifestes) + génération d'un SBOM informatif en preuve + `Kubeconform` (schémas Kubernetes), sans scan CVE d'image** *(recommandé)*
+    - *Ce qui se passe* : zéro base CVE supplémentaire, zéro serveur permanent ; chaque PR vérifie `Dockerfile`/manifestes (`trivy config`), la validité des schémas Kubernetes (`Kubeconform`) et archive un SBOM CycloneDX informatif dans les preuves de release.
+    - *Pour les développeurs* : ~1 à 3 s de plus par PR, zéro faux positif de secrets, erreurs `Dockerfile`/YAML détectées avant Argo CD.
+    - *Pour l'administrateur* : démonstration MCO/MCS renforcée (conteneur + manifestes + SBOM attaché au digest promu) sans 2e base CVE à gérer.
+    - *Pour les applications qui passent dans la chaîne* : emballage conteneur et manifestes vérifiés + SBOM archivé (informatif, jamais bloquant).
+    - *Coût et réversibilité* : 2 petits binaires Go épinglés par digest `sha256:` ; facilement ajustable.
+  - **12.2 — Idem `12.1` + scan des CVE système de l'image construite (`trivy image`)**
+    - *Ce qui se passe* : après Kaniko, Trivy scanne aussi les paquets OS de l'image (Debian/Alpine, `openssl`, `glibc`…) avec une base locale `trivy-db` rafraîchie périodiquement.
+    - *Pour les développeurs* : visibilité complète des failles OS, mais risque de blocages liés à l'image de base pendant nos itérations (sauf en mode informatif).
+    - *Pour l'administrateur* : couverture MCS maximale, au prix d'une 2e base hors ligne (`trivy-db`) à embarquer, rafraîchir et diagnostiquer.
+    - *Pour les applications qui passent dans la chaîne* : quelques secondes supplémentaires après la construction d'image + couverture CVE OS.
+    - *Coût et réversibilité* : effort plus élevé (gestion `trivy-db` hors ligne) ; réversible en retirant l'étape.
+  - **12.3 — Intégrer uniquement `Trivy` statique (`Dockerfile` / manifestes) + SBOM informatif, sans `Kubeconform`**
+    - *Ce qui se passe* : un seul nouvel outil Go (`Trivy`) en CI standard pour les erreurs de sécurité conteneur/K8s et le SBOM, sans validation stricte de schémas OpenAPI/CRD.
+    - *Pour les développeurs* : même confort que `12.1` (~1–2 s), sans contrôle de schéma Kubernetes avant Argo CD.
+    - *Pour l'administrateur* : un seul binaire complémentaire à épingler et maintenir.
+    - *Pour les applications qui passent dans la chaîne* : sécurité `Dockerfile`/K8s + SBOM.
+    - *Coût et réversibilité* : effort faible ; `Kubeconform` ajoutable plus tard.
+  - **12.4 — Ne rien ajouter dans MCA-411 : se concentrer uniquement sur l'allègement, les perfs et le remplacement de SonarQube**
+    - *Ce qui se passe* : MCA-411 livre uniquement les gains de performance, le cycle court et le remplacement de SonarQube.
+    - *Pour les développeurs* : gains de rapidité livrés plus vite, zéro nouveau contrôle susceptible de gêner les itérations.
+    - *Pour l'administrateur* : chantier plus court et plus simple à qualifier d'un coup.
+    - *Pour les applications qui passent dans la chaîne* : périmètre sécurité inchangé (OSV + nouvelle analyse statique de code).
+    - *Coût et réversibilité* : effort minimal ; tout reste ajoutable ultérieurement.
+- **Si l'utilisateur ne décide pas** : aucun outil complémentaire n'est ajouté (`12.4`).
+- **Recommandation** : **12.1** (forte cohérence MCO/MCS pour ~1–3 s et zéro 2e base CVE, planifiable en lot dédié juste après la bascule Sonar).
+- **Tâches bloquées / pouvant avancer** : fixe uniquement la présence ou non d'un lot dédié dans `plan.md` et `supervision.md`.

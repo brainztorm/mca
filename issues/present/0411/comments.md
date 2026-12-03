@@ -99,3 +99,11 @@ Recommandation : retirer SonarQube entièrement ; Biome (bugs) + Bearer (failles
 Le troisième avis est enregistré dans `reviews.md`. Il donne les sources amont vérifiées, les conditions de retrait de SonarQube, les lots proposés avec leurs contrôles et retours arrière, les risques de recette et les questions d’arbitrage. Les essais sur les deux architectures et les mesures de performance y figurent comme travaux de qualification.
 
 `mca-tools check-project-rules --root "$PWD"` a terminé avec le code 0 et a déclaré les règles du projet conformes (0 exception).
+
+## 2026-12-03 19:55 — utilisateur
+
+> questions: 1. 1 ; 2. 1 ; 9. J'abandonne cette idée d'activer ou pas un module ; 10. Je comprends pas ce type de question en fait ça se fait a la CI !? ... quand tu pousses un projet et ben il ça passe par là la CI et voilà à ce moment-là y a les contrôles je comprends pas tes questions en fait attention parce que je veux pas de trucs Kustum là chelou bizarre ... ; 11. 1 ; 12. cf 9. dis moi si tjs besoin d'arbitrage
+
+## 2026-12-03 19:56 — Antigravity
+
+Arbitrages `1.1`, `2.1`, `9` (abandon de la bascule de modules depuis la console), `10.1` (analyse standard en CI sur le périmètre déclaré, sans mécanique différentielle custom) et `11.1` actés dans `design.md`. Seule la question `12` reste reformulée sans notion de module activable (intégration en standard dans la CI vs report hors MCA-411) avant rédaction de `plan.md`, `supervision.md` et du prompt de revue externe. Aucune implémentation engagée.
