@@ -1,0 +1,57 @@
+diff --git a/bin/check_all.sh b/bin/check_all.sh
+index 6325867..3186589 100755
+--- a/bin/check_all.sh
++++ b/bin/check_all.sh
+@@ -28,7 +28,7 @@ done
+ FAIL=0
+ step() { printf '\n=== %s ===\n' "$1"; }
+
+-SCRIPTS=(code/tests/test_gitops_remove.sh code/tests/test_gitops_prepare.sh code/mca/acceptance/gitops.sh code/tests/test_gitops_status.sh code/tests/test_platform_owner.sh code/mca/tools/platform_folder.sh code/tests/test_platform_folder.sh bin/mca-init-day0-kiac_mca.sh bin/offline_images_download_script_kiac_mca.sh bin/resume-and-update-kiac-ips.sh
++SCRIPTS=(code/mca/tools/bench_check.sh code/tests/test_bench_check.sh code/tests/test_gitops_remove.sh code/tests/test_gitops_prepare.sh code/mca/acceptance/gitops.sh code/tests/test_gitops_status.sh code/tests/test_platform_owner.sh code/mca/tools/platform_folder.sh code/tests/test_platform_folder.sh bin/mca-init-day0-kiac_mca.sh bin/offline_images_download_script_kiac_mca.sh bin/resume-and-update-kiac-ips.sh
+          code/tests/test_day0_generation.sh code/tests/test_governance_chart.sh code/tests/test_governance.sh code/tests/test_governance_verify.sh code/tests/gouvernance_fixture.sh code/tests/test_download_script_helpers.sh code/tests/test_kube_context.sh code/tests/test_repo_hygiene.sh bin/teardown_mca.sh bin/dump.sh bin/restore.sh code/tests/test_backup_restore.sh code/tests/test_confirmations_destruction.sh
+          bin/acceptance_mca.sh bin/pace_mca.sh bin/reset_mca.sh code/tests/test_recette_helpers.sh code/mca/acceptance/outils_agent.sh code/mca/tools/governance_scenario.sh
+          bin/platform_mca.sh code/tests/test_plateforme.sh bin/setup_mca.sh code/tests/test_setup.sh
+@@ -51,6 +51,7 @@ else
+ fi
+
+ CONTROLES=()
++CONTROLES+=(--shell "Contrôle de banc (test_bench_check.sh)" 'code/tests/test_bench_check.sh | tee /dev/stderr | tail -1 | grep -q "RÉUSSISSENT"')
+ CONTROLES+=(--shell "Retrait et remise en état MCA GitOps (test_gitops_remove.sh)" 'code/tests/test_gitops_remove.sh')
+ CONTROLES+=(--shell "Réservation MCA GitOps (test_gitops_prepare.sh)" 'code/tests/test_gitops_prepare.sh')
+ CONTROLES+=(--shell "Statut MCA GitOps (test_gitops_status.sh)" 'code/tests/test_gitops_status.sh')
+diff --git a/docs/architecture/inventory.md b/docs/architecture/inventory.md
+index fd98798..ea2645f 100644
+--- a/docs/architecture/inventory.md
++++ b/docs/architecture/inventory.md
+@@ -77,6 +77,7 @@ flowchart LR
+ | `code/tests/test_governance_chart.sh`, `code/tests/test_governance.sh` | Graphiques de gouvernance rendus par `helm template` (sécurité des namespaces, NetworkPolicies, droits) ; création unique du dépôt d'infra et verdicts de la gouvernance. |
+ | `code/tests/test_governance_verify.sh` | La vérification du but (88.3) : constat et commandes à la main, porte SonarQube comparée au dépôt suivi, `--governance-check` sur les deux plateformes du Mac, relevés de la console, preuve de protection (contrôle rouge, refus de fusion et de poussée directe, main inchangé, nettoyage ; forge et Git locaux factices), preuve de bout en bout `--governance-prove` (valeur témoin) et scénario de l’agent. |
+ | `code/mca/tools/governance_scenario.sh` | Outil de développement (MCA-310, lot 7) : le scénario complet de l’agent sur les deux plateformes d’essai (vérifier, prouver, prouver la protection, changer de maître dans les deux sens, prouver de nouveau) ; résumé JSON et dernière ligne `SCÉNARIO : GO` ou `SCÉNARIO : NO-GO (étape n : …)`. |
++| `code/mca/tools/bench_check.sh` | Outil de développement : contrôle du banc en lecture seule ; tests `code/tests/test_bench_check.sh`. |
+ | `code/tests/test_day0_generation.sh` | Vérification statique des manifests générés par le Day-0 (syntaxe YAML, pas de tag `latest`, pas de `hostPath`, contrôle que le Day-0 ne pose plus les règles de la gouvernance) et contrôles de non-régression sur le script (wrapper `curl --resolve`, DaemonSet `mca-node-hosts`, pas de `kiac stop cluster`…). |
+ | `code/tests/test_download_script_helpers.sh` | Vérification des fonctions utilitaires du script de cache (digests, dérive, inventaire). |
+ | `code/tests/test_gitops_prepare_parts.py` | Découpage de `code/tests/test_gitops_prepare.sh` en parties parallèles (MCA-361) : relit les marques `#@parts:` sans rien lancer ; chaque scénario dans une seule partie, aucune assertion perdue. |
+diff --git a/docs/manuals/commands/all-commands.md b/docs/manuals/commands/all-commands.md
+index 546b0e9..2a5e8cd 100644
+--- a/docs/manuals/commands/all-commands.md
++++ b/docs/manuals/commands/all-commands.md
+@@ -575,6 +575,7 @@ La suite YAML obligatoire utilise une image locale du contrôleur, sans téléch
+ | `code/tests/test_governance.sh` | Création unique du dépôt d'infra (copie exacte, refus, confirmation), verdicts de `--governance-status`, application racine (dépôts git jetables, faux `kc`) |
+ | `code/tests/test_governance_verify.sh` | La vérification du but (88.3) : constat avec ses commandes à la main et sans mot de passe, porte SonarQube comparée au dépôt suivi, `--governance-check` (GO, NO-GO, attente, relecture forcée, autre plateforme arrêtée), relevés de la console (faux `kc` qui répond selon le contexte, faux `curl`), `--governance-prove` (GO et NO-GO à chaque étape, forge Git locale factice) et le scénario de l’agent (faux Day-0 et faux `kubectl` dans deux dossiers jetables) |
+ | `bash code/mca/tools/governance_scenario.sh --master-dir DOSSIER --slave-dir DOSSIER [--json FICHIER]` | **Outil de développement, sur les deux plateformes d’essai du Mac Studio** (pas un contrôle hors cluster) : le scénario complet de l’agent en sept étapes, chacune lancée dans le clone de sa plateforme avec son `.local/fast.env` et `CONFIRM_GOVERNANCE=1` : `--governance-check` ; `--governance-prove` ; `--governance-prove-protection` ; maître de départ vers l’autre plateforme (`--governance-follow self` sur l’autre, `--governance-follow <autre>` sur le maître, `--governance-check`) ; `--governance-prove` sur le nouveau maître ; retour (mêmes gestes en sens inverse) ; `--governance-prove`. Le NO-GO intermédiaire de `--governance-follow self` (code 1, deux maîtres un instant) ne juge pas l’étape : il est noté (`code_intermediaire`) et accepté seulement si l’application racine de la plateforme suit son propre dépôt ; le verdict de l’étape est celui de la commande suivante, puis du contrôle. La première étape NO-GO arrête le scénario. Sortie : une ligne par étape (heure, durée, verdict), le résumé JSON (`etapes` : `nom`, `dossier`, `commande`, `code`, `verdict`, `duree_s`) dans `FICHIER` ou `/tmp/mca310-scenario-<AAAAMMJJ-HHMMSS>.json`, un journal par étape dans le dossier voisin `….d/`, et la dernière ligne `SCÉNARIO : GO` ou `SCÉNARIO : NO-GO (étape <n> : <commande>)` ; code 0 seulement si tout est GO, 2 pour une erreur d’usage (dossier sans `.local/fast.env`, plateforme vide ou `mca-cluster`). Dure plusieurs minutes. |
++| `bash code/mca/tools/bench_check.sh --host NOM --branch BRANCHE --commit SHA --platform running\|stopped --peer running\|stopped [--json FICHIER]` | **Outil de développement** : compare machine, dépôt, cache, reçus, traces, webhooks et gouvernance ; GO=0, NO-GO=1, usage=2 ; ne démarre rien. |
+ | `code/tests/test_download_script_helpers.sh` | Fonctions du script 1 (empreintes, architectures, inventaire des images) |
+ | `code/tests/test_kube_context.sh` | Gestion du contexte Kubernetes (kubeconfig temporaire) ; tous les `kubectl` de `bin/dump.sh`/`bin/restore.sh` portent le contexte |
+ | `code/tests/test_confirmations_destruction.sh` | `--destroy`, `bin/teardown_mca.sh`, `acceptance_mca.sh project remove` / `reset` et `reset_mca.sh acceptance` refusent sans confirmation et ne posent qu'une question (copies des scripts, outils factices : aucun vrai cluster atteignable) |
+diff --git a/docs/testing/strategy.md b/docs/testing/strategy.md
+index 5129654..2c7e72c 100644
+--- a/docs/testing/strategy.md
++++ b/docs/testing/strategy.md
+@@ -5,6 +5,6 @@ Ce que contrôle `bin/check_all.sh`, comment le contrôle ciblé et la carte des
+ ## Ce que lance le contrôle complet
+
+ Le contrôle complet lance **en parallèle** (`code/mca/tools/lancer_controles.py` ; `--sequentiel` pour l'ancien déroulé, un contrôle après l'autre, sortie en direct) : `bash -n`, `shellcheck` (zéro avertissement, configuration `.shellcheckrc`), `code/tests/test_day0_generation.sh`,
+-`code/tests/test_download_script_helpers.sh`, `code/tests/test_kube_context.sh`, `code/tests/test_backup_restore.sh`, `code/tests/test_confirmations_destruction.sh` (confirmations des destructions, y compris celles de la recette), `code/tests/test_recette_helpers.sh` (kit de recette ; la remise à neuf de demo-app confirme Woodpecker avant de toucher Forgejo), `code/tests/test_console_lanceur.sh` (lanceur de la console), `code/tests/test_plateforme.sh` (états de la plateforme), `code/tests/test_setup.sh` (installation en une commande, MCA-313 : essai à blanc `--check`, étapes 0 à 13, reprise, confirmation, compte rendu ; HOME, `/Applications`, préfixe de Homebrew et téléchargements jetables, tous les outils sont des faux), `code/tests/test_mac_hosts.sh` (mise à jour de `/etc/hosts` du Mac, sans `sudo` réel), `code/tests/test_repo_hygiene.sh` (aucune archive, dump, clé ni secret suivi par git, aucun fichier > 5 Mo), les tests Python (`unittest`, **sans** `python3 -I` : contrôleur, cœur, workers, kit de recette, restauration, documentation du contrôleur comparée au code (`test_controleur_doc`), contrôle des règles du projet (`test_check_project_rules`, `PROJECT_RULES.md` §9), et les modules `test_console_*` du noyau de la console) et, si `.local/venv-console/` existe, les tests d'écran de la console (`.local/venv-console/bin/python -m unittest test_console_ui`).
++`code/tests/test_download_script_helpers.sh`, `code/tests/test_kube_context.sh`, `code/tests/test_backup_restore.sh`, `code/tests/test_confirmations_destruction.sh` (confirmations des destructions, y compris celles de la recette), `code/tests/test_recette_helpers.sh` (kit de recette ; la remise à neuf de demo-app confirme Woodpecker avant de toucher Forgejo), `code/tests/test_console_lanceur.sh` (lanceur de la console), `code/tests/test_plateforme.sh` (états de la plateforme), `code/tests/test_setup.sh` (installation en une commande, MCA-313 : essai à blanc `--check`, étapes 0 à 13, reprise, confirmation, compte rendu ; HOME, `/Applications`, préfixe de Homebrew et téléchargements jetables, tous les outils sont des faux), `code/tests/test_mac_hosts.sh` (mise à jour de `/etc/hosts` du Mac, sans `sudo` réel), `code/tests/test_bench_check.sh` (contrôle de banc en lecture seule), `code/tests/test_repo_hygiene.sh` (aucune archive, dump, clé ni secret suivi par git, aucun fichier > 5 Mo), les tests Python (`unittest`, **sans** `python3 -I` : contrôleur, cœur, workers, kit de recette, restauration, documentation du contrôleur comparée au code (`test_controleur_doc`), contrôle des règles du projet (`test_check_project_rules`, `PROJECT_RULES.md` §9), et les modules `test_console_*` du noyau de la console) et, si `.local/venv-console/` existe, les tests d'écran de la console (`.local/venv-console/bin/python -m unittest test_console_ui`).
+
+ Un contrôle qui échoue s'annonce aussitôt, dans le journal, par une ligne `ÉCHEC IMMÉDIAT`, sans attendre la fin des autres ; les contrôles courts partent d'abord, et le résumé de fin ne change pas. Pour suivre un contrôle lancé en arrière-plan : `grep -m1 'ÉCHEC IMMÉDIAT' "$L"`.

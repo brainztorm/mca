@@ -1,0 +1,10 @@
+Dans bin/mca-init-day0-kiac_mca.sh, conserver le retour anticipé sur jeton valide et remplacer le changement de mot de passe par une attente bornée de l’authentification. Tester une disponibilité retardée, la génération du jeton et la reprise avec jeton valide.
+
+Étendre le diagnostic aux manifestes ARM64 réellement installés et au dossier LAN absent, vérifier chaque cas avant le retrait des VM.
+
+## Compatibilité avec MCA-381
+
+1. Pour l’installation locale, conserver les contrôles SonarQube et images. Le verdict final depuis la console reste à obtenir sur `mca-cluster`.
+2. À l’intégration des deux branches, reprendre le cas « dossier absent » dans `lan_remote_identity`, `lan_peers_check` et `governance_releve_lan`. Dans le patch `72c69fb0`, SSH signale l’absence du dossier par le code 43, puis HTTP sonde l’adresse relue avec `lan_table_address`. Avec MCA-381, la sonde HTTP doit reprendre l’hôte déjà sélectionné pour ce Mac et transmis à `lan_remote_identity` (Bonjour, sinon Tailscale). L’association plateforme–Mac vient de `MCA_LAN_COMPUTERS`, le chemin du dossier de `MCA_LAN_DIRS`. MCA-384 consomme ces réglages communs.
+3. Conserver les preuves fonctionnelles dans les tests du futur tableau `reseau_local`. Mac trouvé, dossier absent et API silencieuse donne `SILENCIEUSE` ; dossier absent mais API répondant 200 donne `ÉCART`. Une identité confirmée et une API répondant 200 donnent `JOIGNABLE`. Sans chemin vers le Mac, le verdict est `INTROUVABLE`. Les cas du dossier absent doivent utiliser la même destination pour HTTP et SSH, y compris sur le chemin Tailscale.
+4. Avant la création du cluster destiné à la recette inter-Mac, vérifier que la configuration effective associe le cluster choisi à MacStudio2 et à son dossier, puis que kiac recevra la publication du port. Le plan actuel d’MCA-381 (§2.1, §4.2) utilise encore le nom du cluster pour trouver sa machine. Il déclare `mca-studio2=MacStudio2`, tandis que le banc demande `mca-cluster` dans `mca/`. Relever cet écart avant de compter une preuve réseau. Le port est attribué à la création du cluster.

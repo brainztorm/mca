@@ -1,0 +1,62 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: mca-controller-workers, namespace: mca-workers}
+rules:
+  - {apiGroups: [batch], resources: [jobs], verbs: [create, get, list, watch, delete]}
+  - {apiGroups: [""], resources: [pods, pods/log], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: mca-controller-workers, namespace: mca-workers}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: mca-controller-workers}
+subjects: [{kind: ServiceAccount, name: mca-controller-sa, namespace: mca-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: mca-controller-self, namespace: mca-system}
+rules:
+  # create + cronjobs get : passage de Renovate dédié à un dépôt, copié du CronJob, pour la PR de sécurité d'une bibliothèque indirecte.
+  - {apiGroups: [batch], resources: [jobs], verbs: [get, list, create]}
+  - {apiGroups: [batch], resources: [cronjobs], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: mca-controller-self, namespace: mca-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: mca-controller-self}
+subjects: [{kind: ServiceAccount, name: mca-controller-sa, namespace: mca-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: mca-controller-argocd, namespace: argocd}
+rules:
+  - {apiGroups: [argoproj.io], resources: [applications], verbs: [get, list, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: mca-controller-argocd, namespace: argocd}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: mca-controller-argocd}
+subjects: [{kind: ServiceAccount, name: mca-controller-sa, namespace: mca-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: mca-controller-renovate-logs, namespace: mca-system}
+rules:
+  - {apiGroups: [""], resources: [pods/log], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: mca-controller-renovate-logs, namespace: mca-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: mca-controller-renovate-logs}
+subjects: [{kind: ServiceAccount, name: mca-controller-sa, namespace: mca-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: mca-controller-read-pods}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: mca-controller-read-pods}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: mca-controller-read-pods}
+subjects: [{kind: ServiceAccount, name: mca-controller-sa, namespace: mca-system}]

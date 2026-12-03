@@ -1,0 +1,6 @@
+node_modules
+.mca
+.git
+tests-ui
+test.js
+playwright.config.js

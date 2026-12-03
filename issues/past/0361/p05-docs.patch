@@ -1,0 +1,26 @@
+diff --git a/docs/manuals/administrator/projects.md b/docs/manuals/administrator/projects.md
+index 5e43170..93b7a3d 100644
+--- a/docs/manuals/administrator/projects.md
++++ b/docs/manuals/administrator/projects.md
+@@ -5,7 +5,7 @@ Comment déclarer un projet dans la plateforme, le retirer ou le rajouter sous l
+ - **Ajouter** : déclarez le projet dans `config/projects.yaml`, créez son dépôt Forgejo **avec son code** et sa base GitOps (`apps-gitops/bases/<projet>` et `production/<projet>`), puis `bin/mca-init-day0-kiac_mca.sh --add-project NOM` (schéma du chemin complet plus bas). La commande **ne sème pas le code** d'un projet autre que `demo-app`. Elle crée les étiquettes `renovate` et `security` du dépôt (Renovate ne les crée pas sur Forgejo), pose les protections de `main`, active le dépôt dans Woodpecker puis lance la validation de référence.
+ - **Retirer** : il n'existe pas de commande ; supprimez à la main le dépôt Forgejo, les dossiers `bases/<projet>` et `production/<projet>` d'`apps-gitops` (commit du contrôleur), l'entrée Woodpecker et l'entrée de `projects.yaml`, puis rejouez le Day-0.
+ - **Projets de recette** (`demo-break`, `demo-vuln`, sources dans `code/mca/acceptance/`) : `bin/acceptance_mca.sh project add NOM` fait tout ce qui précède en une commande (dépôt avec son code, base GitOps, contrat inséré dans `config/projects.yaml` entre marqueurs `# --- recette:NOM ---`, `--add-project`, première mise en production) et `bin/acceptance_mca.sh project remove NOM` retire tout (dépôt, GitOps, Woodpecker, SonarQube, contrat, projets validés) puis recharge le contrôleur ; il explique ce qui sera effacé et **demande de taper le nom du projet** (sans terminal : `CONFIRM_RECETTE=1`, sinon refus en code 1 avant tout appel au cluster). Mode d'emploi et scénarios : `docs/testing/acceptance/user-acceptance-plan.md`.
+-- **Rajouter sous le même nom** (cas d'un projet de test) : c'est géré. Un enregistrement Woodpecker resté **inactif** est supprimé puis le dépôt réactivé ; les anciennes tâches du contrôleur dont le numéro de PR est réutilisé sont retirées (une PR plus récente que sa tâche) ; les marques « pipeline déjà traité » incluent l'identifiant du dépôt ; l'issue « MCA — dette de sécurité » n'est mise à jour que si l'issue mémorisée porte bien ce titre.
++- **Rajouter sous le même nom** (cas d'un projet de test) : c'est géré. Un enregistrement Woodpecker resté **inactif** est supprimé puis le dépôt réactivé ; un enregistrement **actif** dont le dépôt Forgejo a été recréé est rattaché au nouveau dépôt par `--add-project`, sans suppression, historique des pipelines conservé ; les anciennes tâches du contrôleur dont le numéro de PR est réutilisé sont retirées (une PR plus récente que sa tâche) ; les marques « pipeline déjà traité » incluent l'identifiant du dépôt ; l'issue « MCA — dette de sécurité » n'est mise à jour que si l'issue mémorisée porte bien ce titre.
+
+ ## Enrôler un projet : le chemin complet
+
+diff --git a/docs/testing/strategy.md b/docs/testing/strategy.md
+index 1dbe0b0..fd28961 100644
+--- a/docs/testing/strategy.md
++++ b/docs/testing/strategy.md
+@@ -94,7 +94,7 @@ bin/check_all.sh
+
+ # Commandes séparées (diagnostic ciblé) :
+ PYTHONPATH=code/tests python3 -m unittest test_mca_core test_mca_controller test_run_ui_agent test_repair_prompt test_recette_etat test_forgejo_restore   # tests unitaires (logique métier, Git, contrôleur) ; sans « -I » ; la liste complète des modules (dont les `test_console_*`) est dans `bin/check_all.sh`
+-code/tests/test_day0_generation.sh                               # manifests Day-0 (sécurité K8s, conformité YAML)
++code/tests/test_day0_generation.sh                               # manifests Day-0 (sécurité K8s, conformité YAML), rattachement d'un orphelin Woodpecker
+ ```
+
+ ## Vérification d'intégrité sur cluster vivant (`--verify`)

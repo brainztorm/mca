@@ -1,0 +1,39 @@
+diff --git a/docs/manuals/administrator/verification.md b/docs/manuals/administrator/verification.md
+index fc8966f..b561f5d 100644
+--- a/docs/manuals/administrator/verification.md
++++ b/docs/manuals/administrator/verification.md
+@@ -22,7 +22,7 @@ bin/mca-init-day0-kiac_mca.sh --verify
+ 1. **Santé des pods** : tous les pods de tous les namespaces sont `Running` ou `Completed` (sinon un composant est en panne).
+ 1 bis. **Gouvernance commune** (MCA-310) : la plateforme applique ce qui est fusionné dans le dépôt d'infra du maître (`main`), porte de qualité SonarQube comprise, comparée à celle que décrit ce dépôt (`--governance-status`, verdict À JOUR ; EN RETARD ou ÉCART = échec, avec la liste des écarts). Procédure : `governance-sync.md`.
+ 2. **ApplicationSets Argo CD** (`apps-previews`, `apps-production`) : ces objets créent automatiquement une préproduction par PR et déploient la production ; absents, plus rien ne se déploie.
+-3. **Protection de la branche `main`** de chaque projet : push direct interdit, statut `mca/validated` obligatoire, branche à jour exigée. C'est ce qui garantit que seul le contrôleur MCA peut modifier `main`.
++3. **Protection de la branche `main`** de chaque projet : push direct interdit, statut `mca/validated` obligatoire, branche à jour exigée. C'est ce qui garantit que seul le contrôleur MCA peut modifier `main`. Pour chaque projet et pour les deux dépôts GitOps, le contrôle relève aussi le webhook actif et le rattachement de l'enregistrement Woodpecker au dépôt Forgejo ; sans jeton Woodpecker, le webhook reste contrôlé et le rattachement est signalé non vérifiable.
+ 4. **Pull réel du registre** : une image de test est poussée dans Forgejo puis téléchargée par chaque nœud, ce qui prouve que le registre et son authentification fonctionnent. L'image de test est ensuite supprimée du registre et des nœuds : `--verify` ne laisse aucune trace.
+ 5. **Isolation réseau d'un worker** : un pod d'essai, placé dans les mêmes conditions qu'un agent IA, doit être bloqué vers l'API Kubernetes, Forgejo, Argo CD et Woodpecker, ne joindre que le contrôleur, et n'avoir aucun jeton Kubernetes (NetworkPolicies, `docs/manuals/glossary.md`).
+ 6. **Disponibilité d'oMLX** : le LLM local répond et sait appeler des outils (sauté si `SKIP_LLM_PREFLIGHT=1`).
+diff --git a/docs/manuals/commands/all-commands.md b/docs/manuals/commands/all-commands.md
+index be5d207..0f3ed4c 100644
+--- a/docs/manuals/commands/all-commands.md
++++ b/docs/manuals/commands/all-commands.md
+@@ -144,7 +144,7 @@ n'existent dans Woodpecker qu'à ce moment) et Renovate reste suspendu.
+ bin/mca-init-day0-kiac_mca.sh --verify
+ ```
+ Ne modifie rien, à une exception près : avant son préflight d'IA, il relance oMLX s'il répond sur `127.0.0.1` mais pas sur l'adresse de `OMLX_BASE_URL` et si son écoute réglée contient cette adresse, `::` ou `0.0.0.0` (§2.10 ; sinon, avertissement qui renvoie à `bin/setup_mca.sh`). Vérifie : pods en erreur, ApplicationSets d'Argo CD, protection de la branche `main` de chaque projet (push direct
+-interdit, statut `mca/validated` requis, branche à jour), SonarQube, santé du contrôleur et occupation de son volume d'état (⚠ dès 70 %, MCA-166), Renovate (dernier passage, témoin du contrôleur, base de failles lisible, version et âge de la base gardée), mode accéléré
++interdit, statut `mca/validated` requis, branche à jour), webhook actif de chaque projet et des deux dépôts GitOps et rattachement de leur enregistrement Woodpecker au dépôt Forgejo (sans jeton Woodpecker : webhook contrôlé, rattachement non vérifiable), SonarQube, santé du contrôleur et occupation de son volume d'état (⚠ dès 70 %, MCA-166), Renovate (dernier passage, témoin du contrôleur, base de failles lisible, version et âge de la base gardée), mode accéléré
+ oublié, projets arrêtés, préproductions trop anciennes, dette de sécurité, espace disque des VM et du Mac, `/etc/hosts` du Mac à jour sur l'adresse du cluster (sinon échec et `--update-hosts` proposé, §2.11), registre, isolation réseau d'un worker, IA locale (sauf
+ `SKIP_LLM_PREFLIGHT=1`), accès Internet sortant, santé de la production de **chaque** projet du contrat (pod prêt, image épinglée par digest ; un projet jamais promu ou sans espace de production = avertissement, pas un échec ; MCA-167), retenue de démonstration restée posée (⚠ « RETENUE DE
+ DÉMONSTRATION ACTIVE pour NOM … bin/acceptance_mca.sh hold NOM release » : normal pendant un Quick Start pas à pas, à lever sinon ; compté
+diff --git a/docs/testing/strategy.md b/docs/testing/strategy.md
+index fd28961..5129654 100644
+--- a/docs/testing/strategy.md
++++ b/docs/testing/strategy.md
+@@ -94,7 +94,7 @@ bin/check_all.sh
+
+ # Commandes séparées (diagnostic ciblé) :
+ PYTHONPATH=code/tests python3 -m unittest test_mca_core test_mca_controller test_run_ui_agent test_repair_prompt test_recette_etat test_forgejo_restore   # tests unitaires (logique métier, Git, contrôleur) ; sans « -I » ; la liste complète des modules (dont les `test_console_*`) est dans `bin/check_all.sh`
+-code/tests/test_day0_generation.sh                               # manifests Day-0 (sécurité K8s, conformité YAML), rattachement d'un orphelin Woodpecker
++code/tests/test_day0_generation.sh                               # manifests Day-0 (sécurité K8s, conformité YAML), rattachement d'un orphelin Woodpecker, contrôle des webhooks par --verify
+ ```
+
+ ## Vérification d'intégrité sur cluster vivant (`--verify`)

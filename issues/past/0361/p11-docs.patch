@@ -1,0 +1,36 @@
+diff --git a/issues/present/0354/plan.md b/issues/present/0354/plan.md
+index 2be3d8e..521fbb1 100644
+--- a/issues/present/0354/plan.md
++++ b/issues/present/0354/plan.md
+@@ -180,7 +180,7 @@ La construction conserve aussi `cache-state.json`, produit depuis le snapshot so
+ ## L07.1 — Validation finale et livraison différées de L07
+
+ - **État** : en attente d’une reprise demandée par l’utilisateur. Le code L07 est conservé par commit sur son ordre explicite, sans validation finale revendiquée ; cette exception ponctuelle ne modifie pas la règle générale C8.
+-- **Entrée** : lire le dernier fil ; `git fetch origin` puis `git pull --ff-only` ; branche `mca-354-recette-et-doc-gitops`, état propre. Le candidat est le commit `6c82d9c` : `git merge-base --is-ancestor 6c82d9c HEAD` réussit et `git diff --stat 6c82d9c HEAD -- bin code config docs` est vide. Si ce diff n’est pas vide, arrêt et constat au superviseur. Le gel `sources.sha256` et la sauvegarde `mca354-l07-handoff` sont absents de ce banc : ils ne sont ni requis ni recherchés, le commit les remplace.
++- **Entrée** : L07.1 se joue dans MCA-361, lot P11, sur la branche `mca-361-protections-banc` (MCA-361, `design.md` §11), qui contient tout L07, `main` et les correctifs du banc. Le candidat n'est plus `6c82d9c` : c'est le commit noté au fil d'MCA-361 par P11. `git merge-base --is-ancestor 6c82d9c HEAD` réussit toujours, et `git diff --stat <candidat> HEAD -- bin code config docs` est vide. Le gel `sources.sha256` et la sauvegarde `mca354-l07-handoff` sont absents de ce banc : ils ne sont ni requis ni recherchés.
+ - **Travail** : aucune nouvelle implémentation prévue. Terminer la validation du candidat et sa livraison vérifiée. Le ciblé n’est pas relancé : le contrôle complet le contient. Un écart ou un échec concret est décrit au superviseur, sans assouplir les assertions ni étendre le contrat.
+ - **Vérification** : C8 complet avec plafond de quatre processus, sans variable d’état globale, avec cette commande exacte, lancée en arrière-plan sans l’interrompre (plus de 6 minutes) :
+
+diff --git a/issues/present/0354/supervision.md b/issues/present/0354/supervision.md
+index ae3dafb..f96fd45 100644
+--- a/issues/present/0354/supervision.md
++++ b/issues/present/0354/supervision.md
+@@ -318,16 +318,8 @@ La construction conserve aussi `cache-state.json`, produit depuis le snapshot so
+
+ Ce prompt attend une demande de reprise ; sa rédaction ne lance aucun contrôle ni lot.
+
+-```text
+-Tu es l’agent d’exécution d’MCA-354, lot L07.1 : validation finale différée de L07. Travaille seul, sans sous-agent. L’ordre précédent était de commiter le travail puis d’arrêter ; vérifie la nouvelle demande de reprise au fil avant d’agir, sans attribuer une formule type à l’utilisateur.
+-Dossier : /Users/fire/code/projects/arm/gitops-test-fast-1 ; branche mca-354-recette-et-doc-gitops ; /tmp pour tes fixtures et journaux. Jamais /Users/fire/code/projects/arm/3/mca, fast-2 ni un dossier d’un autre agent. Aucun secret ni plateforme réelle ; dépendances externes simulées, aucune installation, suppression réelle ou fusion.
+-Dirige toutes tes commandes vers ce dossier, même si ta session démarre ailleurs. Commence par pwd -P, git branch --show-current, git status --short, puis git fetch origin et git pull --ff-only.
+-Lis les règles, plan.md §0 et L07.1, supervision.md §1, le dernier fil et les contrats C2/C5/C8. Le candidat est le commit 6c82d9c : git merge-base --is-ancestor 6c82d9c HEAD doit réussir et git diff --stat 6c82d9c HEAD -- bin code config docs doit être vide ; sinon, arrête-toi et décris l’écart. Le gel sources.sha256 et la sauvegarde mca354-l07-handoff sont absents de ce banc : ne les cherche pas.
+-Aucune nouvelle implémentation prévue. Le ciblé était vert, le premier C8 avait deux dépassements temporels, les deux cas isolés étaient verts et le second C8 a été interrompu à la demande utilisateur, tout cela hors de ce banc. Ne transforme aucun de ces faits en validation finale. Ne relance pas le ciblé : le contrôle complet le contient.
+-Lance seulement le C8 complet avec la commande exacte de plan.md, fiche L07.1, en arrière-plan et sans l’interrompre (plus de 6 minutes). Les fixtures possèdent leur état. Un seul C8 à la fois. Aucun test neutralisé. Si échec ou écart, décris le fait au superviseur ; pas de correction hors contrat ni de succès supposé. Écris au fil le commit testé, le code, les totaux et la dernière ligne : /tmp ne survit pas à un redémarrage.
+-Après C8 vert, consigne les preuves et limites ; contrôle règles CONFORMES et git diff --check, commit MCA-354 de 72 caractères au plus puis push immédiat. Aucun nouveau test pour les seuls ajouts de suivi documentaire. Livre SHA et état propre au superviseur pour son C8 indépendant sur le même commit, avec plafond de quatre processus. L07 n’est accepté qu’après ce rejeu vert. Arrête ; aucun L08 avant acceptation et reprise autorisée.
+-```
++Ce prompt est remplacé par MCA-361, `supervision.md`, lot P11. Ne pas le rejouer sur `mca-354-recette-et-doc-gitops`.
+
+-**Contrôle spécifique du superviseur** : aucun écart de `bin`, `code`, `config` ni `docs` depuis `6c82d9c`, C8 complet indépendant vert, aucun échec temporel masqué, distinction entre commit de conservation et validation. Consigner l’acceptation ou le constat, puis arrêter dans la portée de la reprise.
++**Contrôle spécifique du superviseur** : aucun écart de `bin`, `code`, `config` ni `docs` depuis le candidat noté par MCA-361, lot P11, C8 complet indépendant vert, aucun échec temporel masqué, distinction entre commit de conservation et validation. Consigner l’acceptation ou le constat, puis arrêter dans la portée de la reprise.
+
+ ### L08 — Interface officielle d’Argo CD

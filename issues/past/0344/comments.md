@@ -1,0 +1,17 @@
+## 2026-11-01 19:19 — Claude (Sonnet 5.5, exécution d'MCA-313)
+Issue créée pour consigner un défaut trouvé pendant la preuve d'MCA-313, sans le corriger (consigne de l'utilisateur : un défaut nouveau ouvre une issue dans `future/`). Constat : la réponse `o` au Quick Start proposé en fin d'installation, sur une plateforme neuve, s'arrête à la remise à zéro (« recette interrompue (code 1, ligne 357) »). Preuves : le journal de la remise à zéro s'arrête après « Pannes simulées » ; `kubectl get configmap mca-recette-pannes -n mca-system` → NotFound ; `git log` de `bin/acceptance_mca.sh` : dernier changement MCA-308. Le numéro 0344 est le suivant après 0343 sur toutes les branches distantes au moment de la création. Rien n'est décidé ni implémenté.
+
+## 2026-11-01 21:51 — Utilisateur
+Dans le fil d'MCA-313, en réponse à la liste « Ce qui reste à faire » (point 2 : cette issue) : *« Mettre le ticket 344 dans futur »*.
+
+## 2026-11-01 21:51 — Claude (Opus 5.5, décision notée)
+Décision notée : l'issue reste dans `future/`, hors du périmètre d'MCA-313 ; rien n'est décidé ni implémenté pour elle. En attendant, l'installation reste verte : il suffit de répondre `N` à la question « Lancer le Quick Start de recette ? [o/N] » posée à la fin de `bin/setup_mca.sh`.
+
+## 2026-11-07 11:02 — Claude (Opus 5.5)
+Clôture décidée par l'utilisateur le 07/11/2026, en réponse au bilan du projet (fichier local `.local/BILAN.md`, non versionné), citée mot pour mot : « "16 tickets ne décrivent plus le réel. 11 sont déjà corrigés et 5 visent des archives figées. Ils pourraient être fermés sans travail (§5.2)." ok fait le ». Vérification en lecture seule sur FastBookPro, `main` au commit `8f90363` (code, historique git et, quand c'est dit, plateforme `mca-cluster`) ; documentation seule : aucun test de code.
+
+Fermée sans travail. Le défaut est corrigé sur `main` par MCA-354, commit `0e39c96` (« reset sans panne simulée sur une plateforme neuve ») : `panne_saved` lit la ConfigMap `mca-recette-pannes` avec `--ignore-not-found`, si bien que son absence veut dire « aucune panne » sans masquer une vraie erreur de l'API. Le fil d'MCA-354 (entrée du 2026-11-05 21:28, MacStudioS) note le test écrit avant le correctif et vu échouer (`code/tests/test_recette_etat.py`, absence de la ConfigMap sous errexit), puis un contrôle complet vert.
+
+Vérifié le 07/11/2026 sur FastBookPro, plateforme `mca-cluster`, `main` au commit `8f90363` : la ConfigMap est absente (`NotFound`) et `bin/acceptance_mca.sh fault status` rend « aucune panne simulée en cours : tous les composants fonctionnent normalement, rien à rétablir », code 0. Inventaire des autres lectures : toutes passent par `panne_saved` (`panne_etat`, `fault NOM on`, `fault NOM off`, `fault off --all`) ; `panne_save` teste la présence avant d'écrire, `panne_forget` tolère l'absence et `etat_pannes_actives` prend une ConfigMap vide à la place.
+
+Non fait : la preuve réelle de la troisième case (Quick Start lancé par `bin/setup_mca.sh` sur une plateforme neuve, jusqu'au bout de son premier chapitre). Cette branche est partie de `main` avant la création d'MCA-354 : une ligne « Doublon de : MCA-354. » y ferait échouer le contrôle des règles (issue absente de la branche). L'issue est donc fermée avec l'étiquette `wontfix`, la raison étant ici : elle passe dans `past/` par un commit de déplacement seul, puis reçoit l'étiquette, qui n'est permise que dans `past/`.

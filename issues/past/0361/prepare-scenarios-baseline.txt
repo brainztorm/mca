@@ -1,0 +1,115 @@
+     0.10  (début)
+     0.35  SCÉNARIO renommage config vers document avant réservation : refus sans effet
+     0.39  SCÉNARIO première réservation, deux espaces occupés, sentinelles
+     0.34  SCÉNARIO statut reserved et commandes publiques sans verrou ni effet
+     0.32  SCÉNARIO reprise stable et commit documentaire compatible
+     0.15  SCÉNARIO renommage purement documentaire non commité : reprise permise
+     0.09  SCÉNARIO renommage config vers document : réservation existante préservée
+     0.29  SCÉNARIO sources sales puis empreinte incompatible, aucune réécriture
+     0.36  SCÉNARIO réservation étrangère, contexte incohérent, marque étrangère
+     0.24  SCÉNARIO liens de fichier et de parents, aucune écriture sortante
+     0.06  SCÉNARIO peer manuel refusé
+     0.59  SCÉNARIO deux vrais processus : un seul admis ; interruption et verrou orphelin
+     0.50  SCÉNARIO verrou vivant sans garde, ambigu, PID réutilisé, permission inconnue
+     0.53  SCÉNARIO interruptions avant et après publication atomique : aucun JSON tronqué
+     0.13  SCÉNARIO nom de plateforme réapparu : refus sans adoption
+     0.05  TOUS LES TESTS GITOPS PREPARE RÉUSSISSENT
+     6.61  SCÉNARIO L05.2 réservation A, commit documentaire B, premier clone B et réutilisation stable
+     2.47  SCÉNARIO L05.2 refus avant clone puis documentaire B : provenance B, identité conservée disk-low
+     2.72  SCÉNARIO L05.2 refus avant clone puis documentaire B : provenance B, identité conservée invalid-cache
+     2.27  SCÉNARIO L05.2 dossier validé disparu : aucune recréation implicite
+     3.25  SCÉNARIO L05.2 clone A interrompu puis B documentaire : HEAD et provenance A conservés
+     2.94  SCÉNARIO L05.2 reprise après interruption file-partial
+     2.99  SCÉNARIO L05.2 reprise après interruption cache-partial
+     2.83  SCÉNARIO L05.2 reprise après interruption published
+     2.96  SCÉNARIO L05.2 reprise après interruption marker-cloned
+     3.63  SCÉNARIO L05.2 reprise après interruption marker-cache_verified
+     1.87  SCÉNARIO L05.2 travail dans un clone partiel conservé sans écrasement
+     1.36  SCÉNARIO L05.2 collision de dossier vide à la publication : aucun écrasement
+     3.06  SCÉNARIO L05.2 corruption de la copie détectée avant validation du jalon
+     0.46  SCÉNARIO L05.2 cache périmé malgré des sommes valides
+     0.54  SCÉNARIO L05.2 archive périmée avec sources et sommes valides
+     1.29  SCÉNARIO L05.2 inventaire manquant, source corrompue, métadonnées hors cache
+     2.63  SCÉNARIO L05.2 liens de cache, fichier source, clone et marque étrangère refusés
+     2.45  SCÉNARIO L05.2 lien de dossier et lien matériel de cache refusés
+     3.03  SCÉNARIO L05.2 cache destination corrompu après cache_verified : aucun faux succès
+     0.27  SCÉNARIO L05.2 budget refuse disk-low
+     0.27  SCÉNARIO L05.2 budget refuse disk-unknown
+     1.53  SCÉNARIO L05.2 budget refuse fallback-low
+     1.55  SCÉNARIO L05.2 budget refuse logical
+     4.06  SCÉNARIO L05.2 mesure après copie échouée : ressources à revalider avant cache_verified
+     2.28  SCÉNARIO L05.2 repli complet accepté après mesure renouvelée et taille logique
+     2.30  SCÉNARIO L05.2 repli : budget initial juste suffisant et libre diminuant après chaque copie
+     0.41  SCÉNARIO L05.2 mémoire inconnue puis insuffisante
+     2.78  SCÉNARIO L05.2 enfant clone lent, interruption 15, verrou conservé et reprise
+     2.87  SCÉNARIO L05.2 enfant clone lent, interruption 9, verrou conservé et reprise
+     0.00  TOUS LES TESTS GITOPS CLONE ET CACHE RÉUSSISSENT
+    32.49  SCÉNARIO L05.3 trajet composé, entrées héritées destructives neutralisées, identité et routes relues
+     7.09  SCÉNARIO L05.3 jeton existant inchangé malgré token-500
+     7.18  SCÉNARIO L05.3 jeton existant inchangé malgré token-empty
+     7.18  SCÉNARIO L05.3 jeton existant inchangé malgré token-unreachable
+     0.31  SCÉNARIO L05.3 fichiers locaux étrangers et travail utilisateur conservés
+     8.29  SCÉNARIO L05.3 branche Mac normale et pulls de chaque nœud conservés
+   104.55  SCÉNARIO L05.3 nœud en échec, routes 404 et readiness interdisent services_installed
+    13.39  SCÉNARIO L05.3 configuration interrompue avec pods prêts : init Sonar rejoué
+    18.72  SCÉNARIO L05.3 trace disparue après jalon : refus sans republication
+    14.35  SCÉNARIO L05.3 plateforme déjà créée puis disparue : refus sans recréation
+     9.89  SCÉNARIO L05.3 inventaire indisponible : aucune absence supposée ni création
+    10.67  SCÉNARIO L05.3 preuve du vrai enfant et reprise before-create
+    10.63  SCÉNARIO L05.3 preuve du vrai enfant et reprise create-refused
+     4.70  SCÉNARIO L05.3 preuve du vrai enfant et reprise create-unknown
+     4.74  SCÉNARIO L05.3 preuve du vrai enfant et reprise create-collision
+    10.65  SCÉNARIO L05.3 preuve du vrai enfant et reprise after-create
+    10.84  SCÉNARIO L05.3 preuve du vrai enfant et reprise after-trace
+    10.79  SCÉNARIO L05.3 reprise arrêtée : trace étrangère après start refusée
+    15.13  SCÉNARIO L05.3 résultat lié à invocation : refus result-missing
+    15.45  SCÉNARIO L05.3 résultat lié à invocation : refus result-old
+    15.42  SCÉNARIO L05.3 résultat lié à invocation : refus result-foreign
+    15.30  SCÉNARIO L05.3 résultat lié à invocation : refus result-incomplete
+     9.63  SCÉNARIO L05.3 reprise après coupure atomique before-receipt
+    15.70  SCÉNARIO L05.3 reprise après coupure atomique before-services
+    11.13  SCÉNARIO L05.3 reprise après coupure atomique before-marker
+    10.72  SCÉNARIO L05.3 reprise après coupure atomique phase-cluster_traced
+    14.92  SCÉNARIO L05.3 reprise après coupure atomique phase-services_installed
+     0.00  TOUS LES TESTS GITOPS SERVICES RÉUSSISSENT
+    21.52  SCÉNARIO L06 authentification, vrai finalize, finalize-check, activation et webhook relus
+     0.00  SCÉNARIO L06 pannes intermédiaires malgré ancien contrôleur sain et reprises
+    19.41    faute secret-apply-fail
+    19.25    faute restart-fail
+    19.31    faute rollout-fail
+    20.02    faute status-failed
+    20.59    faute repo-inactive
+    20.36    faute hook-inactive
+    20.37    faute hook-foreign
+    20.39    faute hook-path
+    19.52    faute runtime-stale
+     0.00  SCÉNARIO L06 Renovate : ancien job vert, mutations refusées et publication finale contrôlée
+    20.38    faute renovate-create-fail
+    20.39    faute renovate-candidate-fail
+    20.50    faute renovate-delete-fail
+    20.63    faute renovate-job-fail
+    20.64    faute renovate-live-fail
+    20.69    faute renovate-new-failed
+    20.80    faute renovate-old-pod-only
+    20.83    faute renovate-no-success
+     0.00  SCÉNARIO L06 contrat en service obligatoire dans chaque appel de finalisation
+    18.92    faute contract-fail
+    19.08    faute contract-empty
+    19.37    faute contract-invalid
+    19.40    faute contract-broken
+     0.00  SCÉNARIO L06 projet et Sonar non vides : vraies mutations de validation contrôlées
+    22.35    faute reference-apply-fail
+    22.49    faute reference-config-fail
+    22.53    faute reference-patch-fail
+    22.64    faute sonar-secret-missing
+    22.18    faute sonar-write-fail
+    19.98  SCÉNARIO L06 refus secondaire : aucun effacement ni demande interactive
+    19.64  SCÉNARIO L06 interruption et reprise token-before
+    19.51  SCÉNARIO L06 interruption et reprise token-after
+    19.93  SCÉNARIO L06 interruption et reprise phase-token_verified
+    22.83  SCÉNARIO L06 interruption et reprise before-finalization
+    22.83  SCÉNARIO L06 interruption et reprise phase-finalized
+    89.66  SCÉNARIO L06 preuve de finalisation manquante ou ancienne ne valide rien
+    16.87  SCÉNARIO L06 préparation publique composée puis réutilisation sans réinstallation
+     0.01  TOUS LES TESTS GITOPS FINALISATION RÉUSSISSENT
+  1267.85  TOTAL

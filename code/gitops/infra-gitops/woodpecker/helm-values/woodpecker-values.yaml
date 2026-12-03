@@ -1,0 +1,48 @@
+server:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: woodpeckerci/woodpecker-server
+    tag: "v3.17.0"
+    pullPolicy: IfNotPresent
+  env:
+    WOODPECKER_HOST: "http://woodpecker.mca.local"
+    WOODPECKER_OPEN: "true"
+    WOODPECKER_ADMIN: "ci-admin"
+    WOODPECKER_FORGEJO: "true"
+    WOODPECKER_FORGEJO_URL: "http://forgejo.mca.local"
+    WOODPECKER_DEFAULT_CLONE_IMAGE: "docker.io/woodpeckerci/plugin-git:2.7.0"
+    # --- MCA : configuration de pipeline centrale, exclusive, signée (Ed25519) ---
+    # Les .woodpecker.yaml des branches candidates sont ignorés pour les dépôts MCA ;
+    # les dépôts inconnus sont refusés par le contrôleur (HTTP 403).
+    WOODPECKER_CONFIG_EXTENSION_ENDPOINT: "http://mca-controller.mca-system.svc.cluster.local:8000/extension/woodpecker"
+    WOODPECKER_CONFIG_EXTENSION_EXCLUSIVE: "true"
+    WOODPECKER_EXTENSIONS_ALLOWED_HOSTS: "mca-controller.mca-system.svc.cluster.local"
+    # Pas de credentials netrc transmis à l'extension (WOODPECKER_CONFIG_EXTENSION_NETRC reste à sa valeur par défaut : false).
+  extraSecretNamesForEnvFrom:
+    - woodpecker-credentials
+  persistentVolume:
+    enabled: true
+    storageClass: local-path
+    size: 5Gi
+  # Pas d'Ingress : l'exposition passe par l'HTTPRoute Gateway API déclarée dans woodpecker/resources/.
+  ingress:
+    enabled: false
+agent:
+  enabled: true
+  replicaCount: 1
+  image:
+    registry: docker.io
+    repository: woodpeckerci/woodpecker-agent
+    tag: "v3.17.0"
+    pullPolicy: IfNotPresent
+  env:
+    WOODPECKER_SERVER: "woodpecker-server:9000"
+    WOODPECKER_BACKEND: "kubernetes"
+    WOODPECKER_BACKEND_K8S_NAMESPACE: "woodpecker"
+    WOODPECKER_BACKEND_K8S_STORAGE_CLASS: "local-path"
+    WOODPECKER_BACKEND_K8S_STORAGE_RWX: "false"
+    WOODPECKER_BACKEND_K8S_VOLUME_SIZE: "5G"
+    WOODPECKER_CONNECT_RETRY_COUNT: "5"
+  extraSecretNamesForEnvFrom:
+    - woodpecker-credentials

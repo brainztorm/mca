@@ -1,0 +1,40 @@
+# Porte de qualité SonarQube « MCA » : décrite ici, appliquée par un Job PostSync Go (`mca-sonar-gate`) à chaque synchronisation
+# de l'application `sonarqube-resources`. Le mot de passe d'administration vient du Secret `sonar-admin-credentials`,
+# créé par le Day-0 dans ce namespace. La porte impose 0 bug et 0 vulnérabilité par défaut.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: sonar-quality-gate, namespace: sonarqube}
+data:
+  gate.json: |
+    {"name": "MCA", "conditions": [{"metric": "bugs", "op": "GT", "error": "0"}, {"metric": "vulnerabilities", "op": "GT", "error": "0"}], "default": true}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sonar-quality-gate
+  namespace: sonarqube
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: apply-gate
+          image: __MCA_SONAR_GATE_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/mca-sonar-gate"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          volumeMounts:
+            - {name: gate, mountPath: /etc/sonar-quality-gate, readOnly: true}
+            - {name: admin, mountPath: /etc/sonar-admin, readOnly: true}
+      volumes:
+        - {name: gate, configMap: {name: sonar-quality-gate}}
+        - {name: admin, secret: {secretName: sonar-admin-credentials}}

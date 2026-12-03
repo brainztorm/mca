@@ -1,0 +1,75 @@
+diff --git a/docs/architecture/inventory.md b/docs/architecture/inventory.md
+index de2c479..fd98798 100644
+--- a/docs/architecture/inventory.md
++++ b/docs/architecture/inventory.md
+@@ -95,7 +95,7 @@ flowchart LR
+
+ `code/mca/tools/platform_folder.sh` résout l’identité locale avant les effets des commandes de plateforme. Il refuse un terminal contradictoire avec `.local/fast.env` et recharge le triplet du peer sans mélanger ses sources. Les variables autres que ces cinq valeurs gardent leur résolution habituelle. Le statut transmet les faits à la console ; celle-ci ne relit pas le fichier shell en Python.
+
+-Le helper `code/mca/tools/platform_folder.sh` contrôle aussi la propriété avant les mutations : trace Kubernetes `mca-system/mca-installation`, reçu public local `.local/state/platform-installation.json`, réservation avant création et publication avant logiciels. Le test `code/tests/test_platform_owner.sh` couvre adoption, refus depuis un autre dossier, reprise bornée au reçu et publication précoce. Procédure : manuel d’installation, « Propriété de l’installation ».
++Le helper `code/mca/tools/platform_folder.sh` contrôle aussi la propriété avant les mutations : trace Kubernetes `mca-system/mca-installation`, reçu public local `.local/state/platform-installation.json`, réservation avant création et publication avant logiciels. Le test `code/tests/test_platform_owner.sh` couvre adoption, refus depuis un autre dossier, reprise bornée au reçu, publication précoce et démarrage par l’adoption : sans reçu, `start` refuse et donne le geste exact ; `--adopt-platform`, sur confirmation du nom exact, démarre une plateforme dont l’API est muette, lit sa trace et refuse si elle appartient à un autre dossier. Procédure : manuel d’installation, « Propriété de l’installation ».
+
+
+ ### Observation du peer de recette MCA GitOps
+diff --git a/docs/manuals/administrator/installation.md b/docs/manuals/administrator/installation.md
+index 9af7a74..3c1431c 100644
+--- a/docs/manuals/administrator/installation.md
++++ b/docs/manuals/administrator/installation.md
+@@ -313,15 +313,15 @@ Dans un dossier muni de `.local/fast.env`, les commandes de plateforme utilisent
+
+ Une nouvelle plateforme réserve son identité dans `.local/state/platform-installation.json` avant sa création. Dès que son API est disponible, elle reçoit la ConfigMap `mca-installation` dans `mca-system`, avant le déploiement des logiciels. Le reçu et la trace portent le dossier réel, le nom et le contexte de la plateforme, un identifiant d’installation, le commit d’origine et la date ; la fin d’installation change seulement l’état.
+
+-Une commande qui modifie une plateforme tracée refuse un autre dossier (code 2), y compris pour démarrer, désinstaller ou actualiser les hôtes du Mac. Les lectures et essais à blanc restent permis ; un avertissement va sur stderr si le dossier diffère, sans polluer la sortie JSON. Quand l’API est arrêtée, le reçu concordant autorise seulement la reprise des VM ; la trace est ensuite contrôlée avant la mise à jour des hôtes et des services. Sans reçu suffisant et avec un contexte existant mais une API muette, la commande refuse de démarrer : elle ne peut pas prouver la propriété.
++Une commande qui modifie une plateforme tracée refuse un autre dossier (code 2), y compris pour démarrer, désinstaller ou actualiser les hôtes du Mac. Les lectures et essais à blanc restent permis ; un avertissement va sur stderr si le dossier diffère, sans polluer la sortie JSON. Quand l’API est arrêtée, le reçu concordant autorise seulement la reprise des VM ; la trace est ensuite contrôlée avant la mise à jour des hôtes et des services. Sans reçu suffisant et avec un contexte existant mais une API muette, `start` refuse de démarrer et donne le geste exact : l’adoption décrite ci-dessous.
+
+-Une ancienne plateforme disponible sans trace conserve son comportement et n’est jamais rattachée automatiquement. Pour la rattacher explicitement au dossier courant, depuis ce dossier et avec l’API disponible :
++Une ancienne plateforme disponible sans trace conserve son comportement et n’est jamais rattachée automatiquement. Pour la rattacher explicitement au dossier courant, depuis ce dossier, par une adoption explicite qui démarre la plateforme si son API est muette :
+
+ ```bash
+ CONFIRM_ADOPT=<platform-name> bin/mca-init-day0-kiac_mca.sh --adopt-platform
+ ```
+
+-Remplacer `<platform-name>` par le nom exact de la plateforme visée. Un nom absent ou différent est refusé ; une trace appartenant déjà à un autre dossier ne peut pas être remplacée par cette commande. L’adoption écrit le reçu local sans réinstaller les logiciels. Le statut JSON renseigne `identite.dossier_installation` depuis la trace observée ; la console l’affiche avec l’identité.
++Remplacer `<platform-name>` par le nom exact de la plateforme visée. Un nom absent ou différent est refusé ; une trace appartenant déjà à un autre dossier ne peut pas être remplacée par cette commande ; si l’adoption vient de démarrer la plateforme, celle-ci reste démarrée et s’arrête depuis le dossier indiqué. L’adoption écrit le reçu local sans réinstaller les logiciels. Le statut JSON renseigne `identite.dossier_installation` depuis la trace observée ; la console l’affiche avec l’identité.
+
+
+ ## Observer le peer de recette MCA GitOps
+diff --git a/docs/manuals/commands/all-commands.md b/docs/manuals/commands/all-commands.md
+index 0f3ed4c..546b0e9 100644
+--- a/docs/manuals/commands/all-commands.md
++++ b/docs/manuals/commands/all-commands.md
+@@ -13,7 +13,7 @@ Le *pourquoi* et les procédures complètes sont dans `docs/manuals/administrato
+ - Chaque script accepte `-h` / `--help` (sauf mention contraire) : il affiche son aide et sort en `0` sans rien faire.
+ - Contexte Kubernetes : tous les scripts visent le contexte `mca-cluster-context` (variable `KUBE_CONTEXT`), jamais le contexte courant.
+ - Dossier de plateforme : si `.local/fast.env` existe, ses `CLUSTER_NAME` et `KUBE_CONTEXT` déterminent la cible. Une valeur héritée différente arrête la commande avec le code 2, avant tout appel aux outils. Corriger le terminal avec `unset CLUSTER_NAME KUBE_CONTEXT MCA_PEER_NAME MCA_PEER_CONTEXT MCA_PEER_DIR`, puis relancer depuis ce dossier. Les trois `MCA_PEER_*` sont relus ensemble dans ce fichier à chaque invocation : remplacés ensemble, effacés si absents, refusés si incomplets. Les autres variables gardent leur résolution habituelle ; sans ce fichier, le comportement historique est conservé. Cette règle couvre console, Day-0, platform, reset, setup, teardown, dump, restore, reprise des IP, pace et acceptance.
+-- Propriété : toute mutation vérifie la trace `mca-installation` ; un dossier différent est refusé (code 2), lectures permises avec avertissement stderr. API arrêtée : seul le démarrage est permis avec le reçu `.local/state/platform-installation.json`, puis la trace est contrôlée avant les autres mutations. Une plateforme disponible sans trace conserve son fonctionnement ; adoption explicite, API disponible : `CONFIRM_ADOPT=<platform-name> bin/mca-init-day0-kiac_mca.sh --adopt-platform` (nom exact obligatoire, aucun transfert depuis un autre dossier, code 0 réussi / 2 refus). Voir le manuel d’installation, « Propriété de l’installation ».
++- Propriété : toute mutation vérifie la trace `mca-installation` ; un dossier différent est refusé (code 2), lectures permises avec avertissement stderr. API arrêtée : seul le démarrage est permis avec le reçu `.local/state/platform-installation.json`, puis la trace est contrôlée avant les autres mutations. Une plateforme disponible sans trace conserve son fonctionnement ; adoption explicite, qui démarre la plateforme si son API est muette : `CONFIRM_ADOPT=<platform-name> bin/mca-init-day0-kiac_mca.sh --adopt-platform` (nom exact obligatoire, aucun transfert depuis un autre dossier, code 0 réussi / 2 refus). Voir le manuel d’installation, « Propriété de l’installation ».
+ - Identité affichée : `platform_mca.sh status --json` ajoute `identite` (plateforme, contexte, dossier réel, origine du choix, dossier d’installation). La console rappelle cette identité avant les gestes et recettes ; un rôle ou dossier d’installation sans preuve reste « non relevé ».
+
+ ---
+diff --git a/issues/present/0354/implementation-contract.md b/issues/present/0354/implementation-contract.md
+index 53cdff3..d486531 100644
+--- a/issues/present/0354/implementation-contract.md
++++ b/issues/present/0354/implementation-contract.md
+@@ -9,7 +9,7 @@ Ce document fixe les interfaces et les cas difficiles communs aux lots de `plan.
+ - Une fois l’identité locale validée, les trois MCA_PEER_* viennent ensemble du fichier du dossier à chaque invocation, même si le terminal porte les anciennes valeurs ; leur absence efface les anciennes valeurs héritées. Ne jamais combiner deux sources. Un triplet partiel est une erreur explicite. Les autres valeurs locales restent inchangées.
+ - La console affiche plateforme, rôle, dossier, origine des valeurs et dossier d’installation ; elle les rappelle avant un geste. Elle appelle les commandes de statut pour relire les faits après préparation, sans compter sur une modification de son propre environnement par un enfant. `peer_run` conserve son isolation et recharge le fichier de l’autre dossier.
+ - La trace `mca-installation` dans `mca-system` contient dossier réel, commit d’origine, date et identifiant d’installation. Pour une création nouvelle : réservation locale avant création, trace dès que l’API et l’espace de noms sont disponibles, avant le déploiement des logiciels ; fin d’installation met seulement son état à jour.
+-- Plateforme existante sans trace : comportement historique conservé ; aucun rattachement automatique. `--adopt-platform`, confirmation du nom exact, rattache explicitement et écrit le reçu local. Plateforme tracée : toute mutation, y compris démarrage et désinstallation, vérifie la propriété ; arrêtée, utiliser le reçu local `.local/state/platform-installation.json` concordant pour autoriser seulement son démarrage, puis vérifier sa trace avant toute autre mutation. Sans reçu suffisant : refus motivé, pas de démarrage aveugle depuis un autre clone. Les lectures restent possibles, avertissement sur stderr pour préserver stdout JSON.
++- Plateforme existante sans trace : comportement historique conservé ; aucun rattachement automatique. `--adopt-platform`, confirmation du nom exact, rattache explicitement et écrit le reçu local. Plateforme tracée : toute mutation, y compris démarrage et désinstallation, vérifie la propriété ; arrêtée, utiliser le reçu local `.local/state/platform-installation.json` concordant pour autoriser seulement son démarrage, puis vérifier sa trace avant toute autre mutation. Sans reçu suffisant : `start` refuse et donne le geste exact. `--adopt-platform`, sur confirmation du nom exact, démarre la plateforme, lit sa trace et refuse si elle appartient à un autre dossier ; aucun démarrage aveugle (MCA-361). Les lectures restent possibles, avertissement sur stderr pour préserver stdout JSON.
+ - `--update-hosts` modifie le Mac : ne pas le classer comme lecture. Les statuts et essais à blanc n’appellent pas une fonction qui démarre automatiquement le cluster ou le moteur container.
+
+ ## C2 — État de préparation et propriété
+diff --git a/issues/present/0354/plan.md b/issues/present/0354/plan.md
+index 3211b3f..2be3d8e 100644
+--- a/issues/present/0354/plan.md
++++ b/issues/present/0354/plan.md
+@@ -10,7 +10,7 @@ Reprise de L05 : l’utilisateur a retenu son découpage en trois étapes, avec
+ - Superviseur : `/Users/fire/code/projects/arm/3/mca`, éventuellement clone propre dans `/tmp` ; lectures et suivi seulement. Exécuteur : `/Users/fire/code/projects/arm/gitops-test-fast-1` ; fast-2 accessible seulement pour les gestes du lot autorisé. L’utilisateur autorise désormais le superviseur à orchestrer des agents lorsque cela sert MCA-354, selon `supervision.md` §1 et l’accord cité au fil ; chaque lot conserve son accord d’exécution et ses limites de dossier.
+ - Plateformes : fast-1 et fast-2 au départ ; le peer géré est créé par la recette dans le dossier voisin libre, normalement `gitops-test-fast-1_MCA_test_gitops_1`. Le numéro est observé, jamais imposé en écrasant un dossier existant. `mca-cluster`, autres clones, autres plateformes, `/etc/hosts`, clé oMLX et profils personnels sont exclus.
+ - Banc réel, relevé le 04/11/2026 : `origin`, les clones fast-1 et fast-2 et leurs deux plateformes sont sur le Mac Studio 2 (`forgejostudio` vise `localhost:2222`). Les gestes réels de L01 à L04 consignés au fil n’ont pas été faits sur ces clones ni sur ces clusters (aucune trace, reflog arrêté le 03/11 à 14:28), vraisemblablement sur une autre machine (MCA-360 cite deux Mac Studio et un MacBook) ; leurs preuves ne valent pas pour ce banc, et `/tmp` se vide à chaque redémarrage du Mac. Le fil du 04/11 consigne la remise à niveau : clones sur cette branche, fast-1 et fast-2 adoptées avec reçu, webhook de demo-app rétabli sur fast-2. Les deux plateformes font encore tourner le code d’MCA-310.
+-- Adopter avant d’arrêter : sans reçu, une plateforme arrêtée ne redémarre plus (`platform_owner_check start`), et l’adoption exige une API joignable. Une plateforme non adoptée s’adopte donc pendant qu’elle tourne, ou se rallume avec l’ancien code avant le passage de son clone sur cette branche.
++- Sans reçu, `start` refuse et donne `CONFIRM_ADOPT=<nom> bin/mca-init-day0-kiac_mca.sh --adopt-platform`. Sur confirmation du nom exact, cette adoption démarre la plateforme pour lire sa trace ; elle refuse le rattachement depuis un autre dossier (MCA-361).
+ - Avant tout geste de plateforme : skill cluster-health ; chaque kubectl porte contexte explicite et cache `/tmp/mca-kubecache`. Charger le fast.env dans un shell neuf pour chaque commande et vérifier le nom exact. Le contrôle de propriété C1 reste actif ; pas de contournement par modification de trace.
+ - Secret : présence seulement pour l’agent. Exception déjà décidée et écrite sur main (`0744304`) : le code de la recette crée automatiquement le jeton Woodpecker de son seul peer de test avec le mot de passe par défaut. Cela n’autorise aucune création de session à la main sur fast-1/fast-2.
+ - Aucun logiciel installé, aucune fusion, aucun reset platform/all, aucune purge d’images, aucune suppression d’une plateforme hors du lot expressément autorisé. Une correction imprévue revient au superviseur ; pas de nouveau travail sous un ancien accord.

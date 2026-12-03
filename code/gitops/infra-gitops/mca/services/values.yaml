@@ -1,0 +1,14 @@
+# Valeurs COMMUNES versionnées dans le dépôt MCA et publiées dans le dépôt infra-gitops local.
+# Les valeurs propres à la plateforme (platformName, nodeNet, gatewayNs, omlxAllowCidr, omlxBaseUrl) viennent du dépôt privé
+# platform-values (fichier values.yaml) : elles ne figurent JAMAIS ici ; le rendu les exige (`required`).
+#
+# Les références d'images et les réglages communs (settings : NOM_DE_VARIABLE: "valeur") viennent de values-published.yaml, que la publication
+# calcule à partir de versions.lock et de config/mca.env (liste fermée) : aucune valeur par défaut ici, un oubli fait échouer le rendu.
+# Structure attendue de values-published.yaml :
+#   images: {controller, ciTools, repairNode, sonarScanner, uiRunner, renovate, alpine}
+#   settings: {MAX_FIX_ATTEMPTS, MAX_AGENT_STEPS, AGENT_TIMEOUT_SECONDS, INFRA_RETRY_LIMIT, CONTROLLER_POLL_SECONDS, RENOVATE_INTERVAL_MINUTES,
+#              MAX_CONCURRENT_FIXES, MAX_CONCURRENT_PREVIEWS, ARTIFACT_RETENTION_DAYS, OMLX_CODE_MODEL, OMLX_UI_MODEL, OSV_DB_CHECK_MINUTES,
+#              OSV_DB_ALERT_HOURS}
+# Fichier embarqué par la publication (dossier files/, jamais commité dans le dépôt MCA) : projects.yaml (copie de config/projects.yaml).
+images: {}
+settings: {}

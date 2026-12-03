@@ -1,0 +1,29 @@
+## 2026-10-28 22:55 — Claude (Opus 5.5)
+**MCA-228 rédigée** (demande de l'utilisateur : le bouton choisi aux flèches doit s'allumer ; pour le 29/10) ; diagnostic d'un « Arrêter » sans effet ; aucun code modifié
+
+Fichiers : `legacy/PLAN_AND_REVIEW.md` (§4.1, fiche MCA-228, journal)
+
+Vérifications : `./platform_mca.sh status --json` → `pause`, `arretee:false` ; `container list` → 2 VM `running` depuis le 27/10 ; aucun dossier `…-commande-plateforme-arreter` dans `/tmp/mca-console` ; préparation à blanc du geste (`lancement.preparer_geste`, dossier jetable supprimé) → `./platform_mca.sh stop` + `CONFIRM_PLATEFORME=1`, correcte
+
+Résultat : Rien n'avait été lancé : Non était choisi, mais « Oui » paraît toujours allumé dans `PanneauScreen` (`variant="success"`, aucun style `surligne` pour cet écran). Au second essai de l'utilisateur, l'arrêt a fonctionné.
+
+## 2026-10-29 12:50 — Claude (Opus 5.5)
+Tâche : **MCA-228 réalisée** (accord : *« [MCA-228] : ok »*). `mca/console/ui/console.tcss`, `mca/console/ui/ecrans.py`, `test_console_ui.py`, `legacy/PLAN_AND_REVIEW.md`
+
+Vérifications : `.venv-console/bin/python -m unittest test_console_ui -k t88` avant correction → 1 échec (panneaux), après → `Ran 4 tests` `OK` ; `-k t88 -k surligne -k oui_non` → `Ran 12 tests` `OK` ; contrôle complet : voir le compte rendu
+
+Résultat : Reste la vérification à l'écran par l'utilisateur.
+
+## 2026-10-30 14:50 — Claude (Opus 5.5, reprise)
+Fiche d'origine, telle qu'au moment de la reprise :
+
+**MCA-228 — Console : le bouton choisi aux flèches doit s'allumer (Oui / Non des panneaux de l'accueil) — `EN COURS` : réalisée le 29/10/2026 sur l'accord de l'utilisateur (*« [MCA-228] : ok »*) ; reste la vérification à l'écran par l'utilisateur (demande du 28/10/2026 : *« Chaque bouton doit s'allumer ou pas en fonction de si les flèches dirige le focus dessus ou pas ! Sinon c'est pas clair. »*)**
+- **Constat (28/10/2026, 22 h 50)** : l'utilisateur a choisi « Arrêter » à l'accueil, puis a cru répondre Oui ; rien n'a été lancé (aucun dossier `/tmp/mca-console/…-commande-plateforme-arreter`, VM toujours en marche, état `pause`), donc « Démarrer » restait grisé et passait inaperçu. Au deuxième essai, l'arrêt a bien marché. Cause : dans le panneau d'un geste de l'accueil, on ne voit pas quel bouton est choisi ; seule une petite flèche « ▶ » se déplace (*« une petite flèche ridicule qui est pas du tout ergonomique »*).
+- **Cause dans le code (lu, rien modifié)** : `PanneauScreen.compose` (`mca/console/ui/ecrans.py:1820-1821`) crée « Oui » avec `variant="success"` (**toujours vert**) et « Non » avec `variant="default"` (toujours gris), quel que soit le choix courant ; `surligner_oui_non` (`ecrans.py:1724`) pose bien la classe `surligne` sur le bouton choisi, mais `console.tcss` ne la stylise que pour `OuiNonScreen #question`, `ExecutionScreen #question` (`console.tcss:353-363`), `#boutons-choix` et `#rangee-quitter` : **rien pour `PanneauScreen`**. Résultat : Non choisi (le défaut, déc. 33 et 38) mais Oui qui paraît allumé.
+- **À faire** : dans **tous** les écrans à choix aux flèches (panneaux des gestes, confirmations, exécution, Quick Start, Quitter le test), le bouton choisi est allumé (fond plein, gras) et l'autre éteint, de la même façon partout ; aucune couleur fixe par bouton (retirer les `variant` qui figent la couleur) ; la flèche peut rester en appoint (lisible sans couleur).
+- **Critères d'acceptation** : test d'écran (`test_console_ui.py`) qui, pour chaque écran à choix, vérifie que le style du bouton choisi change aux flèches (et qu'il échoue avec l'écran actuel) ; vérification à l'écran par l'utilisateur ; `./check_all.sh` vert.
+- **Estimation** : une à deux heures.
+- **Réalisé (29/10/2026)** : `mca/console/ui/console.tcss` : la règle « choisi plein et en gras, l'autre éteint » vaut désormais pour **toute** rangée `#question` (confirmations, panneaux des gestes, exécution) et non plus pour deux écrans nommés ; `mca/console/ui/ecrans.py` : `variant` retiré de tous les boutons à choix aux flèches (Oui / Non des confirmations, des panneaux et de l'exécution, choix du Quick Start, « Quitter le test ») : plus aucune couleur fixe par bouton ; la flèche « ▶ » reste en appoint. Tests : `test_console_ui.py`, aide `verifier_bouton_choisi_allume` (fond des deux boutons relevé, puis choix passé à l'autre bouton aux flèches : les fonds s'échangent) et quatre tests `test_t88_…` (les sept panneaux de l'accueil, la confirmation, la question de l'exécution, le Quick Start) ; **rouge avant la correction** pour les panneaux (`Color(78, 191, 113) != Color(30, 30, 30)` : « Oui » restait vert, Non choisi), les trois autres écrans étaient déjà justes (gardés comme garde-fous). Hors périmètre, non modifié : l'écran de présentation d'un test (« Mettre en place le test » en vert, « En continu » : choix à la touche Tab, pas aux flèches).
+
+## 2026-10-31 21:35 — Claude (Opus 5.5, exécution)
+Vérification à l'écran close sur les tests, sur décision de l'utilisateur. Option proposée (question 4.3) : l'utilisateur garde seulement les essais qu'aucun test d'écran ne couvre (la commande qui reprend le terminal, MCA-186 ; Arrêter et Démarrer dans un vrai terminal, MCA-204 ; le pas à pas, MCA-202) ; les autres vérifications à l'écran sont closes sur les tests d'écran existants. Réponse de l'utilisateur : « OK », avec la règle donnée à la question 1 : « ok (quand je te dis OK c'est que je suis tes recommandations) » ; pour l'exécution : « OK ben bosse et puis dis-moi si tu as une question ». Le test d'écran de chaque écran à choix, qui échoue avec l'ancien écran (case 2), tient lieu de vérification. La dernière case est cochée avec cette mention ; toutes les cases sont cochées, l'issue passe dans `past/` par un commit de déplacement seul. Documentation seule : aucun contrôle complet.

@@ -1,0 +1,7 @@
+# Les trois valeurs sont fournies par le Day-0 (paramètres Helm de l'application mca-root) via `mca-platform day0`.
+# Aucune valeur par défaut : un oubli doit échouer, pas pointer ailleurs.
+services:
+  repoURL: ""     # adresse explicite du dépôt infra-gitops, donnée par le Day-0
+  revision: ""    # révision suivie du dépôt d'infra (main)
+platformValues:
+  repoURL: ""     # dépôt PRIVÉ platform-values de la forge locale

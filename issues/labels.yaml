@@ -1,0 +1,31 @@
+# Étiquettes des issues (PROJECT_RULES.md §4.7). Les six premières sont celles de GitHub, à l'identique (nom, couleur, description).
+- name: bug
+  color: d73a4a
+  description: Something isn't working
+- name: documentation
+  color: 0075ca
+  description: Improvements or additions to documentation
+- name: duplicate
+  color: cfd3d7
+  description: This issue or pull request already exists
+- name: enhancement
+  color: a2eeef
+  description: New feature or request
+- name: question
+  color: d876e3
+  description: Further information is requested
+- name: wontfix
+  color: ffffff
+  description: This will not be worked on
+- name: security
+  color: b60205
+  description: Security vulnerability or fix
+- name: to do
+  color: fbca04
+  description: Decided, not started yet
+- name: in progress
+  color: 0e8a16
+  description: Work in progress
+- name: high priority
+  color: d93f0b
+  description: To be handled first

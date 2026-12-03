@@ -1,0 +1,270 @@
+diff --git a/code/mca/tools/bench_check.sh b/code/mca/tools/bench_check.sh
+new file mode 100755
+index 0000000..df8a900
+--- /dev/null
++++ b/code/mca/tools/bench_check.sh
+@@ -0,0 +1,123 @@
++#!/bin/bash
++# MCA-361 : contrôle de banc en lecture seule. Outil de développement, sur les plateformes d'essai : il compare l'état réel à ce que le lot suivant suppose.
++#   bash code/mca/tools/bench_check.sh --host NOM --branch BRANCHE --commit SHA --platform running|stopped --peer running|stopped [--json FICHIER]
++# Il ne démarre rien et n'écrit rien, sauf FICHIER. Il n'appelle ni validate_inputs, qui démarre le moteur, ni --governance-check, qui annote Argo CD.
++# Dernière ligne : « BANC : GO » ou « BANC : NO-GO (N écarts) » ; code 0 si GO, 1 si NO-GO, 2 pour une erreur d'usage.
++set -uo pipefail
++RACINE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
++HOST=""; BRANCH=""; COMMIT=""; PLATFORM=""; PEER=""; JSON=""
++usage() { echo "usage : bash code/mca/tools/bench_check.sh --host NOM --branch BRANCHE --commit SHA --platform running|stopped --peer running|stopped [--json FICHIER]" >&2; exit 2; }
++while [ $# -gt 0 ]; do
++    [ $# -ge 2 ] || usage
++    case "$1" in
++        --host) HOST="$2" ;;
++        --branch) BRANCH="$2" ;;
++        --commit) COMMIT="$2" ;;
++        --platform) PLATFORM="$2" ;;
++        --peer) PEER="$2" ;;
++        --json) JSON="$2" ;;
++        *) usage ;;
++    esac
++    shift 2
++done
++[ -n "$HOST" ] && [ -n "$BRANCH" ] && [ -n "$COMMIT" ] || usage
++case "$PLATFORM" in running|stopped) ;; *) usage ;; esac
++case "$PEER" in running|stopped) ;; *) usage ;; esac
++cd "$RACINE" || exit 2
++
++ETATS="$(mktemp /tmp/bench-check.XXXXXX)" || exit 2
++trap 'rm -f "$ETATS"' EXIT
++ECARTS=0
++note() { # NOM ok|ko|sans_objet DÉTAIL
++    printf '%-12s %-10s %s\n' "$1" "$2" "$3"
++    jq -nc --arg n "$1" --arg e "$2" --arg d "$3" '{nom:$n, etat:$e, detail:$d}' >> "$ETATS"
++    if [ "$2" = ko ]; then ECARTS=$((ECARTS + 1)); fi
++}
++fin() { # écrit le relevé et rend le verdict
++    local VERDICT=GO
++    [ "$ECARTS" -eq 0 ] || VERDICT=NO-GO
++    if [ -n "$JSON" ]; then
++        jq -s --arg m "$(hostname -s)" --arg c "${CLUSTER_NAME:-}" --arg k "$(git rev-parse HEAD)" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg v "$VERDICT" \
++            '{machine:$m, cluster:$c, commit:$k, date:$d, verdict:$v, controles:.}' "$ETATS" > "$JSON"
++    fi
++    if [ "$ECARTS" -eq 0 ]; then echo "BANC : GO"; exit 0; fi
++    echo "BANC : NO-GO ($ECARTS écarts)"
++    exit 1
++}
++
++# shellcheck source=/dev/null
++source code/mca/tools/platform_folder.sh
++if [ ! -f .local/fast.env ]; then note dossier ko ".local/fast.env absent : ce dossier ne désigne aucune plateforme"; fin; fi
++if ! platform_folder_load "$RACINE" 2>/dev/null; then note dossier ko "identité de dossier refusée : terminal chargé pour une autre plateforme ?"; fin; fi
++note dossier ok "$RACINE : $CLUSTER_NAME"
++
++H="$(hostname -s)"
++if [ "$H" = "$HOST" ]; then note machine ok "$H"; else note machine ko "$H, attendu $HOST"; fi
++B="$(git branch --show-current)"
++if [ "$B" = "$BRANCH" ]; then note branche ok "$B"; else note branche ko "$B, attendu $BRANCH"; fi
++if git merge-base --is-ancestor "$COMMIT" HEAD 2>/dev/null; then note commit ok "$(git rev-parse --short HEAD) contient $COMMIT"; else note commit ko "$(git rev-parse --short HEAD) ne contient pas $COMMIT"; fi
++if [ -n "$(git status --porcelain)" ]; then note depot ko "modifications non commitées"
++elif ! git rev-parse '@{u}' >/dev/null 2>&1; then note depot ko "branche sans suivi distant"
++elif [ -n "$(git log '@{u}..' --oneline)" ]; then note depot ko "commits non poussés"
++else note depot ok "propre et poussé"; fi
++
++PERIMEES="$(
++    set --
++    # shellcheck source=/dev/null
++    MCA_SOURCE_ONLY=1 source bin/offline_images_download_script_kiac_mca.sh >/dev/null 2>&1 || { echo "script 1 illisible"; exit 0; }
++    C=.local/offline-images
++    [ -d "$C" ] || { echo "cache absent"; exit 0; }
++    for REF in "$SONAR_SCANNER_IMAGE" "$CONTROLLER_LOCAL" "$CITOOLS_LOCAL" "$REPAIR_LOCAL"; do
++        WANT="$(awk -F'\t' -v r="$REF" '$1=="SRC" && $2==r {print $3}' "$C/versions.lock" 2>/dev/null)"
++        if [ -z "$WANT" ] || [ ! -s "$C/$(slug "$REF").tar" ]; then echo "$REF"; fi
++    done
++)"
++if [ -z "$PERIMEES" ]; then note cache ok "archives conformes aux sources"; else note cache ko "$(printf '%s' "$PERIMEES" | tr '\n' ' ')"; fi
++
++RECU="$(platform_owner_receipt)"
++if [ -s "$RECU" ] && platform_owner_matches "$(cat "$RECU")"; then note recu ok "$(jq -r '.installation_id' "$RECU")"; else note recu ko "$RECU absent ou incohérent"; fi
++
++if container system status >/dev/null 2>&1; then MOTEUR=running; else MOTEUR=stopped; fi
++if [ "$MOTEUR" = stopped ] && [ "$PLATFORM" = running ]; then note moteur ko "moteur container arrêté"; else note moteur ok "$MOTEUR"; fi
++
++if platform_owner_probe; then REEL=running; else REEL=stopped; fi
++if [ "$REEL" = "$PLATFORM" ]; then note plateforme ok "$CLUSTER_NAME : $REEL"; else note plateforme ko "$CLUSTER_NAME : $REEL, attendu $PLATFORM"; fi
++PEER_REEL=stopped
++if [ -n "${MCA_PEER_CONTEXT:-}" ] && kubectl --context "$MCA_PEER_CONTEXT" --cache-dir /tmp/mca-kubecache --request-timeout=3s get --raw /readyz >/dev/null 2>&1; then PEER_REEL=running; fi
++if [ "$PEER_REEL" = "$PEER" ]; then note peer ok "${MCA_PEER_NAME:-aucun} : $PEER_REEL"; else note peer ko "${MCA_PEER_NAME:-aucun} : $PEER_REEL, attendu $PEER"; fi
++
++if [ "$REEL" != running ]; then
++    note trace sans_objet "plateforme arrêtée"
++    note chaine sans_objet "plateforme arrêtée"
++    note gouvernance sans_objet "plateforme arrêtée"
++    fin
++fi
++if [ -n "${MCA_OWNER_TRACE:-}" ] && [ -s "$RECU" ] && [ "$(jq -r '.installation_id' <<<"$MCA_OWNER_TRACE")" = "$(jq -r '.installation_id' "$RECU")" ]; then
++    note trace ok "trace du cluster = reçu"
++else
++    note trace ko "trace absente, ou différente du reçu"
++fi
++CHAINE="$(
++    set --
++    # shellcheck source=/dev/null
++    MCA_SOURCE_ONLY=1 source bin/mca-init-day0-kiac_mca.sh >/dev/null 2>&1 || exit 0
++    yaml2json "$PROJECTS_CONFIG_FILE" > "$TMP_ROOT/projects.json" || exit 0
++    gateway_ip
++    verify_chains >/dev/null 2>&1
++    # printf sans argument écrit une ligne vide : ne pas inventer un écart quand les tableaux sont vides.
++    for RELEVE in ${ST_FAILED[@]+"${ST_FAILED[@]}"} ${ST_PENDING[@]+"${ST_PENDING[@]}"}; do printf '%s\n' "$RELEVE"; done
++    echo FIN-DU-RELEVE
++)"
++if ! grep -q '^FIN-DU-RELEVE$' <<<"$CHAINE"; then note chaine ko "relevé impossible"
++elif [ "$CHAINE" = FIN-DU-RELEVE ]; then note chaine ok "webhooks et rattachements conformes"
++else note chaine ko "$(grep -v '^FIN-DU-RELEVE$' <<<"$CHAINE" | paste -sd ';' -)"; fi
++ETAT="$(bin/mca-init-day0-kiac_mca.sh --governance-status --json 2>/dev/null)"
++V="$(jq -r '.verdict // "INCONNU"' <<<"${ETAT:-{\}}" 2>/dev/null)"
++if [ "$PEER_REEL" = running ] && [ -n "${MCA_PEER_DIR:-}" ]; then
++    AUTRE="$(cd "$MCA_PEER_DIR" && env -u CLUSTER_NAME -u KUBE_CONTEXT -u MCA_PEER_NAME -u MCA_PEER_CONTEXT -u MCA_PEER_DIR bin/mca-init-day0-kiac_mca.sh --governance-status --json 2>/dev/null)"
++    VA="$(jq -r '.verdict // "INCONNU"' <<<"${AUTRE:-{\}}" 2>/dev/null)"
++    M="$(jq -r '.maitre // ""' <<<"${ETAT:-{\}}" 2>/dev/null)"; MA="$(jq -r '.maitre // ""' <<<"${AUTRE:-{\}}" 2>/dev/null)"
++    if [ "$V" = "À JOUR" ] && [ "$VA" = "À JOUR" ] && [ -n "$M" ] && [ "$M" = "$MA" ]; then note gouvernance ok "master $M, deux plateformes À JOUR"; else note gouvernance ko "ici $V (master $M), peer $VA (master $MA)"; fi
++elif [ "$V" = "À JOUR" ]; then note gouvernance ok "$CLUSTER_NAME À JOUR, peer arrêté"
++else note gouvernance ko "$CLUSTER_NAME : $V"; fi
++fin
+diff --git a/code/tests/test_bench_check.sh b/code/tests/test_bench_check.sh
+new file mode 100755
+index 0000000..381bbac
+--- /dev/null
++++ b/code/tests/test_bench_check.sh
+@@ -0,0 +1,135 @@
++#!/bin/bash
++# MCA-361 : vrais helpers sur un dépôt local, outils externes strictement doublés.
++set -euo pipefail
++RACINE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
++export BANC_SOURCE="$RACINE"
++python3 - <<'PY'
++import json, os, pathlib, shutil, subprocess, tempfile, time
++P = pathlib.Path
++source = P(os.environ['BANC_SOURCE'])
++start = time.monotonic()
++def cmd(args, cwd=None, env=None):
++    return subprocess.run(args, cwd=cwd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
++def checked(args, **kw):
++    r=cmd(args, **kw)
++    assert r.returncode == 0, (args,r.stdout)
++    return r.stdout.strip()
++with tempfile.TemporaryDirectory(prefix='bench-check-test.') as temporary:
++    t=P(temporary); project=t/'project'; peer=t/'peer'; fakes=t/'fakes'; fakes.mkdir()
++    checked(['git','clone','--bare','-q',str(source),str(t/'origin.git')])
++    checked(['git','clone','-q',str(t/'origin.git'),str(project)])
++    checked(['git','switch','-qc','mca361-fixture'],cwd=project)
++    for name in ('bin','code/mca/tools'):
++        shutil.copytree(source/name,project/name,dirs_exist_ok=True)
++    d0=project/'bin/mca-init-day0-kiac_mca.sh'
++    lines=d0.read_text().splitlines(True)
++    lines.insert(1,'if [ "${1:-}" = --governance-status ]; then cat "$BANC/gouvernance.json"; exit 0; fi\n')
++    d0.write_text(''.join(lines))
++    def git(*args):
++        return checked(['git','-c','user.name=test','-c','user.email=test@example.invalid','-c','core.hooksPath=/dev/null',*args],cwd=project)
++    git('add','bin','code/mca/tools'); git('commit','-qm','fixture'); git('push','-qu','origin','HEAD')
++    branch=git('branch','--show-current'); sha=git('rev-parse','HEAD')
++    local=project/'.local'; (local/'state').mkdir(parents=True)
++    (peer/'bin').mkdir(parents=True)
++    f=peer/'bin/mca-init-day0-kiac_mca.sh'; f.write_text('#!/bin/bash\ncat "$BANC/gouvernance-peer.json"\n'); f.chmod(0o755)
++    (local/'fast.env').write_text(f'CLUSTER_NAME=local\nKUBE_CONTEXT=local-context\nMCA_PEER_NAME=peer\nMCA_PEER_CONTEXT=peer-context\nMCA_PEER_DIR={peer}\n')
++    receipt=local/'state/platform-installation.json'
++    trace={'directory':str(project.resolve()),'platform':'local','context':'local-context','installation_id':'fixture-id','source_commit':sha,'created_at':'2026-11-04T00:00:00Z','state':'adopted'}
++    def put(name,obj): (t/name).write_text(json.dumps(obj))
++    receipt.write_text(json.dumps(trace)); put('trace.json',{'data':trace})
++    for name in ('gouvernance.json','gouvernance-peer.json'): put(name,{'verdict':'À JOUR','maitre':'local'})
++    (t/'token.txt').write_text('fixture-token')
++    fake=r'''#!/usr/bin/env python3
++import os,sys,json,pathlib
++p=pathlib.Path(os.environ['BANC']); name=pathlib.Path(sys.argv[0]).name; a=sys.argv[1:]; s=' '.join(a)
++with (p/'calls').open('a') as f: f.write(name+' '+s+'\n')
++def stop():
++    with (p/'unexpected').open('a') as f: f.write(name+' '+s+'\n')
++    sys.exit(99)
++if name=='hostname' and a==['-s']: print('banc')
++elif name=='container' and a==['system','status']: sys.exit(1 if (p/'engine-down').exists() else 0)
++elif name=='kubectl':
++    context=a[a.index('--context')+1] if '--context' in a else ''
++    if 'get configmap mca-installation --ignore-not-found -o json' in s:
++        if (p/'down').exists(): sys.exit(1)
++        print((p/'trace.json').read_text())
++    elif 'get --raw /readyz' in s and context=='peer-context':
++        sys.exit(1 if (p/'peer-down').exists() else 0)
++    elif 'get service traefik' in s: print('127.0.0.1')
++    else: stop()
++elif name=='curl':
++    if '-X' not in a or a[a.index('-X')+1]!='GET': stop()
++    url=a[-1]
++    if '/api/user' in url: body={'login':'admin'}
++    elif '/api/repos/lookup/' in url:
++        body={'active':True,'forge_remote_id':'76' if (p/'orphan').exists() else '77'}
++    elif '/api/v1/repos/' in url:
++        body=[] if (p/'hook-missing').exists() else [{'active':True,'config':{'url':'http://woodpecker.local/hook'}}]
++        if not url.endswith('/hooks'): body={'id':77}
++    else: stop()
++    print(json.dumps(body)); print('200')
++else: stop()
++'''
++    for name in ('hostname','container','kubectl','curl','kiac','sudo','helm','crane','open'):
++        f=fakes/name; f.write_text(fake); f.chmod(0o755)
++    env=os.environ.copy()
++    for key in ('CLUSTER_NAME','KUBE_CONTEXT','MCA_PEER_NAME','MCA_PEER_CONTEXT','MCA_PEER_DIR','MCA_SOURCE_ONLY','GITOPS_MANAGED','MCA_ADOPT_START'):
++        env.pop(key,None)
++    env.update(BANC=str(t),PATH=str(fakes)+':'+env['PATH'],ENV_FILE='/dev/null',SECRETS_FILE='/dev/null',WOODPECKER_TOKEN_FILE=str(t/'token.txt'),MCA_ETAT_FICHIER=str(t/'etat.json'),WOODPECKER_HOST='woodpecker.local')
++    # Calcul réel des références, aucun téléchargement ni cache de la machine.
++    cache=local/'offline-images'; cache.mkdir()
++    refs=checked(['bash','-c','set --; MCA_SOURCE_ONLY=1 source bin/offline_images_download_script_kiac_mca.sh >/dev/null; for REF in "$SONAR_SCANNER_IMAGE" "$CONTROLLER_LOCAL" "$CITOOLS_LOCAL" "$REPAIR_LOCAL"; do printf "%s\\t%s\\n" "$REF" "$(slug "$REF")"; done'],cwd=project,env=env)
++    lock=[]; archives=[]
++    for line in refs.splitlines():
++        ref,slug=line.split('\t'); archive=cache/(slug+'.tar'); archive.write_text('fixture'); archives.append(archive); lock.append('SRC\t'+ref+'\tfixture\n')
++    (cache/'versions.lock').write_text(''.join(lock))
++    (t/'down').touch(); (t/'peer-down').touch()
++    failures=[]; count=0
++    def case(name,code=0,control=None,platform='stopped',peer_state='stopped',extra=(),contains=None):
++        global count
++        count+=1
++        args=['bash',str(project/'code/mca/tools/bench_check.sh'),'--host','banc','--branch',branch,'--commit',sha,'--platform',platform,'--peer',peer_state,*extra]
++        r=cmd(args,cwd=project,env=env)
++        lines=r.stdout.strip().splitlines()
++        good=r.returncode==code
++        if code==0: good=good and bool(lines) and lines[-1]=='BANC : GO'
++        elif code==1: good=good and bool(lines) and lines[-1].startswith('BANC : NO-GO (')
++        if control: good=good and any(l.split()[:2]==[control,'ko'] for l in lines)
++        if contains: good=good and contains in r.stdout
++        if not good: failures.append(name); print(r.stdout)
++        print(('  ok  ' if good else '  KO  ')+'MCA-361 P08 '+name,flush=True)
++        return r
++    r=case('stopped')
++    for n in ('trace','chaine','gouvernance'):
++        if not any(l.split()[:2]==[n,'sans_objet'] for l in r.stdout.splitlines()): failures.append('stopped-'+n)
++    case('host',1,'machine',extra=('--host','autre'))
++    case('branch',1,'branche',extra=('--branch','autre'))
++    case('commit',1,'commit',extra=('--commit','f'*40))
++    tracked=project/'README.md'; original=tracked.read_text(); tracked.write_text(original+'\nfixture\n')
++    case('dirty',1,'depot'); tracked.write_text(original)
++    git('commit','--allow-empty','-qm','local'); case('unpushed',1,'depot'); git('push','-q')
++    repair=archives[-1]; repair.rename(t/'repair.saved'); case('cache',1,'cache'); (t/'repair.saved').rename(repair)
++    receipt.rename(t/'receipt.saved'); case('receipt-absent',1,'recu'); (t/'receipt.saved').rename(receipt)
++    receipt.write_text(json.dumps(dict(trace,directory='/other'))); case('receipt-foreign',1,'recu'); receipt.write_text(json.dumps(trace))
++    (t/'engine-down').touch(); case('engine-down',1,'moteur',platform='running'); (t/'engine-down').unlink()
++    case('api-down',1,'plateforme',platform='running')
++    (t/'down').unlink(); case('api-unexpected',1,'plateforme')
++    put('trace.json',{'data':dict(trace,installation_id='other')}); case('trace',1,'trace',platform='running'); put('trace.json',{'data':trace})
++    (t/'hook-missing').touch(); case('webhook',1,'chaine',platform='running'); (t/'hook-missing').unlink()
++    (t/'orphan').touch(); case('orphan',1,'chaine',platform='running',contains='orphelin'); (t/'orphan').unlink()
++    case('peer-down',1,'peer',platform='running',peer_state='running')
++    put('gouvernance.json',{'verdict':'EN RETARD','maitre':'local'}); case('governance',1,'gouvernance',platform='running'); put('gouvernance.json',{'verdict':'À JOUR','maitre':'local'})
++    (t/'peer-down').unlink(); put('gouvernance-peer.json',{'verdict':'À JOUR','maitre':'other'}); case('masters',1,'gouvernance',platform='running',peer_state='running'); put('gouvernance-peer.json',{'verdict':'À JOUR','maitre':'local'})
++    case('running',platform='running',peer_state='running',contains='master local')
++    case('unknown-option',2,extra=('--unknown','x')); case('bad-state',2,extra=('--platform','other')); case('missing-value',2,extra=('--host',))
++    (local/'fast.env').rename(t/'fast.saved'); case('folder',1,'dossier'); (t/'fast.saved').rename(local/'fast.env')
++    case('json',platform='running',peer_state='running',extra=('--json',str(t/'r.json')))
++    report=json.loads((t/'r.json').read_text()); assert (report['machine'],report['cluster'],report['commit'],report['verdict'])==('banc','local',git('rev-parse','HEAD'),'GO'),report
++    assert git('status','--porcelain')=='','écrit dans le dépôt'
++    calls=(t/'calls').read_text()
++    for forbidden in (' apply ',' annotate ',' patch ',' delete ',' create ',' resume ','system start',' POST '): assert forbidden not in calls,forbidden
++    assert not (t/'unexpected').exists(),(t/'unexpected').read_text() if (t/'unexpected').exists() else ''
++    assert not failures, failures
++    print(f'{count} cas ; durée {time.monotonic()-start:.2f} s')
++PY
++echo 'TOUS LES TESTS DU CONTRÔLE DE BANC RÉUSSISSENT'

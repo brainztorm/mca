@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sonarqube
+  namespace: sonarqube
+spec:
+  parentRefs:
+    - name: kiac
+      namespace: kiac-gateway
+  hostnames:
+    - sonarqube.mca.local
+  rules:
+    - backendRefs:
+        - name: sonarqube-sonarqube
+          port: 9000

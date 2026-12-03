@@ -1,0 +1,101 @@
+diff --git a/bin/acceptance_mca.sh b/bin/acceptance_mca.sh
+index f1aef40..6146025 100755
+--- a/bin/acceptance_mca.sh
++++ b/bin/acceptance_mca.sh
+@@ -685,10 +685,19 @@ demo_app_a_neuf() { # demo-app : même code que sur main, mais un dépôt neuf (
+     [ -f "$W/repo/package.json" ] || die "copie de demo-app incomplète : rien n'a été supprimé."
+     ok "code actuel de demo-app/main mis de côté ($(find "$W/repo" -type f | wc -l | tr -d ' ') fichiers)"
+     renovate_pause   # pas de passage de Renovate sur un dépôt en cours de recréation (sans effet si la remise à zéro l'a déjà fait)
+-    if load_wp_token; then
+-        wp GET "/repos/lookup/$REPO"
+-        if [ "$WP_CODE" = "200" ]; then RID="$(printf '%s' "$WP_BODY" | jq -r .id)"; wp DELETE "/repos/$RID?remove=true"; ok "pipelines Woodpecker de demo-app effacés (enregistrement $RID)"; fi
+-    fi
++    # Woodpecker d'abord, et confirmé : un enregistrement actif sans dépôt devient orphelin (MCA-361). Aucune suppression Forgejo sans cette confirmation.
++    load_wp_token || die "jeton Woodpecker absent ou refusé : demo-app n'est pas supprimée (bin/mca-init-day0-kiac_mca.sh --finalize, puis relancez)."
++    wp GET "/repos/lookup/$REPO"
++    case "$WP_CODE" in
++        200)
++            RID="$(printf '%s' "$WP_BODY" | jq -r .id)"; wp DELETE "/repos/$RID?remove=true"
++            [ "$WP_CODE" = "200" ] || die "retrait de l'enregistrement Woodpecker $RID de demo-app -> HTTP $WP_CODE : demo-app n'est pas supprimée."
++            wp GET "/repos/lookup/$REPO"
++            [ "$WP_CODE" = "404" ] || die "enregistrement Woodpecker de demo-app encore lisible (HTTP $WP_CODE) : demo-app n'est pas supprimée."
++            ok "pipelines Woodpecker de demo-app effacés (enregistrement $RID)" ;;
++        404) ok "aucun enregistrement Woodpecker pour demo-app" ;;
++        *) die "Woodpecker ne répond pas pour demo-app (HTTP $WP_CODE) : demo-app n'est pas supprimée." ;;
++    esac
+     fj_expect "204" DELETE "/repos/$REPO"; ok "dépôt demo-app supprimé (PR, issues, commentaires)"
+     sonar_supprimer_projets demo-app
+     controller_exec_py "import json,os,sys,urllib.request
+diff --git a/code/tests/test_recette_helpers.sh b/code/tests/test_recette_helpers.sh
+index 000613c..5768d59 100755
+--- a/code/tests/test_recette_helpers.sh
++++ b/code/tests/test_recette_helpers.sh
+@@ -283,6 +283,8 @@ eval "$(declare -f accel_active | sed '1s/^accel_active/accel_active_reel/')"
+ # shellcheck disable=SC2329  # tempo rapide : une doublure (RZ_ACCEL=1 = actif), la vraie fonction est testée plus haut
+ accel_active() { [ "${RZ_ACCEL:-0}" = "1" ]; }
+ # shellcheck disable=SC2329
++eval "$(declare -f demo_app_a_neuf | sed '1s/^demo_app_a_neuf/demo_app_a_neuf_reel/')"
++# shellcheck disable=SC2329 # doublure appelée indirectement par remise_a_zero
+ demo_app_a_neuf() { echo "demo_app_a_neuf" >> "$RLOG"; }
+ # shellcheck disable=SC2329
+ preuves_supprimer() { echo "preuves" >> "$RLOG"; }
+@@ -359,6 +361,59 @@ wait_for() { return 0; }
+ [ "$rc" = "0" ] && [ "$(head -1 "$RLOG")" = "renovate:suspendu" ] && [ "$(tail -1 "$RLOG")" = "renovate:réactivé" ] && [ "$(sed -n 2p "$RLOG")" = "delete job renovate-123" ] && grep -q "^fj_expect 204 DELETE /repos/ci-admin/demo-break$" "$RLOG" && grep -q "passage de Renovate arrêté" "$OUT/pr_ok.txt" && ok "project remove (seul) : Renovate suspendu puis passage en cours arrêté avant la suppression du dépôt, réactivé à la fin" || ko "project remove (seul) : rc=$rc $(tr '\n' '|' < "$RLOG") $(tail -3 "$OUT/pr_ok.txt")"
+ : > "$RLOG"; echo 0 > "$OUT/jobs_actifs"; RZ_PUSH_ECHEC=1; ( projet_retirer_reel demo-break > "$OUT/pr_ko.txt" 2>&1 ) && rc=0 || rc=$?; RZ_PUSH_ECHEC=0
+ [ "$rc" != "0" ] && [ "$(head -1 "$RLOG")" = "renovate:suspendu" ] && [ "$(tail -1 "$RLOG")" = "renovate:réactivé" ] && ok "project remove (seul) interrompu au milieu : Renovate réactivé quand même" || ko "project remove en échec : rc=$rc $(tr '\n' '|' < "$RLOG")"
++
++# MCA-361 : la vraie remise à neuf, doubles locaux, aucune API réelle.
++demo_neuf_essai() {
++    local CAS="$1"
++    : > "$RLOG"
++    rm -f "$OUT/wp-retire"
++    (
++        # shellcheck disable=SC2329 # appel indirect par demo_app_a_neuf_reel
++        gitc() { if [ "$3" = clone ]; then mkdir -p "${*: -1}"; echo '{}' > "${*: -1}/package.json"; fi; return 0; }
++        # shellcheck disable=SC2329 # appel indirect par demo_app_a_neuf_reel
++        attendre_branche_main() { return 0; }
++        export DAY0=/usr/bin/true
++        # shellcheck disable=SC2329 # appel indirect par demo_app_a_neuf_reel
++        fj_expect() { echo "fj_expect $*" >> "$RLOG"; }
++        # shellcheck disable=SC2329 # appel indirect par demo_app_a_neuf_reel
++        load_wp_token() { [ "$CAS" != sans-jeton ]; }
++        # shellcheck disable=SC2329,SC2034 # appel indirect ; réponses lues par la vraie fonction
++        wp() {
++            echo "wp $1 $2" >> "$RLOG"
++            WP_BODY='{"id":3,"active":true}'
++            case "$CAS:$1" in
++                lecture-500:GET) WP_CODE=500 ;;
++                injoignable:GET) WP_CODE=000 ;;
++                absent:GET) WP_CODE=404 ;;
++                retrait-refuse:DELETE) WP_CODE=500 ;;
++                retrait-sans-effet:DELETE) WP_CODE=200 ;;
++                *:DELETE) WP_CODE=200; touch "$OUT/wp-retire" ;;
++                *:GET) WP_CODE=200; [ ! -f "$OUT/wp-retire" ] || WP_CODE=404 ;;
++                *) exit 99 ;;
++            esac
++        }
++        demo_app_a_neuf_reel
++    ) > "$OUT/demo-neuf-$CAS.txt" 2>&1
++}
++for CAS in sans-jeton lecture-500 injoignable retrait-refuse retrait-sans-effet retire absent; do
++    rc=0; demo_neuf_essai "$CAS" || rc=$?
++    if [ "$CAS" = retire ]; then
++        if [ "$rc" = 0 ] && python3 - "$RLOG" <<'PYTEST'
++import sys
++s=open(sys.argv[1]).read()
++a=s.index('wp DELETE')
++b=s.index('wp GET /repos/lookup/',a)
++c=s.index('fj_expect 204 DELETE')
++assert a < b < c
++PYTEST
++        then ok "MCA-361 P04 $CAS"; else ko "MCA-361 P04 $CAS"; fi
++    elif [ "$CAS" = absent ]; then
++        if [ "$rc" = 0 ] && ! grep -q 'wp DELETE' "$RLOG" && grep -q 'aucun enregistrement Woodpecker pour demo-app' "$OUT/demo-neuf-$CAS.txt" && grep -q "fj_expect 204 DELETE /repos/$ADMIN_USER/demo-app" "$RLOG"; then ok "MCA-361 P04 $CAS"; else ko "MCA-361 P04 $CAS"; fi
++    elif [ "$CAS" = retrait-refuse ]; then
++        if [ "$rc" != 0 ] && ! grep -q "fj_expect 204 DELETE /repos/$ADMIN_USER/demo-app" "$RLOG" && grep -q "retrait de l'enregistrement Woodpecker 3 de demo-app -> HTTP 500" "$OUT/demo-neuf-$CAS.txt" && [ "$(grep -c 'wp GET' "$RLOG")" = 1 ]; then ok "MCA-361 P04 $CAS"; else ko "MCA-361 P04 $CAS"; fi
++    elif [ "$rc" != 0 ] && ! grep -q "fj_expect 204 DELETE /repos/$ADMIN_USER/demo-app" "$RLOG" && grep -q "n'est pas supprimée" "$OUT/demo-neuf-$CAS.txt"; then ok "MCA-361 P04 $CAS"; else ko "MCA-361 P04 $CAS"; fi
++done
++
+ sed -n '/^demo_app_a_neuf() {/,/^}/p' "$RACINE/bin/acceptance_mca.sh" | grep -q "renovate_pause" && ok "demo_app_a_neuf passe par renovate_pause / renovate_reprise (imbriqué dans la remise à zéro, pas de réactivation prématurée)" || ko "demo_app_a_neuf : renovate_pause absent"
+ ! grep -n 'patch cronjob renovate -p .{"spec":{"suspend":false}}' <(sed -n '/^demo_app_a_neuf() {/,/^}/p;/^projet_retirer() {/,/^}/p' "$RACINE/bin/acceptance_mca.sh") >/dev/null && ok "demo_app_a_neuf et projet_retirer ne réactivent plus Renovate directement (au début ou au milieu du travail)" || ko "réactivation directe de Renovate restante"
+ # MCA-204 : le rendu de place au Mac a lieu UNE fois, à la fin de la remise à zéro (aussi sans projet à retirer), pas à chaque projet retiré ;

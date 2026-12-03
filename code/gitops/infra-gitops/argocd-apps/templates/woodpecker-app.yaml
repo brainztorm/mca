@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: woodpecker-app
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: 'https://woodpecker-ci.org/'
+      chart: woodpecker
+      targetRevision: '3.7.1'
+      helm:
+        releaseName: woodpecker
+        valueFiles:
+          - $values/woodpecker/helm-values/woodpecker-values.yaml
+    - repoURL: {{ required "services.repoURL" .Values.services.repoURL | quote }}
+      targetRevision: {{ required "services.revision" .Values.services.revision | quote }}
+      ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: woodpecker
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

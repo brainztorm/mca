@@ -1,0 +1,85 @@
+# ==============================================================================
+# .gitignore pour le projet MCA / Kiac (macOS / Go / Node / Kubernetes)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. macOS & système d'exploitation hôte
+# ------------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+Icon?
+
+# ------------------------------------------------------------------------------
+# 2. Éditeurs, IDEs et outils locaux
+# ------------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.#*
+.zed/
+/skills/system/
+
+# ------------------------------------------------------------------------------
+# 3. Python & tests
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# ------------------------------------------------------------------------------
+# 4. Node.js & gestionnaires de paquets
+# ------------------------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+
+# ------------------------------------------------------------------------------
+# 5. Secrets, jetons et clés privées (NE JAMAIS VERSIONNER)
+# ------------------------------------------------------------------------------
+id_gitlan_com
+id_gitlan_com.pub
+woodpecker-token.txt
+sonar-token.txt
+forgejo-token.txt
+*.token
+.env
+*.env.local
+
+# ------------------------------------------------------------------------------
+# 6. Archives d'images (le cache lui-même est dans .local/offline-images/)
+# ------------------------------------------------------------------------------
+*.tar
+
+# ------------------------------------------------------------------------------
+# 7. Sauvegardes et dumps (rangés dans .local/backups/)
+# ------------------------------------------------------------------------------
+*.bak
+forgejo-db.sql
+forgejo-dump*.zip
+forgejo-dump*.zip.partiel
+*.sql
+
+# 8. Secrets locaux MCA (mots de passe, rangés dans .local/secrets/) : jamais versionnés ; modèle : config/mca.secrets.env.example
+mca.secrets.env
+
+# Fichiers locaux du projet (PROJECT_RULES.md §3) : secrets, cache d'images, sauvegardes, état, fichiers régénérables
+/.local/
+
+# Fichiers personnels de Claude Code
+.claude/settings.local.json
+.claude/worktrees/
+.claude/scheduled_tasks.lock

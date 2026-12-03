@@ -1,0 +1,23 @@
+## 2026-11-01 08:00 — Claude (Opus 5.5, conception d'MCA-313)
+Issue créée avec l'étiquette `question` en préparant la fusion de `main` dans la branche `mca-313-setup` (décision de l'utilisateur, revue du 01/11/2026) : la fiche et le fil d'MCA-149 sont en conflit, parce que deux décisions de l'utilisateur se contredisent sur `bin/reset_mca.sh all` (MCA-313, décisions 35.1 et 41.1 ; MCA-149, entrée du 31/10/2026 21:35). Faits relevés en lecture seule par `git merge-tree` et `git show` (fiche et fil d'MCA-149 sur `main` et sur la branche ; `design.md` d'MCA-313, l. 30, 33 et 192). Étude dans `design.md`. Documentation seule : contrôle des règles, aucun test de code.
+
+## 2026-11-01 08:14 — utilisateur
+« 9.2 on garde cette décision, mais on ne la teste pas. Ça va prendre trop de temps et je n'ai pas le temps. Ce qui n'empêche pas de tout bien faire pour que le jour où on veut tester tout soit en place. »
+
+## 2026-11-01 08:14 — Claude (Opus 5.5, conception d'MCA-313)
+Décision 9.2 : `bin/reset_mca.sh all` est rétabli dans MCA-313 (tout effacer, cache d'images compris, après la confirmation où l'on tape le nom du cluster), avec ses tests, ses documents et sa commande de réinstallation (`bin/setup_mca.sh`) ; il n'est **pas** joué en réel pour l'instant : la case d'MCA-149 « `reset_mca.sh all` joué en réel par l'utilisateur » reste ouverte. Le lot est écrit dans `plan.md` d'MCA-313 (§9 ter.3 bis). Étiquette `question` retirée, première case cochée ; l'issue reste dans `future/`, sa seconde case se fera par MCA-313. Documentation seule : contrôle des règles, aucun test de code.
+
+## 2026-11-01 08:34 — Claude (Opus 5.5, conception d'MCA-313)
+Renumérotation : cette issue, créée à 08:00 sous le numéro 0330 (branche `mca-330-reset-all-mca-149`), a été doublée à 08:02 par une autre issue 0330 sur `main` (« toute question à l'utilisateur suit les règles d'arbitrage ») ; elle devient MCA-335, sur la branche `mca-335-reset-all-mca-149` (les commits `MCA-330 : …` déjà poussés gardent leur sujet ; la branche `mca-330-reset-all-mca-149` reste, sa suppression attend l'accord de l'utilisateur). Précision de la décision 9.2 par l'utilisateur, 01/11/2026 : `reset all` efface le dossier du projet en entier, rien n'est gardé (réponse citée dans le fil d'MCA-313). Question 10 ajoutée (`design.md` §7 : « Tout effacer » dans la console ?), étiquette `question` remise. Documentation seule : contrôle des règles, aucun test de code.
+
+## 2026-11-01 08:55 — Claude (Opus 5.5, conception)
+Décision de l'utilisateur, 01/11/2026 : *« "reset_mca.sh all désinstalle la plateforme, puis efface le dossier du projet en entier," cette partie de suppression total devient maintenant un autre ticket futur. »* La commande « tout effacer » sort d'MCA-313 et devient MCA-337 (branche `mca-337-tout-effacer`), avec le plan écrit pour MCA-313 et le choix de l'agent à arbitrer (question 12). La question 10 (« Tout effacer » dans la console ?), sans réponse, suit la commande dans MCA-337 (`design.md` §4) : retirée d'ici (`design.md` §7 renvoie à MCA-337, case retirée), étiquette `question` retirée, plus rien n'attend l'utilisateur ici. Reste la seconde case : MCA-313 la rendra vraie par la fusion de `main` dans sa branche (fiche d'MCA-149 : la case « `reset_mca.sh all` joué en réel par l'utilisateur » gardée ouverte ; fil d'MCA-149 : une entrée qui renvoie à MCA-337). Précision : l'entrée de 08:14 cite « §9 ter.3 bis » du plan d'MCA-313 ; ce sous-lot a été renuméroté 9 ter.4 bis à 08:20, puis déplacé dans MCA-337. Documentation seule : contrôle des règles, aucun test de code.
+
+## 2026-11-01 22:35 — Claude (Opus 5.5, clôture d'MCA-313)
+Vérification de la seconde case à la clôture d'MCA-313 (lot L8) : non cochée, elle n'est pas tout à fait vraie (le fil d'MCA-149 est juste, sa fiche décrit encore `reset_mca.sh all` comme disponible, alors que le code le refuse en code 2). À la demande de l'utilisateur (« qu'est-ce que tu me conseilles ? », « En mode arbitrage »), question 18 rédigée dans `design.md` §8 ; recommandation 18.1. Rien n'est modifié dans MCA-149.
+
+## 2026-11-01 22:37 — Utilisateur
+Réponse à la question 18 (`design.md` §8) : « 18.1 »
+
+## 2026-11-01 22:37 — Claude (Opus 5.5, clôture)
+Option 18.1 : `main` fusionné dans la branche ; fiche d'MCA-149 complétée (une phrase dans « Contexte » : `all` retiré par MCA-313, refusé en code 2, rétabli par MCA-337 ; sa case reste ouverte) et entrée dans son fil ; seconde case cochée : fiche et fil d'MCA-149 disent la même chose qu'MCA-313. Toutes les cases sont cochées : l'issue passe dans `past/` (commit qui ne fait que déplacer), puis la branche est fusionnée dans `main`, contrôle complet sur `main`, et supprimée.

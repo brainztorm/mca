@@ -1,0 +1,110 @@
+package ops
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type setupEngine struct{ running, kernel, rosetta bool }
+
+func inspectSetupEngine() setupEngine {
+	r := runExec(15*time.Second, nil, nil, "container", "system", "status")
+	engine := setupEngine{running: r.Err == nil}
+	for _, line := range strings.Split(r.Stdout, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "paths.appRoot" {
+			continue
+		}
+		root := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), f[0]))
+		arch := setupCommandOutput("uname", "-m")
+		_, err := os.Stat(filepath.Join(root, "kernels", "default.kernel-"+arch))
+		engine.kernel = err == nil
+	}
+	section := ""
+	for _, line := range strings.Split(setupCommandOutput("container", "system", "property", "list"), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			section = line
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if ok && section == "[build]" && strings.TrimSpace(key) == "rosetta" && strings.TrimSpace(value) == "false" {
+			engine.rosetta = true
+			break
+		}
+	}
+	if !engine.rosetta {
+		engine.rosetta = runExec(8*time.Second, nil, nil, "arch", "-x86_64", "/usr/bin/true").Err == nil
+	}
+	return engine
+}
+func (e setupEngine) actions() []string {
+	var a []string
+	if !e.running || !e.kernel {
+		a = append(a, "container system start --enable-kernel-install")
+	}
+	if !e.rosetta {
+		a = append(a, "softwareupdate --install-rosetta --agree-to-license (Rosetta 2 pour le builder)")
+	}
+	return a
+}
+func prepareSetupEngine(stdin io.Reader, out, errOut io.Writer) error {
+	e := inspectSetupEngine()
+	if len(e.actions()) == 0 {
+		return nil
+	}
+	if runExecStream(10*time.Minute, nil, stdin, out, errOut, "container", "system", "start", "--enable-kernel-install") != 0 {
+		return fmt.Errorf("démarrage du moteur container ou installation du noyau en échec")
+	}
+	if !inspectSetupEngine().rosetta {
+		if runExecStream(20*time.Minute, nil, stdin, out, errOut, "softwareupdate", "--install-rosetta", "--agree-to-license") != 0 {
+			return fmt.Errorf("installation de Rosetta 2 en échec")
+		}
+	}
+	if _, err := exec.LookPath("kiac"); err == nil {
+		_ = runExecStream(3*time.Minute, nil, stdin, out, errOut, "kiac", "doctor")
+	}
+	if after := inspectSetupEngine(); len(after.actions()) > 0 {
+		return fmt.Errorf("moteur, noyau ou Rosetta 2 toujours indisponible : %s", strings.Join(after.actions(), " ; "))
+	}
+	return nil
+}
+
+func setupConsolePath() string {
+	if explicit := os.Getenv("MCA_CONSOLE_SCRIPT"); explicit != "" {
+		return explicit
+	}
+	if exe, err := os.Executable(); err == nil {
+		name := filepath.Join(filepath.Dir(exe), "mca-console")
+		if st, err := os.Stat(name); err == nil && st.Mode().IsRegular() {
+			return name
+		}
+	}
+	return "mca-console"
+}
+func setupConsoleReady() bool {
+	return runExec(30*time.Second, nil, nil, setupConsolePath(), "--verify").Err == nil
+}
+func setupGateway(root string) (address string, err error) {
+	var networks []struct {
+		Status struct {
+			IPv4Gateway string `json:"ipv4Gateway"`
+		} `json:"status"`
+	}
+	raw := setupCommandOutput("container", "network", "inspect", "default")
+	if json.Unmarshal([]byte(raw), &networks) != nil || len(networks) == 0 {
+		return "", nil
+	}
+	address = networks[0].Status.IPv4Gateway
+	_, want := setupOMLXEndpoint(root)
+	if address != "" && address != want {
+		return address, fmt.Errorf("les machines virtuelles voient le Mac en %s, config/mca.env dit %s : corrigez OMLX_BASE_URL", address, want)
+	}
+	return address, nil
+}

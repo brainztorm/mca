@@ -1,0 +1,100 @@
+# Contrats de projets MCA (source de vérité, hors des dépôts candidats).
+# Lu par `mca-platform day0` (ConfigMap mca-projects) puis par `mca-controller`.
+# Surchargeable avec PROJECTS_CONFIG_FILE=/chemin/autre.yaml.
+version: 1
+
+defaults:
+  forge_owner: ci-admin
+  registry: forgejo.mca.local
+  protected_files:            # jamais modifiables par un candidat non humain
+    - ".woodpecker*"
+    - ".woodpecker/**"
+    - ".forgejo/**"
+    - ".mca/**"
+
+projects:
+  - name: demo-app
+    repo: ci-admin/demo-app
+    default_branch: main
+    profile: node
+    enabled: true
+    image: forgejo.mca.local/ci-admin/demo-app
+    dockerfile: Dockerfile
+
+    build:
+      install: "npm ci --ignore-scripts"
+      test: "npm test"
+    manifests: ["package.json"]
+    lockfiles: ["package-lock.json"]
+
+    # Politique « sécurité d'abord » : pour les PR des acteurs listés,
+    # un échec limité à l'interface (après les réparations IA) n'empêche pas le patch, et la porte OSV est progressive.
+    # Absent = mode strict. Valeurs autorisées : voir `internal/core`.
+    policy:
+      mode: security-first
+      security_first:
+        actors: ["renovate"]
+        tolerated_steps: ["playwright-fixed", "ui-agent-request"]
+        osv: progressive
+
+    # Analyse SonarQube (édition Community : un projet éphémère `<projet>-pr<N>` par PR).
+    quality:
+      sonar:
+        enabled: true
+        sources: "."
+        exclusions: "node_modules/**,.mca/**,package-lock.json,fixtures/**"
+
+    runtime:
+      port: 3000
+      health_path: /health
+      readiness_timeout_seconds: 300
+
+    gitops:
+      base: bases/demo-app
+      production: production/demo-app
+      production_namespace: demo-app-prod
+      workload: demo-app
+
+    security:
+      osv:
+        lockfile: package-lock.json
+        # Exceptions documentées : {id: GHSA-xxxx, reason: "...", expires: "2027-01-01"}
+        allowed_vulnerabilities: []
+
+    # demo-app conserve par défaut sa chaîne de douze étapes avec Sonar.
+    # Exemple de contrat UI activable sur le projet (suivi MCA-410).
+    # Le bloc fixed active Playwright ; ai ajoute les parcours du modèle local.
+    # ui:
+    #   fixed:
+    #     config: playwright.config.js
+    #     tests_dir: tests-ui
+    #   ai:
+    #     required: true
+    #     journeys:
+    #       - id: home
+    #         description: "Ouvrir la page d'accueil et vérifier le titre et le lien vers les tâches."
+    #         must_observe: ["Demo App", "Tâches"]
+    #       - id: add-task
+    #         description: "Ouvrir /tasks, soumettre le formulaire avec le titre 'mca-ai-check' et vérifier que la tâche apparaît dans la liste."
+    #         must_observe: ["mca-ai-check"]
+    #       - id: health
+    #         description: "Ouvrir /health et vérifier que la réponse indique le statut ok."
+    #         must_observe: ["ok"]
+
+    paths:
+      # Chemins qu'un correctif automatique peut modifier.
+      agent_modifiable: ["package.json", "package-lock.json", "index.js", "app.js", "lib.js", "src/**", "public/**", "views/**"]
+      # Chemins qu'aucun agent ne peut toucher (tests de référence, politiques, build).
+      forbidden: ["test.js", "tests/**", "tests-ui/**", "playwright.config.js", "contract.yaml",
+                  "Dockerfile", ".dockerignore", ".woodpecker*", ".woodpecker/**", ".forgejo/**", ".mca/**", "kustomize/**"]
+      # Un PR Renovate ne peut toucher que ces fichiers.
+      renovate_modifiable: ["package.json", "package-lock.json"]
+
+    limits:
+      repair_cpu: "1"
+      repair_memory: "2Gi"
+      repair_timeout_seconds: 1800
+      ui_timeout_seconds: 900
+
+    promotion:
+      auto_merge: true

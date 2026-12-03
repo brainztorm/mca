@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo-app-prod
+resources:
+  - namespace.yaml
+  - ../../bases/demo-app
+# Aucun digest validé n'a encore été promu : 0 réplica tant que mca-controller n'a pas committé une promotion.
+images: []
+replicas:
+  - name: demo-app
+    count: 0

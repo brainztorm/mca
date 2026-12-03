@@ -1,0 +1,287 @@
+<mxfile host="Electron">
+  <diagram name="Page-1" id="vrd7NMhPlVVktROnNoIN">
+    <mxGraphModel dx="2714" dy="1486" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <UserObject label="" mermaidData="{&#10;  &quot;data&quot;: &quot;graph TD\n    classDef mac fill:#f9f9f9,stroke:#333,stroke-width:2px;\n    classDef k3d fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;\n    classDef kiac fill:#e8f5e9,stroke:#388e3c,stroke-width:2px;\n    classDef dns fill:#fff3e0,stroke:#f57c00,stroke-width:2px,stroke-dasharray: 5 5;\n\n    %% ==========================================\n    %% ARCHITECTURE K3D (Docker)\n    %% ==========================================\n    subgraph Architecture_K3D [1. ARCHITECTURE K3D - Port Forwarding Docker]\n        Mac_K3D[\&quot;💻 Navigateur Mac&lt;br/&gt;http://forgejo.mca.local\&quot;]:::mac\n        Hosts_K3D[\&quot;📄 /etc/hosts (Mac)&lt;br/&gt;127.0.0.1 forgejo.mca.local\&quot;]:::dns\n        Docker_Proxy[\&quot;🐳 Docker Proxy&lt;br/&gt;localhost:80 -&gt; Conteneur:80\&quot;]:::mac\n\n        subgraph Cluster_K3D [Conteneur Docker (k3d-server-0)]\n            Traefik_K3D[\&quot;🚦 Traefik Ingress&lt;br/&gt;ClusterIP: 10.43.x.x\&quot;]:::k3d\n            CoreDNS_K3D[\&quot;🧠 CoreDNS (Patché)&lt;br/&gt;forgejo.mca.local = 10.43.x.x\&quot;]:::dns\n            Pod_Forgejo_K3D[\&quot;📦 Pod Forgejo\&quot;]:::k3d\n            Pod_Woodpecker_K3D[\&quot;🦅 Pod Woodpecker\&quot;]:::k3d\n        end\n\n        Mac_K3D -- \&quot;1. Résout l'IP via\&quot; --&gt; Hosts_K3D\n        Mac_K3D -- \&quot;2. Tape sur 127.0.0.1:80\&quot; --&gt; Docker_Proxy\n        Docker_Proxy -- \&quot;3. Redirige (NAT)\&quot; --&gt; Traefik_K3D\n        Traefik_K3D -- \&quot;4. Route le trafic\&quot; --&gt; Pod_Forgejo_K3D\n        \n        Pod_Woodpecker_K3D -. \&quot;A. Demande l'IP de forgejo.mca.local\&quot; .-&gt; CoreDNS_K3D\n        CoreDNS_K3D -. \&quot;B. Répond 10.43.x.x\&quot; .-&gt; Pod_Woodpecker_K3D\n        Pod_Woodpecker_K3D -- \&quot;C. Requête Interne\&quot; --&gt; Traefik_K3D\n    end\n\n    %% ==========================================\n    %% ARCHITECTURE KIAC (MicroVM)\n    %% ==========================================\n    subgraph Architecture_KIAC [2. ARCHITECTURE KIAC - MicroVM &amp; LoadBalancer Natif]\n        Mac_KIAC[\&quot;💻 Navigateur Mac&lt;br/&gt;http://forgejo.mca.local\&quot;]:::mac\n        Hosts_KIAC[\&quot;📄 /etc/hosts (Mac)&lt;br/&gt;192.168.64.4 forgejo.mca.local\&quot;]:::dns\n        Apple_Vmnet[\&quot;🌐 Réseau Apple (vmnet)&lt;br/&gt;Routage réseau réel\&quot;]:::mac\n\n        subgraph Cluster_KIAC [MicroVM Apple (Nœud Worker)]\n            Node_IP[\&quot;🖥️ IP du Nœud Worker&lt;br/&gt;(192.168.64.4)\&quot;]:::kiac\n            Traefik_KIAC[\&quot;🚦 Traefik Gateway&lt;br/&gt;ClusterIP: 10.43.y.y\&quot;]:::kiac\n            CoreDNS_KIAC[\&quot;🧠 CoreDNS (Patché)&lt;br/&gt;forgejo.mca.local = 10.43.y.y\&quot;]:::dns\n            Pod_Forgejo_KIAC[\&quot;📦 Pod Forgejo\&quot;]:::kiac\n            Pod_Woodpecker_KIAC[\&quot;🦅 Pod Woodpecker\&quot;]:::kiac\n        end\n\n        Mac_KIAC -- \&quot;1. Résout l'IP via\&quot; --&gt; Hosts_KIAC\n        Mac_KIAC -- \&quot;2. Tape sur 192.168.64.4:80\&quot; --&gt; Apple_Vmnet\n        Apple_Vmnet -- \&quot;3. Route vers la MicroVM\&quot; --&gt; Node_IP\n        Node_IP -- \&quot;4. kiac-lb capte le trafic\&quot; --&gt; Traefik_KIAC\n        Traefik_KIAC -- \&quot;5. Route le trafic\&quot; --&gt; Pod_Forgejo_KIAC\n        \n        Pod_Woodpecker_KIAC -. \&quot;A. Demande l'IP de forgejo.mca.local\&quot; .-&gt; CoreDNS_KIAC\n        CoreDNS_KIAC -. \&quot;B. Répond 10.43.y.y\&quot; .-&gt; Pod_Woodpecker_KIAC\n        Pod_Woodpecker_KIAC -- \&quot;C. Requête Interne\&quot; --&gt; Traefik_KIAC\n    end&quot;,&#10;  &quot;config&quot;: null&#10;}" id="ho8oAiHU462NSv7HpIGS-1">
+          <mxCell connectable="0" parent="1" style="group;transparentBounds=1;editIcon=1;lockedGroup=0;groupPadding=10;" vertex="1">
+            <mxGeometry as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="2. ARCHITECTURE KIAC - MicroVM &amp; LoadBalancer Natif" mermaidId="n:Architecture_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="2. ARCHITECTURE KIAC - MicroVM &amp; LoadBalancer Natif" id="ho8oAiHU462NSv7HpIGS-2">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-1" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#FFFFFF,#1F2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="275.33" width="2571" x="30" y="30" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="MicroVM Apple (Nœud Worker)" mermaidId="n:Cluster_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="MicroVM Apple (Nœud Worker)" id="ho8oAiHU462NSv7HpIGS-3">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-2" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="219.33" width="1582" x="979" y="46" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🖥️ IP LoadBalancer Traefik&lt;br/&gt;(TRAEFIK_LB_IP, ex. 192.168.64.x)" mermaidId="n:Node_IP" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🖥️ IP du Nœud Worker&#10;(192.168.64.4)" id="ho8oAiHU462NSv7HpIGS-4">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-3" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="223" x="546" y="136.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🚦 Traefik Gateway&#10;ClusterIP: 10.43.y.y" mermaidId="n:Traefik_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🚦 Traefik Gateway&#10;ClusterIP: 10.43.y.y" id="ho8oAiHU462NSv7HpIGS-5">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-3" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="201" x="1012" y="55" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🧠 CoreDNS (coredns-custom)&lt;br/&gt;forgejo.mca.local = 10.43.y.y&lt;br/&gt;+ mca-node-hosts (nœuds)" mermaidId="n:CoreDNS_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" mermaidBaseValue="🧠 CoreDNS (Patché)&#10;forgejo.mca.local = 10.43.y.y" id="ho8oAiHU462NSv7HpIGS-6">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-3" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" vertex="1">
+            <mxGeometry height="73" width="235" x="10" y="46" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="📦 Pod Forgejo" mermaidId="n:Pod_Forgejo_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="📦 Pod Forgejo" id="ho8oAiHU462NSv7HpIGS-7">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-3" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="170" x="1402" y="64.5" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🦅 Pod Woodpecker" mermaidId="n:Pod_Woodpecker_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🦅 Pod Woodpecker" id="ho8oAiHU462NSv7HpIGS-8">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-3" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e8f5e9;strokeColor=#388e3c;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="203" x="552.67" y="52.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="4. kiac-lb capte le trafic" mermaidId="e:Node_IP-&gt;Traefik_KIAC#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="4. kiac-lb capte le trafic" id="ho8oAiHU462NSv7HpIGS-9">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-3" source="ho8oAiHU462NSv7HpIGS-4" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.6667;" target="ho8oAiHU462NSv7HpIGS-5">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-35.58" as="offset" />
+              <Array as="points">
+                <mxPoint x="996" y="172.83" />
+                <mxPoint x="996" y="103.67" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="5. Route le trafic" mermaidId="e:Traefik_KIAC-&gt;Pod_Forgejo_KIAC#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="5. Route le trafic" id="ho8oAiHU462NSv7HpIGS-10">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-3" source="ho8oAiHU462NSv7HpIGS-5" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-7">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint as="offset" />
+              <Array as="points">
+                <mxPoint x="1307.5" y="91.5" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="A. Demande l'IP de forgejo.mca.local" mermaidId="e:Pod_Woodpecker_KIAC-&gt;CoreDNS_KIAC#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.7407407407407407;entryX=0;entryY=0.678082191780822;curved=1;exitX=1;exitY=1;entryX=0.51;entryY=1;" mermaidBaseValue="A. Demande l'IP de forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-11">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-3" source="ho8oAiHU462NSv7HpIGS-8" style="curved=0;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.6667;entryX=1;entryY=0.6667;" target="ho8oAiHU462NSv7HpIGS-6">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-6.5" as="offset" />
+              <Array as="points">
+                <mxPoint x="530" y="88.33" />
+                <mxPoint x="530" y="116.33" />
+                <mxPoint x="261" y="116.33" />
+                <mxPoint x="261" y="94.67" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="B. Répond 10.43.y.y" mermaidId="e:CoreDNS_KIAC-&gt;Pod_Woodpecker_KIAC#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=0;exitY=0.3219178082191781;entryX=1;entryY=0.2592592592592593;curved=1;exitX=0.51;exitY=1;entryX=1;entryY=1;" mermaidBaseValue="B. Répond 10.43.y.y" id="ho8oAiHU462NSv7HpIGS-12">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-3" source="ho8oAiHU462NSv7HpIGS-6" style="curved=0;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.3333;entryX=0;entryY=0.3333;" target="ho8oAiHU462NSv7HpIGS-8">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-3.33" as="offset" />
+              <Array as="points">
+                <mxPoint x="398.84" y="70.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="C. Requête Interne" mermaidId="e:Pod_Woodpecker_KIAC-&gt;Traefik_KIAC#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="C. Requête Interne" id="ho8oAiHU462NSv7HpIGS-13">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-3" source="ho8oAiHU462NSv7HpIGS-8" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.3333;" target="ho8oAiHU462NSv7HpIGS-5">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="5.66" as="offset" />
+              <Array as="points">
+                <mxPoint x="883.84" y="79.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="💻 Navigateur Mac&#10;http://forgejo.mca.local" mermaidId="n:Mac_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="💻 Navigateur Mac&#10;http://forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-14">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-2" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="205" x="10" y="91.5" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="📄 /etc/hosts (Mac, navigateur)&lt;br/&gt;TRAEFIK_LB_IP forgejo.mca.local&lt;br/&gt;(scripts en curl --resolve)" mermaidId="n:Hosts_KIAC" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" mermaidBaseValue="📄 /etc/hosts (Mac)&#10;192.168.64.4 forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-15">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-2" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" vertex="1">
+            <mxGeometry height="73" width="250" x="482" y="79.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🌐 Réseau Apple (vmnet)&#10;Routage réseau réel" mermaidId="n:Apple_Vmnet" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🌐 Réseau Apple (vmnet)&#10;Routage réseau réel" id="ho8oAiHU462NSv7HpIGS-16">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-2" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="241" x="486.5" y="182.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="1. Résout l'IP via" mermaidId="e:Mac_KIAC-&gt;Hosts_KIAC#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.82;entryX=0;entryY=0.49;" mermaidBaseValue="1. Résout l'IP via" id="ho8oAiHU462NSv7HpIGS-17">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-2" source="ho8oAiHU462NSv7HpIGS-14" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.3333;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-15">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="1" as="offset" />
+              <Array as="points">
+                <mxPoint x="348.5" y="115.83" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="2. Tape sur TRAEFIK_LB_IP:80" mermaidId="e:Mac_KIAC-&gt;Apple_Vmnet#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.18;entryX=0;entryY=0.49;" mermaidBaseValue="2. Tape sur 192.168.64.4:80" id="ho8oAiHU462NSv7HpIGS-18">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-2" source="ho8oAiHU462NSv7HpIGS-14" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.6667;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-16">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="38.08" as="offset" />
+              <Array as="points">
+                <mxPoint x="231" y="140.17" />
+                <mxPoint x="231" y="218.83" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="3. Route vers la MicroVM" mermaidId="e:Apple_Vmnet-&gt;Node_IP#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="3. Route vers la MicroVM" id="ho8oAiHU462NSv7HpIGS-19">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-2" source="ho8oAiHU462NSv7HpIGS-16" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-4">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-273.25" as="offset" />
+              <Array as="points">
+                <mxPoint x="974" y="218.83" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="1. ARCHITECTURE K3D - Port Forwarding Docker" mermaidId="n:Architecture_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="1. ARCHITECTURE K3D - Port Forwarding Docker" id="ho8oAiHU462NSv7HpIGS-20">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-1" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#FFFFFF,#1F2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="236.83" width="2453" x="89" y="335.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Conteneurs Docker (k3d-serverlb → k3d-server-0)" mermaidId="n:Cluster_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Conteneur Docker (k3d-server-0)" id="ho8oAiHU462NSv7HpIGS-21">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-20" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="155.33" width="1526" x="917" y="46" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🚦 Traefik Ingress&#10;ClusterIP: 10.43.x.x" mermaidId="n:Traefik_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🚦 Traefik Ingress&#10;ClusterIP: 10.43.x.x" id="ho8oAiHU462NSv7HpIGS-22">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-21" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="202" x="955" y="55" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🧠 CoreDNS (Patché)&#10;forgejo.mca.local = 10.43.x.x" mermaidId="n:CoreDNS_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" mermaidBaseValue="🧠 CoreDNS (Patché)&#10;forgejo.mca.local = 10.43.x.x" id="ho8oAiHU462NSv7HpIGS-23">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-21" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" vertex="1">
+            <mxGeometry height="73" width="237" x="10" y="46" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="📦 Pod Forgejo" mermaidId="n:Pod_Forgejo_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="📦 Pod Forgejo" id="ho8oAiHU462NSv7HpIGS-24">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-21" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="170" x="1346" y="64.5" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🦅 Pod Woodpecker" mermaidId="n:Pod_Woodpecker_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🦅 Pod Woodpecker" id="ho8oAiHU462NSv7HpIGS-25">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-21" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e1f5fe;strokeColor=#0288d1;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="203" x="548" y="52.33" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="4. Route le trafic" mermaidId="e:Traefik_K3D-&gt;Pod_Forgejo_K3D#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="4. Route le trafic" id="ho8oAiHU462NSv7HpIGS-26">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-21" source="ho8oAiHU462NSv7HpIGS-22" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-24">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint as="offset" />
+              <Array as="points">
+                <mxPoint x="1251.5" y="91.5" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="A. Demande l'IP de forgejo.mca.local" mermaidId="e:Pod_Woodpecker_K3D-&gt;CoreDNS_K3D#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.7407407407407407;entryX=0;entryY=0.678082191780822;curved=1;exitX=1;exitY=1;entryX=1;entryY=1;" mermaidBaseValue="A. Demande l'IP de forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-27">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-21" source="ho8oAiHU462NSv7HpIGS-25" style="curved=0;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.6667;entryX=1;entryY=0.6667;" target="ho8oAiHU462NSv7HpIGS-23">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-3.17" as="offset" />
+              <Array as="points">
+                <mxPoint x="532" y="88.33" />
+                <mxPoint x="532" y="116.33" />
+                <mxPoint x="263" y="116.33" />
+                <mxPoint x="263" y="94.67" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="B. Répond 10.43.x.x" mermaidId="e:CoreDNS_K3D-&gt;Pod_Woodpecker_K3D#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=0;exitY=0.3219178082191781;entryX=1;entryY=0.2592592592592593;curved=1;exitX=1;exitY=1;entryX=1;entryY=1;" mermaidBaseValue="B. Répond 10.43.x.x" id="ho8oAiHU462NSv7HpIGS-28">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-21" source="ho8oAiHU462NSv7HpIGS-23" style="curved=0;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.3333;entryX=0;entryY=0.3333;" target="ho8oAiHU462NSv7HpIGS-25">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint as="offset" />
+              <Array as="points">
+                <mxPoint x="397.5" y="70.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="C. Requête Interne" mermaidId="e:Pod_Woodpecker_K3D-&gt;Traefik_K3D#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="C. Requête Interne" id="ho8oAiHU462NSv7HpIGS-29">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-21" source="ho8oAiHU462NSv7HpIGS-25" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.3333;" target="ho8oAiHU462NSv7HpIGS-22">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-1" as="offset" />
+              <Array as="points">
+                <mxPoint x="853" y="79.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="💻 Navigateur Mac&#10;http://forgejo.mca.local" mermaidId="n:Mac_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="💻 Navigateur Mac&#10;http://forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-30">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-20" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="205" x="10" y="63" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="📄 /etc/hosts (Mac)&#10;127.0.0.1 forgejo.mca.local" mermaidId="n:Hosts_K3D" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" mermaidBaseValue="📄 /etc/hosts (Mac)&#10;127.0.0.1 forgejo.mca.local" id="ho8oAiHU462NSv7HpIGS-31">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-20" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#fff3e0;strokeColor=#f57c00;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 5;fixDash=1;" vertex="1">
+            <mxGeometry height="73" width="225" x="457" y="50.83" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="🐳 Docker Proxy&#10;localhost:80 -&gt; Conteneur:80" mermaidId="n:Docker_Proxy" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="🐳 Docker Proxy&#10;localhost:80 -&gt; Conteneur:80" id="ho8oAiHU462NSv7HpIGS-32">
+          <mxCell parent="ho8oAiHU462NSv7HpIGS-20" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#f9f9f9;strokeColor=#333;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="268" x="457" y="153.83" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="1. Résout l'IP via" mermaidId="e:Mac_K3D-&gt;Hosts_K3D#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.84;entryX=0;entryY=0.49;" mermaidBaseValue="1. Résout l'IP via" id="ho8oAiHU462NSv7HpIGS-33">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-20" source="ho8oAiHU462NSv7HpIGS-30" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.3333;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-31">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="1" as="offset" />
+              <Array as="points">
+                <mxPoint x="336" y="87.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="2. Tape sur 127.0.0.1:80" mermaidId="e:Mac_K3D-&gt;Docker_Proxy#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.16;entryX=0;entryY=0.49;" mermaidBaseValue="2. Tape sur 127.0.0.1:80" id="ho8oAiHU462NSv7HpIGS-34">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-20" source="ho8oAiHU462NSv7HpIGS-30" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.6667;entryX=0;entryY=0.5;" target="ho8oAiHU462NSv7HpIGS-32">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="40.33" as="offset" />
+              <Array as="points">
+                <mxPoint x="231" y="111.67" />
+                <mxPoint x="231" y="190.33" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="3. Redirige (NAT)" mermaidId="e:Docker_Proxy-&gt;Traefik_K3D#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);" mermaidBaseValue="3. Redirige (NAT)" id="ho8oAiHU462NSv7HpIGS-35">
+          <mxCell edge="1" parent="ho8oAiHU462NSv7HpIGS-20" source="ho8oAiHU462NSv7HpIGS-32" style="curved=0;startArrow=none;endArrow=block;endSize=7;strokeColor=light-dark(#333333,#cccccc);html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);rounded=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.6667;" target="ho8oAiHU462NSv7HpIGS-22">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="-500.33" as="offset" />
+              <Array as="points">
+                <mxPoint x="912" y="190.33" />
+                <mxPoint x="1856" y="190.33" />
+                <mxPoint x="1856" y="149.67" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="ho8oAiHU462NSv7HpIGS-36" parent="1" style="text;whiteSpace=wrap;html=1;" value="&lt;b&gt;Avec K3D (k3d historique) :&lt;/b&gt; K3D tourne dans Docker. Sur macOS, Docker ne rend pas les IP internes des conteneurs routables depuis l'hôte : K3D publie donc les ports par Port-Forwarding (--port &quot;80:80@loadbalancer&quot;) via le conteneur k3d-&amp;lt;cluster&amp;gt;-serverlb. /etc/hosts du Mac pointe vers 127.0.0.1 (localhost), et le démon Docker relaie le trafic vers le cluster." vertex="1">
+          <mxGeometry height="187" width="284" x="92" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="ho8oAiHU462NSv7HpIGS-37" parent="1" style="text;whiteSpace=wrap;html=1;" value="&lt;b&gt;Avec kiac (mca-platform day0) :&lt;/b&gt; Apple container crée un réseau virtuel (vmnet / bridge100, 192.168.64.0/24). Le LoadBalancer kiac attribue une vraie IP (TRAEFIK_LB_IP) au service Traefik, joignable directement depuis le Mac. Cette IP peut changer au redémarrage des VM (reprise par mca-platform hosts --update-hosts / --update-hosts). /etc/hosts du Mac ne sert qu'au navigateur (et crane) de la plateforme principale : les scripts utilisent curl --resolve vers TRAEFIK_LB_IP et un peer géré garde son propre .local/hosts. Entre deux Mac, la Gateway dédiée mca-lan (port 30080) et le tunnel SSH (30090) exposent uniquement la lecture d'infra-gitops." vertex="1">
+          <mxGeometry height="178" width="260" x="425" y="630" as="geometry" />
+        </mxCell>
+        <UserObject label="Quand Woodpecker (le Pod) contacte Forgejo pour OAuth2, il résout &lt;b&gt;forgejo.mca.local&lt;/b&gt;. Le Pod n'a pas accès au /etc/hosts du Mac. La ConfigMap &lt;b&gt;coredns-custom&lt;/b&gt; (dans kube-system) sert de DNS interne du cluster : elle renvoie le ClusterIP de Traefik (10.43.x.x / 10.43.y.y) aux pods (pour forgejo.mca.local, woodpecker.mca.local, sonarqube.mca.local, argocd.mca.local et les noms propres forgejo.&amp;lt;plateforme&amp;gt;.mca). &lt;b&gt;Complément côté kiac :&lt;/b&gt; containerd/kubelet sur les nœuds n'utilisent pas CoreDNS ; le DaemonSet permanent &lt;b&gt;mca-node-hosts&lt;/b&gt; inscrit donc aussi forgejo.mca.local dans le /etc/hosts de chaque nœud pour les pulls d'images OCI." link="&lt;li style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;p&gt;Quand Woodpecker (le Pod) a besoin de contacter Forgejo pour le protocole OAuth2, il cherche&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;forgejo.mca.local&lt;/code&gt;.&lt;/p&gt;&lt;/li&gt;&lt;li style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;p&gt;&lt;b&gt;Le Pod n'a pas accès à votre fichier&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;/etc/hosts&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;du Mac.&lt;/b&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;Si on ne faisait rien, le Pod interrogerait les serveurs DNS d'Internet pour trouver&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;forgejo.mca.local&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;et planterait.&lt;/p&gt;&lt;/li&gt;&lt;li style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;p id=&quot;p-rc_d3a76740cb4b0b06-63&quot;&gt;&lt;span&gt;C'est pour cela que votre script (pour K3D comme pour KIAC) déploie une&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;ConfigMap&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;nommée&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;coredns-custom&lt;/code&gt;&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;. Elle agit comme le&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;/etc/hosts&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;interne du cluster. Elle intercepte la requête du pod Woodpecker et lui dit :&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;i&gt;&quot;Ne sors pas sur Internet, l'IP de Forgejo est l'adresse IP interne (ClusterIP, ex:&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;10.43.x.x&lt;/code&gt;) du service Traefik&quot;&lt;/i&gt;&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;/li&gt;" id="ho8oAiHU462NSv7HpIGS-38">
+          <mxCell parent="1" style="text;whiteSpace=wrap;html=1;" vertex="1">
+            <mxGeometry height="219.33" width="405" x="1028" y="613.83" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b&gt;Comparaison K3D vs kiac — normes de routage Kubernetes :&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;&lt;b&gt;1. K3D (option historique — k3d historique) :&lt;/b&gt; K3s déploie son contrôleur Traefik par défaut et le trafic HTTP passe par des objets &lt;b&gt;Ingress&lt;/b&gt; (ingressClassName: traefik). Sous macOS/Docker, le trafic localhost:80 est redirigé via --port &quot;80:80@loadbalancer&quot; vers le conteneur k3d-&amp;lt;cluster&amp;gt;-serverlb puis Traefik. (K3D permettrait aussi Gateway API en désactivant le Traefik par défaut, mais conserverait le port-forwarding 127.0.0.1.)&lt;br/&gt;&lt;br/&gt;&lt;b&gt;2. kiac (architecture active — mca-platform day0) :&lt;/b&gt; le cluster est créé avec --gateway (Gateway API). Les anciens Ingress sont désactivés et les flux web utilisent des objets &lt;b&gt;Gateway&lt;/b&gt; et &lt;b&gt;HTTPRoute&lt;/b&gt;. Le LoadBalancer kiac attribue une IP directe sur le réseau vmnet Apple (TRAEFIK_LB_IP, 192.168.64.0/24) au service Traefik, sans redirection localhost. En mode 2 Mac (MCA GitOps LAN), une &lt;b&gt;seconde Gateway dédiée mca-lan&lt;/b&gt; (NodePort 30080, lecture seule sur infra-gitops) et un &lt;b&gt;tunnel SSH (30090)&lt;/b&gt; s'ajoutent à cette entrée." link="&lt;p style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;Les deux architectures utilisent effectivement des normes de routage Kubernetes totalement différentes sous le capot.&lt;/p&gt;&lt;p style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;b&gt;K3D (Le standard historique Ingress)&lt;/b&gt;&lt;/p&gt;&lt;ul style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;li&gt;&lt;p&gt;Dans votre script&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;k3d historique&lt;/code&gt;, K3s déploie son contrôleur Traefik par défaut.&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p id=&quot;p-rc_71de219721cd9eab-69&quot;&gt;&lt;span&gt;Le trafic HTTP est capté grâce à des objets Kubernetes de type&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;Ingress&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;(configurés via&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;ingress: enabled: true&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;dans vos fichiers Helm)&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;div class=&quot;source-inline-chip-container luminous-sources hide-from-message-actions ng-star-inserted&quot;&gt;&lt;button class=&quot;button multiple-button ng-star-inserted&quot; aria-label=&quot;Afficher les détails de la source pour la citation de SH: k3d historique. Appuyer sur Entrée pour ouvrir la boîte de dialogue des sources.&quot; aria-expanded=&quot;false&quot; aria-haspopup=&quot;dialog&quot;&gt;&lt;div dir=&quot;auto&quot; class=&quot;source-label-container gds-body-s ng-star-inserted&quot;&gt;&lt;span class=&quot;source-title&quot; style=&quot;max-width: 20ch;&quot;&gt;SH&lt;/span&gt;&lt;/div&gt;&lt;/button&gt;&lt;/div&gt;&lt;p&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p id=&quot;p-rc_71de219721cd9eab-70&quot;&gt;&lt;span&gt;C'est l'approche traditionnelle, mais sous K3D, elle exige de forcer la redirection des ports de votre Mac vers le conteneur Docker (&lt;code&gt;--port &quot;80:80@loadbalancer&quot;&lt;/code&gt;)&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;div class=&quot;source-inline-chip-container luminous-sources hide-from-message-actions ng-star-inserted&quot;&gt;&lt;button class=&quot;button multiple-button ng-star-inserted&quot; aria-label=&quot;Afficher les détails de la source pour la citation de SH: k3d historique. Appuyer sur Entrée pour ouvrir la boîte de dialogue des sources.&quot; aria-expanded=&quot;false&quot; aria-haspopup=&quot;dialog&quot;&gt;&lt;div dir=&quot;auto&quot; class=&quot;source-label-container gds-body-s ng-star-inserted&quot;&gt;&lt;span class=&quot;source-title&quot; style=&quot;max-width: 20ch;&quot;&gt;SH&lt;/span&gt;&lt;/div&gt;&lt;/button&gt;&lt;/div&gt;&lt;p&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;b&gt;Kiac (Le nouveau standard Gateway API)&lt;/b&gt;&lt;/p&gt;&lt;ul style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;&lt;li&gt;&lt;p id=&quot;p-rc_71de219721cd9eab-71&quot;&gt;&lt;span&gt;Le script&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;mca-platform day0&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;démarre le cluster en désactivant le routeur historique (&lt;code&gt;--disable=traefik&lt;/code&gt;) et déploie une infrastructure basée sur la&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;b&gt;Gateway API&lt;/b&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;(&lt;code&gt;--gateway&lt;/code&gt;)&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;div class=&quot;source-inline-chip-container luminous-sources hide-from-message-actions ng-star-inserted&quot;&gt;&lt;button class=&quot;button multiple-button ng-star-inserted&quot; aria-label=&quot;Afficher les détails de la source pour la citation de SH: mca-platform day0. Appuyer sur Entrée pour ouvrir la boîte de dialogue des sources.&quot; aria-expanded=&quot;false&quot; aria-haspopup=&quot;dialog&quot;&gt;&lt;div dir=&quot;auto&quot; class=&quot;source-label-container gds-body-s ng-star-inserted&quot;&gt;&lt;span class=&quot;source-title&quot; style=&quot;max-width: 20ch;&quot;&gt;SH&lt;/span&gt;&lt;/div&gt;&lt;/button&gt;&lt;/div&gt;&lt;p&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p id=&quot;p-rc_71de219721cd9eab-72&quot;&gt;&lt;span&gt;Ce Traefik nouvelle génération ignore complètement les anciens objets Ingress, ce qui explique pourquoi ils sont tous désactivés dans le script Kiac (&lt;code&gt;ingress.enabled=false&lt;/code&gt;)&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;div class=&quot;source-inline-chip-container luminous-sources hide-from-message-actions ng-star-inserted&quot;&gt;&lt;button class=&quot;button multiple-button ng-star-inserted&quot; aria-label=&quot;Afficher les détails de la source pour la citation de SH: mca-platform day0. Appuyer sur Entrée pour ouvrir la boîte de dialogue des sources.&quot; aria-expanded=&quot;false&quot; aria-haspopup=&quot;dialog&quot;&gt;&lt;div dir=&quot;auto&quot; class=&quot;source-label-container gds-body-s ng-star-inserted&quot;&gt;&lt;span class=&quot;source-title&quot; style=&quot;max-width: 20ch;&quot;&gt;SH&lt;/span&gt;&lt;/div&gt;&lt;/button&gt;&lt;/div&gt;&lt;p&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p id=&quot;p-rc_71de219721cd9eab-73&quot;&gt;&lt;span&gt;Les flux web sont désormais gérés par des objets&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;HTTPRoute&lt;/code&gt;&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;(comme on le voit dans la création du fichier&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;woodpecker-httproute.yaml&lt;/code&gt;)&lt;/span&gt;&lt;span&gt;&lt;span&gt;&lt;sup class=&quot;superscript&quot;&gt;&lt;/sup&gt;&lt;/span&gt;&lt;/span&gt;&lt;span&gt;.&lt;/span&gt;&lt;/p&gt;&lt;div class=&quot;source-inline-chip-container luminous-sources hide-from-message-actions ng-star-inserted&quot;&gt;&lt;button class=&quot;button multiple-button ng-star-inserted&quot; aria-label=&quot;Afficher les détails de la source pour la citation de SH: mca-platform day0. Appuyer sur Entrée pour ouvrir la boîte de dialogue des sources.&quot; aria-expanded=&quot;false&quot; aria-haspopup=&quot;dialog&quot;&gt;&lt;div dir=&quot;auto&quot; class=&quot;source-label-container gds-body-s ng-star-inserted&quot;&gt;&lt;span class=&quot;source-title&quot; style=&quot;max-width: 20ch;&quot;&gt;SH&lt;/span&gt;&lt;/div&gt;&lt;/button&gt;&lt;/div&gt;&lt;p&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p style=&quot;caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;&quot;&gt;La Gateway API est le successeur officiel de l'Ingress dans l'écosystème Kubernetes. Elle est beaucoup plus modulaire, séparant l'infrastructure globale (la&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;i&gt;Gateway&lt;/i&gt;) des règles de routage d'applications (les&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;i&gt;HTTPRoutes&lt;/i&gt;). Pour&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;kiac&lt;/code&gt;, l'utilisation de ce standard est stratégique : elle permet à son contrôleur de LoadBalancer natif (&lt;code&gt;kiac-lb&lt;/code&gt;) d'attribuer la véritable adresse IP de la microVM Apple (le fameux&lt;span class=&quot;Apple-converted-space&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;code&gt;192.168.64.4&lt;/code&gt;) directement à la Gateway Traefik. Le trafic réseau passe ainsi du Mac aux Pods de manière fluide et directe, sans subir les goulets d'étranglement des redirections de ports localhost imposées par K3D.&lt;/p&gt;" id="ho8oAiHU462NSv7HpIGS-39">
+          <mxCell parent="1" style="text;whiteSpace=wrap;html=1;" vertex="1">
+            <mxGeometry height="684" width="550" x="1848" y="556" as="geometry" />
+          </mxCell>
+        </UserObject>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,20 @@
+# Seuls les composants MCA (CI, workers UI, contrôleur) et le namespace lui-même peuvent joindre l'application.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: demo-app-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: demo-app
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchExpressions:
+              - key: mca.io/role
+                operator: In
+                values: ["ci", "workers", "system"]
+      ports:
+        - port: 3000

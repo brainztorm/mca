@@ -1,0 +1,80 @@
+{{- /* Les namespaces sont créés par le Day-0 (amorçage) ; ce chart en porte les étiquettes de sécurité. Jamais supprimés par Argo CD. */ -}}
+{{- include "mca.platform" . -}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mca-system
+  labels:
+    mca.io/role: system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mca-workers
+  labels:
+    mca.io/role: workers
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mca-ci
+  labels:
+    mca.io/role: ci
+    pod-security.kubernetes.io/enforce: baseline
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+# Les pods des namespaces MCA n'héritent d'aucun token ni d'aucun RoleBinding `edit`.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: mca-ci}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: mca-workers}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: mca-worker-sa, namespace: mca-workers}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: mca-controller-sa, namespace: mca-system}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: mca-defaults, namespace: mca-ci}
+spec:
+  limits:
+    - type: Container
+      default: {cpu: "2", memory: 4Gi}
+      defaultRequest: {cpu: 100m, memory: 256Mi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: mca-defaults, namespace: mca-workers}
+spec:
+  limits:
+    - type: Container
+      default: {cpu: "2", memory: 4Gi}
+      defaultRequest: {cpu: 100m, memory: 256Mi}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: mca-quota, namespace: mca-workers}
+spec:
+  hard: {pods: "6", requests.cpu: "6", requests.memory: 12Gi}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: mca-quota, namespace: mca-ci}
+spec:
+  hard: {pods: "20"}

@@ -1,0 +1,141 @@
+diff --git a/bin/mca-init-day0-kiac_mca.sh b/bin/mca-init-day0-kiac_mca.sh
+index 6884a02..c028a03 100755
+--- a/bin/mca-init-day0-kiac_mca.sh
++++ b/bin/mca-init-day0-kiac_mca.sh
+@@ -26,7 +26,7 @@ set -Eeuo pipefail
+ #   bin/mca-init-day0-kiac_mca.sh --update-hosts       remet /etc/hosts du Mac sur l'adresse actuelle du cluster (explication, puis mot de passe du Mac)
+ #   bin/mca-init-day0-kiac_mca.sh --destroy            destruction complète et remise à l'état originel (sans trace) ;
+ #                                                       demande de taper le nom du cluster (sans terminal : CONFIRM_DESTROY=<nom>)
+-#   --adopt-platform : rattache au dossier courant (API disponible, CONFIRM_ADOPT=<nom> obligatoire)
++#   --adopt-platform : rattache au dossier courant (démarre la plateforme si son API est muette, CONFIRM_ADOPT=<nom> obligatoire)
+ #   bin/mca-init-day0-kiac_mca.sh --help
+ #
+ # Le cache hors-ligne couvre les IMAGES, pas le réseau : Renovate, OSV, npm, pip
+diff --git a/code/mca/tools/platform_folder.sh b/code/mca/tools/platform_folder.sh
+index bbbebc3..fd45ec4 100644
+--- a/code/mca/tools/platform_folder.sh
++++ b/code/mca/tools/platform_folder.sh
+@@ -108,7 +108,11 @@ platform_owner_check() { # read | mutate | start | install ; ne démarre rien
+         [ "$mode" = start ] && return 0
+         platform_owner_error 'API injoignable : démarrer en premier avec bin/platform_mca.sh start pour contrôler la trace'; return 2
+     fi
+-    [ "$mode" != start ] || { platform_owner_error 'API injoignable et reçu absent : démarrage refusé'; return 2; }
++    if [ "$mode" = start ]; then
++        [ "${MCA_ADOPT_START:-}" != "${CLUSTER_NAME:-mca-cluster}" ] || return 0   # privé : posé par platform_owner_adopt_start seul
++        platform_owner_error "API injoignable et reçu absent : démarrage refusé. Pour rattacher cette plateforme à ce dossier : CONFIRM_ADOPT=${CLUSTER_NAME:-mca-cluster} bin/mca-init-day0-kiac_mca.sh --adopt-platform (démarre la plateforme, lit sa trace, refuse si elle appartient à un autre dossier)"
++        return 2
++    fi
+     # Absence de contexte : installation neuve / commandes historiques sans cluster.
+     # Un contexte existant et une API muette ne prouvent jamais l’absence de trace.
+     if ! kubectl config get-contexts -o name 2>/dev/null | awk -v c="${KUBE_CONTEXT:-mca-cluster-context}" '$0 == c {f=1} END {exit !f}'; then
+@@ -171,13 +175,26 @@ platform_owner_publish() { # état ; namespace disponible, avant tout logiciel
+         platform_owner_k apply -f - >/dev/null || return 2
+     platform_owner_save "$receipt"
+ }
++platform_owner_adopt_start() { # API muette, nom déjà confirmé : démarre, puis l'API seule décide ; un NO-GO de start n'empêche pas d'adopter
++    local name="${CLUSTER_NAME:-mca-cluster}" clusters rc=0
++    container system status >/dev/null 2>&1 || container system start >/dev/null 2>&1 || true
++    clusters="$(kiac get clusters 2>/dev/null)" || { platform_owner_error 'adoption impossible : inventaire kiac indisponible'; return 2; }
++    awk -v p="$name" '$1 == p {f=1} END {exit !f}' <<<"$clusters" || { platform_owner_error 'adoption impossible : aucune plateforme de ce nom'; return 2; }
++    MCA_ADOPT_START="$name" "$MCA_PLATFORM_DIR/bin/platform_mca.sh" start || rc=$?
++    platform_owner_probe || { platform_owner_error "adoption impossible : API injoignable après le démarrage (code $rc)"; return 2; }
++}
+ platform_owner_adopt() {
++    local started=0
+     [ "${CONFIRM_ADOPT:-}" = "${CLUSTER_NAME:-mca-cluster}" ] || {
+         printf 'Adoption refusée : confirmez le nom exact avec CONFIRM_ADOPT=%s.\n' "${CLUSTER_NAME:-mca-cluster}" >&2; return 2;
+     }
+-    platform_owner_probe || { platform_owner_error 'adoption impossible, API injoignable'; return 2; }
++    if ! platform_owner_probe; then platform_owner_adopt_start || return 2; started=1; fi
+     if [ -n "$MCA_OWNER_TRACE" ]; then
+-        platform_owner_matches "$MCA_OWNER_TRACE" || { platform_owner_error "déjà installée depuis $(jq -r .directory <<<"$MCA_OWNER_TRACE")"; return 2; }
++        platform_owner_matches "$MCA_OWNER_TRACE" || {
++            platform_owner_error "déjà installée depuis $(jq -r .directory <<<"$MCA_OWNER_TRACE")"
++            [ "$started" = 0 ] || printf 'La plateforme reste démarrée : arrêtez-la depuis ce dossier, avec bin/platform_mca.sh stop.\n' >&2
++            return 2
++        }
+         platform_owner_save "$MCA_OWNER_TRACE"
+     else
+         platform_owner_reserve && platform_owner_publish adopted
+diff --git a/code/tests/test_platform_owner.sh b/code/tests/test_platform_owner.sh
+index 5ec6dcf..3de848c 100755
+--- a/code/tests/test_platform_owner.sh
++++ b/code/tests/test_platform_owner.sh
+@@ -221,6 +221,77 @@ touch "$T/down"
+ refuse bash "$T/project/bin/resume-and-update-kiac-ips.sh"
+ [ "$(cat "$T/effects")" = "$(printf 'system-status\nresume')" ]
+ [ "$(cat "$T/hosts")" = sentinel ]
++
++# MCA-361 P07 BEGIN : chaque cas tourne en isolation et publie son verdict.
++cat > "$T/fakes/kiac" <<'FAKE'
++#!/bin/bash
++echo "kiac $*" >> "$OWNER_TEST/effects"
++[ "$*" = 'get clusters' ] || exit 99
++cat "$OWNER_TEST/clusters"
++FAKE
++cat > "$T/fakes/container" <<'FAKE'
++#!/bin/bash
++[ "$*" = 'system status' ] || exit 99
++FAKE
++cat > "$T/project/bin/platform_mca.sh" <<'FAKE'
++#!/bin/bash
++echo "start ${MCA_ADOPT_START:-absent}" >> "$OWNER_TEST/effects"
++[ "$*" = start ] || exit 99
++[ -f "$OWNER_TEST/start-sans-effet" ] || rm -f "$OWNER_TEST/down"
++exit "$(cat "$OWNER_TEST/start-code")"
++FAKE
++chmod +x "$T/project/bin/platform_mca.sh"
++p07_case() (
++    set -e
++    local CAS="$1" rc=0
++    touch "$T/down"
++    rm -f "$(platform_owner_receipt)" "$T/start-sans-effet"
++    : > "$T/effects"
++    printf 'local 0/2 stopped\n' > "$T/clusters"
++    echo 0 > "$T/start-code"
++    cp "$T/creation-trace" "$T/trace"
++    export CONFIRM_ADOPT=local
++    case "$CAS" in
++        1) unset CONFIRM_ADOPT ;;
++        2) CONFIRM_ADOPT=autre ;;
++        3) : > "$T/clusters" ;;
++        5) rm -f "$T/trace" ;;
++        6) jq '.directory="/other/folder"' "$T/creation-trace" > "$T/trace" ;;
++        7) echo 1 > "$T/start-code" ;;
++        8) echo 1 > "$T/start-code"; touch "$T/start-sans-effet" ;;
++    esac
++    if [ "$CAS" = 9 ]; then
++        platform_owner_check start > "$T/out" 2>&1 || rc=$?
++        [ "$rc" = 2 ]
++        grep -q 'CONFIRM_ADOPT=local bin/mca-init-day0-kiac_mca.sh --adopt-platform' "$T/out"
++    elif [ "$CAS" = 10 ]; then
++        MCA_ADOPT_START=autre platform_owner_check start > "$T/out" 2>&1 || rc=$?
++        [ "$rc" = 2 ]
++        MCA_ADOPT_START=local platform_owner_check start
++    else
++        platform_owner_adopt > "$T/out" 2>&1 || rc=$?
++        case "$CAS" in
++            1|2) [ "$rc" = 2 ]; [ ! -s "$T/effects" ]; [ ! -f "$(platform_owner_receipt)" ] ;;
++            3) [ "$rc" = 2 ]; grep -q 'aucune plateforme de ce nom' "$T/out"; ! grep -q '^start' "$T/effects" ;;
++            4|7) [ "$rc" = 0 ]; grep -q '^start local$' "$T/effects"; cmp "$T/trace" "$(platform_owner_receipt)" ;;
++            5) [ "$rc" = 0 ]; cmp "$T/trace" "$(platform_owner_receipt)"; [ "$(jq -r .state "$T/trace")" = adopted ] ;;
++            6) [ "$rc" = 2 ]; [ ! -f "$(platform_owner_receipt)" ]; grep -q 'déjà installée depuis' "$T/out"; grep -q 'reste démarrée' "$T/out" ;;
++            8) [ "$rc" = 2 ]; [ ! -f "$(platform_owner_receipt)" ]; grep -q 'API injoignable après le démarrage' "$T/out" ;;
++        esac
++    fi
++)
++P07_FAIL=0
++for CAS in 1 2 3 4 5 6 7 8 9 10; do
++    # Appel sans if/|| : préserver errexit dans la fonction ; le parent collecte le code.
++    set +e
++    p07_case "$CAS" > "$T/p07-$CAS.log" 2>&1
++    rc=$?
++    set -e
++    if [ "$rc" = 0 ]; then echo "  ok  MCA-361 P07 $CAS"; else echo "  KO  MCA-361 P07 $CAS"; cat "$T/p07-$CAS.log"; P07_FAIL=1; fi
++done
++[ "$P07_FAIL" = 0 ] || exit 1
++# MCA-361 P07 END
++
+ python3 - "$RACINE/bin/mca-init-day0-kiac_mca.sh" <<'PY'
+ import sys
+ s=open(sys.argv[1]).read()

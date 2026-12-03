@@ -1,0 +1,46 @@
+# Services cœur MCA (namespaces, isolation réseau, droits, contrôleur et Renovate).
+# Valeurs : communes (values.yaml, values-published.yaml) puis propres à la plateforme (dépôt platform-values).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mca-services
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ required "services.repoURL" .Values.services.repoURL | quote }}
+      targetRevision: {{ required "services.revision" .Values.services.revision | quote }}
+      path: mca/services
+      helm:
+        releaseName: mca-services
+        ignoreMissingValueFiles: true
+        valueFiles:
+          - values.yaml
+          - values-published.yaml
+          - $platform/values.yaml
+    - repoURL: {{ required "platformValues.repoURL" .Values.platformValues.repoURL | quote }}
+      targetRevision: HEAD
+      ref: platform
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: mca-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
+  # La Pause de Renovate et le redémarrage du contrôleur restent gérés localement.
+  ignoreDifferences:
+    - group: batch
+      kind: CronJob
+      name: renovate
+      namespace: mca-system
+      jsonPointers:
+        - /spec/suspend
+    - group: apps
+      kind: Deployment
+      name: mca-controller
+      namespace: mca-system
+      jsonPointers:
+        - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt

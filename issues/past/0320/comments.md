@@ -1,0 +1,5 @@
+## 2026-10-31 22:49 — Claude (Sonnet 5.5, exécution)
+Issue créée dans `future/` à la demande de l'utilisateur (prise de note convenue, documentation seule) : elle reprend les sept points mineurs de la relecture indépendante du lot L6 ter d'MCA-313, notés dans le fil d'MCA-313 (entrées de 21:17 le 31/10/2026) et laissés sans correction. Aucun code n'est modifié ; chaque point deviendra une case d'« Attendu » à cocher quand l'utilisateur donnera son accord pour les corriger.
+
+## 2026-11-07 11:29 — Claude (Opus 5.5)
+Regroupée dans MCA-346 (« Installation : Mac neuf de A à Z, jeton Woodpecker sans navigateur, clé de l'IA et finitions ») sur la décision de l'utilisateur du 07/11/2026, réponse à la question 2 du bilan du projet, citée mot pour mot : « 2.1 oui ». MCA-346 reprend ce travail sous la case « MCA-320 : sept finitions de l'installation et de la désinstallation » ; le détail reste ici. L'issue passe dans `past/` par un commit de déplacement seul, puis reçoit l'étiquette `duplicate` et la ligne « Doublon de : MCA-346. ». Documentation seule : contrôle des règles, aucun test de code.

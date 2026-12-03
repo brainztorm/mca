@@ -1,0 +1,9 @@
+## 2026-11-07 11:06 — utilisateur
+« Rajoute un ticket dans futur concernant une conception pour l'ajout d'un nexus ou d'un logiciel de ce type ( tu en prendras quelque un pour les comparer, les plus pertinent (open-source, connu/comunauté, relativement lean meme si moins main stream cf choix forgejo vs gitlab) avec ce que l'on a, pas JS only !). Démarre cette conception, etudie les possibilitées, fait de propositions, regradfe la faisabiltié et les pour et les contres en lien avec l'ajout réél, l'utilité de ce que cela apporte, au dela de la technique. marque tout dans le ticket »
+
+## 2026-11-07 11:06 — Claude (Opus 5.5)
+Issue créée sur la demande explicite ci-dessus (règle n° 5 d'`AGENTS.md`), dans `future/`, sur sa branche `mca-368-gestionnaire-artefacts`, partie de `main` au commit `8f90363` (règle MCA-323). Numéro 0368 : le suivant de 0367, le plus grand sur toutes les références locales ; ForgejoStudio est injoignable d'ici (dernière lecture des dépôts distants : 07/11/2026 00:31), si bien qu'un numéro pris entre-temps sur le Mac Studio n'a pas pu être vu.
+
+Recherche (`research.md`) : sept gestionnaires multi-langages et six outils spécialisés, d'après leur documentation et l'API de GitHub (licence, dernière activité, étoiles), relevés le 07/11/2026. Mesure réelle sur FastBookPro, plateforme `mca-cluster` en Pause : le nœud worker utilise 3 541 Mio sur 16 Gio, dont 2 149 Mio pour SonarQube ; le plan de contrôle, 1 258 Mio sur 4 Gio.
+
+Conception (`design.md`) : quatre options au format d'arbitrage, avec leurs effets et une recommandation. Étapes de la règle n° 3 : recherche et conception rendues ; le plan et l'exécution attendent la décision de l'utilisateur, d'où l'étiquette `question`. Rien n'est installé ni modifié sur la plateforme. Documentation seule : contrôle des règles, aucun test de code.

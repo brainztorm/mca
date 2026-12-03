@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mca-root
+description: "Application racine de MCA - rend les applications et ApplicationSets d'Argo CD qui portent les services de la plateforme."
+type: application
+version: 0.1.0

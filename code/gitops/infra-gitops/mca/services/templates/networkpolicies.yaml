@@ -1,0 +1,113 @@
+{{- /* Valeurs propres à la plateforme (platform-values) : adresse d'oMLX, sous-réseau des nœuds, namespace de la passerelle. */ -}}
+{{- $omlx := required "omlxAllowCidr est absent de platform-values (fichier values.yaml)" .Values.omlxAllowCidr -}}
+{{- $nodeNet := required "nodeNet est absent de platform-values (fichier values.yaml)" .Values.nodeNet -}}
+{{- $gatewayNs := required "gatewayNs est absent de platform-values (fichier values.yaml)" .Values.gatewayNs -}}
+# --- mca-workers : tout est refusé sauf le strict nécessaire ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: mca-workers}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: workers-common-egress, namespace: mca-workers}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: mca-system}}
+          podSelector: {matchLabels: {app: mca-controller}}
+      ports: [{port: 8000, protocol: TCP}]
+    - to:
+        - ipBlock: {cidr: {{ $omlx | quote }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: repair-internet-egress, namespace: mca-workers}
+spec:
+  podSelector: {matchLabels: {mca.io/worker-kind: repair}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+      ports: [{port: 443, protocol: TCP}, {port: 80, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ui-preview-egress, namespace: mca-workers}
+spec:
+  podSelector: {matchLabels: {mca.io/worker-kind: ui}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {mca.io/role: preview}}
+      ports: [{port: 3000, protocol: TCP}]
+---
+# --- mca-system : le contrôleur n'est joignable que par la CI, les workers et le serveur Woodpecker ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: controller-ingress, namespace: mca-system}
+spec:
+  podSelector: {matchLabels: {app: mca-controller}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - {key: mca.io/role, operator: In, values: [ci, workers]}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: woodpecker}}
+      ports: [{port: 8000, protocol: TCP}]
+---
+# --- mca-ci : pipelines MCA ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ci-egress, namespace: mca-ci}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: mca-system}}
+          podSelector: {matchLabels: {app: mca-controller}}
+      ports: [{port: 8000, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: woodpecker}}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $gatewayNs | quote }}}}
+    - to:
+        - namespaceSelector: {matchLabels: {mca.io/role: preview}}
+      ports: [{port: 3000, protocol: TCP}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+      ports: [{port: 443, protocol: TCP}, {port: 80, protocol: TCP}]
+---
+# --- mca-ci : l'agent Woodpecker doit joindre l'API Kubernetes pour orchestrer les pods et PVCs ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: mca-agent-k8s-egress, namespace: mca-ci}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: agent
+      app.kubernetes.io/instance: woodpecker-mca
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: {cidr: 10.43.0.1/32}
+      ports: [{port: 443, protocol: TCP}]
+    - to:
+        - ipBlock: {cidr: {{ $nodeNet | quote }}}
+      ports: [{port: 6443, protocol: TCP}]

@@ -1,0 +1,2 @@
+## 2026-10-30 14:50 — Claude (Opus 5.5, reprise)
+Ligne de la feuille de route, telle qu'au moment de la reprise : Priorité de file aux failles de sécurité importantes selon leur gravité (gravité, délais cibles) Pourquoi : L'ordre « une PR de sécurité avant toutes les autres PR du projet » n'est plus de la roadmap : il est décidé (MCA-213, 28/10/2026) et devient MCA-215 ; reste ici le tri entre failles selon leur gravité

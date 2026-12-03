@@ -1,0 +1,98 @@
+diff --git a/bin/mca-init-day0-kiac_mca.sh b/bin/mca-init-day0-kiac_mca.sh
+index 4c5b85b..6884a02 100755
+--- a/bin/mca-init-day0-kiac_mca.sh
++++ b/bin/mca-init-day0-kiac_mca.sh
+@@ -3326,6 +3326,42 @@ verify_webhook() { # owner/repo
+         die "aucun webhook Woodpecker dans $1 (Forgejo → Woodpecker)."
+     ok "webhook Forgejo → Woodpecker présent pour $1"
+ }
++verify_repo_chain() { # owner/repo : constat sans arrêt (--verify, contrôle de banc) ; WP_CHAIN_OK=1 si le jeton Woodpecker est chargé
++    local REPO="$1" FID WFID
++    fj GET "/repos/$REPO"
++    if [ "$FJ_CODE" != 200 ]; then add_status failed "$REPO : dépôt Forgejo illisible (HTTP $FJ_CODE)"; return 0; fi
++    FID="$(printf '%s' "$FJ_BODY" | jq -r '.id')"
++    fj GET "/repos/$REPO/hooks"
++    if [ "$FJ_CODE" != 200 ]; then add_status failed "$REPO : webhooks illisibles (HTTP $FJ_CODE)"; return 0; fi
++    if ! printf '%s' "$FJ_BODY" | jq -e --arg h "$WOODPECKER_HOST" '[.[] | select(.active == true and ((.config.url // "") | contains($h)))] | length > 0' >/dev/null; then
++        add_status failed "$REPO : aucun webhook actif vers Woodpecker (réparation : bin/mca-init-day0-kiac_mca.sh --add-project <projet>)"
++        return 0
++    fi
++    if [ "${WP_CHAIN_OK:-0}" != 1 ]; then add_status pending "$REPO : webhook présent ; rattachement Woodpecker non contrôlé (jeton absent)"; return 0; fi
++    wp GET "/repos/lookup/$REPO"
++    case "$WP_CODE" in
++        200) ;;
++        404) add_status failed "$REPO : inconnu de Woodpecker"; return 0 ;;
++        *) add_status failed "$REPO : Woodpecker injoignable (HTTP $WP_CODE)"; return 0 ;;
++    esac
++    WFID="$(printf '%s' "$WP_BODY" | jq -r '.forge_remote_id // empty')"
++    if ! printf '%s' "$WP_BODY" | jq -e '.active == true' >/dev/null; then
++        add_status failed "$REPO : enregistrement Woodpecker inactif"
++    elif [ "$WFID" != "$FID" ]; then
++        add_status failed "$REPO : enregistrement Woodpecker orphelin (forge_remote_id ${WFID:-absent} ≠ dépôt Forgejo $FID)"
++    else
++        add_status tested "$REPO : webhook actif, enregistrement Woodpecker rattaché au dépôt Forgejo $FID"
++    fi
++}
++verify_chains() { # dépôts GitOps et chaque projet ; ne s'arrête jamais
++    local P
++    WP_CHAIN_OK=0
++    if load_wp_token 2>/dev/null; then WP_CHAIN_OK=1; fi
++    verify_repo_chain "$ADMIN_USER/apps-gitops"
++    verify_repo_chain "$ADMIN_USER/infra-gitops"
++    for P in $(project_names); do verify_repo_chain "$(project_field "$P" '.repo')"; done
++}
++
+
+ set_wp_secret() { # nom valeur [images-json]
+     local IMGS="${3:-[]}"
+@@ -4014,6 +4050,7 @@ except urllib.error.HTTPError as e:
+                 add_status tested "protection de main de $P conforme (push direct interdit, statut mca/validated requis, branche à jour requise)" ||
+                 add_status failed "protection de main de $P NON conforme"
+         done
++        verify_chains
+         if [ "$(sonar_enabled_projects)" -gt 0 ]; then
+             verify_sonar
+         fi
+diff --git a/code/tests/test_day0_generation.sh b/code/tests/test_day0_generation.sh
+index 2932119..9018844 100755
+--- a/code/tests/test_day0_generation.sh
++++ b/code/tests/test_day0_generation.sh
+@@ -536,6 +536,38 @@ for CAS in orphelin conforme nombre refus sans-effet managed; do
+ done
+ unset AWR_APRES AWR_MOVE_CODE GITOPS_MANAGED
+
++
++# MCA-361 : diagnostic accumulé, jamais d'arrêt ni d'écriture sur la plateforme.
++vrc_run() {
++    (
++        export WP_CHAIN_OK="${VRC_JETON:-1}"
++        # shellcheck disable=SC2329 # callback du code sourcé
++        add_status() { echo "$1 $2"; }
++        # shellcheck disable=SC2329,SC2034 # réponses lues par verify_repo_chain
++        fj() { FJ_CODE=200; FJ_BODY='{"id":77}'; case "$2" in */hooks) FJ_BODY="$VRC_HOOKS" ;; esac; }
++        # shellcheck disable=SC2329,SC2034 # réponses lues par verify_repo_chain
++        wp() { echo wp >> "$OUT/vrc.calls"; WP_BODY="$VRC_WP"; WP_CODE="${VRC_WP_CODE:-200}"; }
++        verify_repo_chain owner/repo
++    ) > "$OUT/vrc.out" 2>&1
++}
++for CAS in conforme absent desactive orphelin inconnu inactif sans-jeton; do
++    VRC_HOOKS="$(jq -nc --arg h "$WOODPECKER_HOST" '[{active:true,config:{url:("http://"+$h+"/hook")}}]')"
++    VRC_WP='{"active":true,"forge_remote_id":"77"}'; VRC_JETON=1; VRC_WP_CODE=200
++    ATTENDU=tested
++    case "$CAS" in
++        absent) VRC_HOOKS='[]'; ATTENDU='failed.*aucun webhook actif' ;;
++        desactive) VRC_HOOKS="$(jq '.[0].active=false' <<<"$VRC_HOOKS")"; ATTENDU='failed.*aucun webhook actif' ;;
++        orphelin) VRC_WP='{"active":true,"forge_remote_id":"76"}'; ATTENDU='failed.*orphelin' ;;
++        inconnu) VRC_WP_CODE=404; ATTENDU='failed.*inconnu de Woodpecker' ;;
++        inactif) VRC_WP='{"active":false,"forge_remote_id":"77"}'; ATTENDU='failed.*inactif' ;;
++        sans-jeton) VRC_JETON=0; ATTENDU='pending.*jeton absent' ;;
++    esac
++    : > "$OUT/vrc.calls"
++    rc=0; vrc_run || rc=$?
++    if [ "$rc" = 0 ] && grep -q "^$ATTENDU" "$OUT/vrc.out" && { [ "$CAS" != sans-jeton ] || [ ! -s "$OUT/vrc.calls" ]; }; then echo "  ok  MCA-361 P06 $CAS"; else echo "  KO  MCA-361 P06 $CAS"; FAIL=1; fi
++done
++if sed -n '/^    verify)$/,/^        ;;$/p' "$D0" | grep -q verify_chains; then echo '  ok  MCA-361 P06 branchement'; else echo '  KO  MCA-361 P06 branchement'; FAIL=1; fi
++
+ # ensure_repo_labels : crée seulement les étiquettes manquantes (Renovate ne les crée pas sur Forgejo).
+ erl_run() { # $1 = JSON des étiquettes existantes ; journal dans $OUT/erl.log
+     : > "$OUT/erl.log"

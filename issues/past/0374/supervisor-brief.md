@@ -1,0 +1,24 @@
+# Évaluer la réouverture d'MCA-374 sur MacStudio2
+
+Ce prompt demande une analyse de supervision des deux échecs observés après clôture, sans autoriser de correction.
+
+```text
+Tu prends en charge l'évaluation de supervision d'MCA-374, rouvert dans present à la demande de l'utilisateur. Travaille toi-même, sans sous-agent. Recherche et analyse seulement : aucune modification de code, script, configuration, cache, plateforme, aucun démarrage du moteur ou du Mac, aucune fusion et aucune nouvelle issue sans accord explicite. Ne prends pas les anciens accords sur MacStudio1 pour une autorisation de réparer MacStudio2.
+
+Lis AGENTS.md, PROJECT_RULES.md, .claude/rules/checks-and-tests.md et les procédures issue-workflow et commit-and-push. Lis les documents d'MCA-374, particulièrement la dernière entrée de comments.md, la validation antérieure 3A/3B et les réserves acceptées à la clôture. Les commandes des anciens prompts ne sont pas de nouvelles autorisations : pas d'accès à un autre atelier, pas de suppression ni d'exécution aveugle des anciens exemples.
+
+Banc actuel : MacStudio2, /Users/fire/code/projects/arm/mca. Passage sur main, SHA constaté fa00244a8079746ee9ca88cdebd66346c03fdf53. Ne pas confondre avec MacStudio1, où les preuves antérieures étaient vertes après actualisation autorisée du seul cache controller. Vérifie l'historique et les différences d'arbres avant d'attribuer les échecs à une régression.
+
+Commande jouée : bin/check_all.sh, sans option ni bridage explicite. Première tentative sous bac à sable interrompue : refus de ps et du moteur, sortie 130. Seconde tentative hors bac à sable terminée : EXIT=1, AU MOINS UN CONTRÔLE EN ÉCHEC. Python hôte 3.15.0 ; console locale réutilisée. 1696 tests Python : une erreur, un saut, 640,901 s de groupe. 356 tests d'écran : OK, 511,385 s de groupe. test_plateforme.sh est OK ; les défauts historiques statut/Ctrl+Q ne sont pas signalés. Ne confonds pas les durées de groupe avec une durée murale.
+
+1. test_gitops_yaml, 18 tests, une erreur : test_real_yaml_promotion_and_rollback → run_yaml_suite → select_local_image → RuntimeError MCA-288 moteur indisponible. XPC connection error: Connection invalid ; conseil du moteur : container system start. L'état précis du service n'a pas été diagnostiqué et aucun démarrage n'a été effectué. Le saut hôte SignatureTests.test_roundtrip_and_tamper pour cryptography absent ne peut pas être considéré couvert dans le conteneur lors de ce passage puisque l'intégration a échoué.
+2. test_download_script_helpers.sh : trois archives périmées, controller:src-2b6ef9b3885ad0e6, ci-tools:src-5ff87e700bb5d6ea, repair-node:src-eedbe144917c214b ; message archive sans étiquette ≠ verrou ?. Les sommes des archives passent ; des noms locaux :v1 apparaissent avant les erreurs. Le test distingue déjà clone neuf sans cache non vérifiable et cache existant périmé refusé. N'affirme pas sans preuve si les archives, les métadonnées ou le test sont fautifs.
+
+Preuves locales sur MacStudio2 : .local/state/validation-mca374-macstudio2/check-complet.log, SHA-256 3b33c031cf0218ea918c8b135835141ebb1d1cf0b0d98b7975d8ed2cf8c002cb ; check-sandbox-interrompu.log, SHA-256 5996edabe0b11ec33714a576a33c52597d95a2ed26c0b70b032922a0bf868bfa. Si tu es sur une autre machine, ces fichiers ignorés ne sont pas dans le dépôt : utilise les faits poussés dans comments.md et indique la limite, sans inventer leur consultation ni accéder à un atelier non ouvert.
+
+Évalue séparément : causes démontrées et hypothèses ; prérequis du contrôle complet et autonomie mono-Mac ; rôle du moteur local pour une suite dite hors cluster ; conformité de la dépendance au cache existant avec le contrat du ticket ; portée réelle des preuves MacStudio1 et de la clôture ; lacunes éventuelles de préflight ou de documentation. Identifie les fichiers/fonctions impliqués et propose une suite minimale sans affaiblir les contrôles ni masquer les sauts. N'actualise pas .local/offline-images/ et ne lis aucun secret. Tout diagnostic réel exige d'abord cluster-health et le respect du périmètre ouvert.
+
+Ne relance pas la suite complète ni les contrôles déjà prouvés non touchés pour cette analyse. Si une mesure supplémentaire est nécessaire, justifie sa portée et respecte les autorisations. Rends d'abord la recherche à l'utilisateur ; n'enchaîne pas conception, planification et exécution de toi-même.
+
+Livrable : compte rendu argumenté, comparaison des bancs et preuves, inconnues restantes, recommandations et éventuels arbitrages numérotés au format user-arbitration. Ajoute les faits au fil d'MCA-374, sans réécrire les entrées anciennes. Suivi sur main, commit MCA-374 de 72 caractères maximum puis push, contrôles documentaires seulement : règles du projet CONFORMES et git diff --check. Termine avec git status --short et git log @{u}.. vides. Aucune implémentation n'est autorisée par ce prompt.
+```

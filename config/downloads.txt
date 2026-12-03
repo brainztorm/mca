@@ -1,0 +1,22 @@
+# config/downloads.txt : gros fichiers téléchargés par `mca-platform setup` dans .local/downloads/.
+# Une ligne par fichier, quatre champs séparés par une espace : CHEMIN TAILLE EMPREINTE ADRESSE
+#   CHEMIN    relatif à .local/downloads/
+#   TAILLE    en octets (premier contrôle, avant l'empreinte)
+#   EMPREINTE sha256:<64 caractères> (shasum -a 256) ou git:<40 caractères> (git hash-object --no-filters)
+#   ADRESSE   https, sans compte
+# oMLX 0.7.2, version stable fixée (jamais « la dernière » : les versions rc et dev ne sont pas marquées préversion sur GitHub).
+omlx/oMLX-0.7.2-macos26-27.dmg 875184568 sha256:0ceddaf7a8901d440bc88acb3e033b294ad4d1b45b57d02fb73833c839d270b9 https://github.com/jundot/omlx/releases/download/v0.7.2/oMLX-0.7.2-macos26-27.dmg
+# Modèle mlx-community/Qwen3.5-9B-MLX-4bit, état fixé 938d8919941c6e7efd3c7150eff7fe9d12afa631 (13 fichiers, 5 977 074 591 octets).
+models/mlx-community/Qwen3.5-9B-MLX-4bit/.gitattributes 1570 git:52373fe24473b1aa44333d318f578ae6bf04b49b https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/.gitattributes
+models/mlx-community/Qwen3.5-9B-MLX-4bit/README.md 1954 git:5d6f034671bacd78f078cbdce33e9d1218074b22 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/README.md
+models/mlx-community/Qwen3.5-9B-MLX-4bit/chat_template.jinja 7756 git:a585dec894e63da457d9440ec6aa7caa16d20860 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/chat_template.jinja
+models/mlx-community/Qwen3.5-9B-MLX-4bit/config.json 3331 git:0435ae3f4b3c8b907f7359a2f8f7150d316f3435 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/config.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/model-00001-of-00002.safetensors 5349771222 sha256:a68b87558c6ef43f74c2bd63ce7e9092ceddc3101f3def0030774bae5f42aadd https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/model-00001-of-00002.safetensors
+models/mlx-community/Qwen3.5-9B-MLX-4bit/model-00002-of-00002.safetensors 600449850 sha256:b0a770bf8469c7f3f18756a0e0283f1c1174344a83e059a4e483f6af4907352d https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/model-00002-of-00002.safetensors
+models/mlx-community/Qwen3.5-9B-MLX-4bit/model.safetensors.index.json 123592 git:d366fa524ccd8f4ed93a67c7857597dc56172b92 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/model.safetensors.index.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/preprocessor_config.json 390 git:2ea84a437d448ff71b08df68fdd949d5cc4ebb64 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/preprocessor_config.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/processor_config.json 1300 git:7ad6acdf4203f22b7b990e36ccc3a1fe38563d5e https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/processor_config.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/tokenizer.json 19989343 sha256:87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/tokenizer.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/tokenizer_config.json 1139 git:a068e2468cff426a9b105006e74e044030a6faf4 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/tokenizer_config.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/video_preprocessor_config.json 385 git:3ba673a5ad7d4d13f54155ecd38b2a94a6dac8fe https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/video_preprocessor_config.json
+models/mlx-community/Qwen3.5-9B-MLX-4bit/vocab.json 6722759 git:0aa0ce0658d60ac4a5d609f4eadb0e8e43514176 https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit/resolve/938d8919941c6e7efd3c7150eff7fe9d12afa631/vocab.json

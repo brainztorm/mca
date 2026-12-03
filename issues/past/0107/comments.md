@@ -1,0 +1,10 @@
+## 2026-10-30 14:50 — Claude (Opus 5.5, reprise)
+Action de l'utilisateur, telle qu'au moment de la reprise : **Changer les mots de passe par défaut** (Forgejo `ci-admin`, SonarQube `admin`). Quand : Avant tout usage durable. Comment : `cp mca.secrets.env.example mca.secrets.env`, éditer, puis réinstaller (`docs/manuals/administrator/operating-principles.md`)
+
+Rappel de la recette de l'agent (MCA-121, `results.md`, « Reste à faire », point 14) : à changer avant tout usage durable.
+
+## 2026-10-31 21:35 — Claude (Opus 5.5, exécution)
+Remise à plus tard, sur décision de l'utilisateur. Question posée : quand changer les mots de passe par défaut de Forgejo (`ci-admin`) et de SonarQube (`admin`), sachant que l'issue exige une réinstallation. Réponse de l'utilisateur : « La réinstallation comme tu devrais le savoir est déjà couvert par la 313. Cette partie sécurisation de la production n'est pas, ne devrait pas être dans la partie présent/to do list elle devrait être dans la partie future. Pour l'instant on se concentre sur autre chose. » ; pour l'exécution : « OK ben bosse et puis dis-moi si tu as une question ». L'issue revient dans `future/` par un commit de déplacement seul ; la réinstallation qu'elle demande viendra d'MCA-313. À reprendre avec le constat MCA-252 (mot de passe Forgejo personnalisé peut-être remis à la valeur de laboratoire à chaque redémarrage). Documentation seule : aucun contrôle complet.
+
+## 2026-11-07 11:28 — Claude (Opus 5.5)
+Regroupée dans MCA-334 (« Audit de sécurité de la plateforme avant son passage en production ») sur la décision de l'utilisateur du 07/11/2026, réponse à la question 2 du bilan du projet, citée mot pour mot : « 2.1 oui ». MCA-334 reprend ce travail sous la case « MCA-107 : plus de mot de passe par défaut sur Forgejo et SonarQube » ; le détail reste ici. L'issue passe dans `past/` par un commit de déplacement seul, puis reçoit l'étiquette `duplicate` et la ligne « Doublon de : MCA-334. ». Documentation seule : contrôle des règles, aucun test de code.

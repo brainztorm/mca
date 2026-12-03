@@ -1,0 +1,203 @@
+diff --git a/code/tests/test_gitops_prepare.sh b/code/tests/test_gitops_prepare.sh
+index bc2506c..c3a3596 100755
+--- a/code/tests/test_gitops_prepare.sh
++++ b/code/tests/test_gitops_prepare.sh
+@@ -3,6 +3,42 @@
+ set -euo pipefail
+ RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+ export GITOPS_PREPARE_SOURCE="$RACINE"
++PARTIES=(cache services-chemin services-reprises services-resultats final-pannes final-renovate final-contrat final-reprises final-preuves)
++if [ "$#" -eq 0 ]; then
++    D="$(mktemp -d /tmp/gitops-prepare-parties.XXXXXX)"
++    trap 'rm -rf "$D"' EXIT
++    for P in "${PARTIES[@]}"; do
++        ( R=0; bash "$RACINE/code/tests/test_gitops_prepare.sh" --part "$P" > "$D/$P.log" 2>&1 || R=$?; echo "$R" > "$D/$P.code" ) &
++    done
++    wait
++    ECHEC=0
++    for P in "${PARTIES[@]}"; do
++        cat "$D/$P.log"
++        R="$(cat "$D/$P.code")"
++        if [ "$R" = 0 ] && grep -q 'SCÉNARIO' "$D/$P.log"; then echo "PARTIE $P : OK"; else echo "PARTIE $P : ÉCHEC (code $R)"; ECHEC=1; fi
++    done
++    [ "$ECHEC" = 0 ] || exit 1
++    echo "TOUTES LES PARTIES DE GITOPS PREPARE RÉUSSISSENT"
++    exit 0
++fi
++if [ "$#" -ne 2 ] || [ "$1" != --part ] || [[ " ${PARTIES[*]} " != *" $2 "* ]]; then
++    echo "usage : code/tests/test_gitops_prepare.sh [--part NOM] ; parties : ${PARTIES[*]}" >&2
++    exit 2
++fi
++PARTIE="$2"
++FILTRE_PARTIE='
++import re, sys
++partie = sys.argv[1]
++garder, lignes = True, []
++for ligne in sys.stdin.read().splitlines(keepends=True):
++    marque = re.fullmatch(r"\s*#@parts: (.+)\n", ligne)
++    if marque:
++        noms = marque.group(1).split()
++        garder = noms == ["*"] or partie in noms
++    lignes.append(ligne if garder and not marque else "\n")
++exec(compile("".join(lignes), "test_gitops_prepare.sh", "exec"), {"__name__": "__main__"})
++'
++if [ "$PARTIE" = cache ]; then
+ python3 - <<'PY'
+ import json
+ import os
+@@ -205,10 +241,11 @@ exec(compile(code,'gitops.sh','exec'))
+     assert not (owner/'.local/fast.env').exists()
+     print('TOUS LES TESTS GITOPS PREPARE RÉUSSISSENT')
+ PY
++fi
+
+ # L05.2: complete private transaction, real Git/OCI and shared Day-0 validator.
+ # Resource/APFS/fault doubles live only in the harness, never in the product.
+-python3 - <<'PY'
++python3 -c "$FILTRE_PARTIE" "$PARTIE" <<'PY'
+ import hashlib
+ import io
+ import json
+@@ -376,6 +413,7 @@ exec(compile(Path(program).read_text(),program,'exec'))
+             assert time.monotonic()<deadline,path
+             time.sleep(.03)
+
++    #@parts: cache
+     scenario('réservation A, commit documentaire B, premier clone B et réutilisation stable')
+     f=fixture(); reserved=call(f,stage='reserve')
+     (f[0]/'README.md').write_text('documentation B');commit(f[0]); current=git(f[0],'rev-parse','HEAD')
+@@ -517,6 +555,7 @@ exec(compile(Path(program).read_text(),program,'exec'))
+     assert not (base/'calls').exists(),(base/'calls').read_text() if (base/'calls').exists() else ''
+     assert not (base/'state.json').exists()
+     print('TOUS LES TESTS GITOPS CLONE ET CACHE RÉUSSISSENT')
++    #@parts: *
+     # L05.3: real reservation/cache/Day-0 guards, shared body, HTTP readiness and
+     # registry/node checks. Only software deployment leaves and external tools
+     # are doubled; no fabricated Day-0 success or prebuilt creation receipt.
+@@ -826,6 +865,7 @@ sys.exit(99)
+         assert p.returncode==0,(p.stdout,p.stderr)
+         data=json.loads(p.stdout);assert data['phase']=='services_installed' and data['peer']['state']!='ready'
+         return data['peer']['state']
++    #@parts: services-chemin
+     service_scenario('trajet composé, entrées héritées destructives neutralisées, identité et routes relues')
+     f,d,cfg=services_fixture()
+     sentinels=base/'owner-inputs';sentinels.mkdir()
+@@ -869,6 +909,7 @@ sys.exit(99)
+             assert (d/'pulls').read_text().splitlines()==['node-a','node-b']
+             assert (d/'effects').read_text().count('images rm ')==2
+         (d/fault).unlink();service_call(f)
++    #@parts: services-reprises
+     service_scenario('configuration interrompue avec pods prêts : init Sonar rejoué')
+     f,d,cfg=services_fixture();(d/'sonar-init-fail').touch();service_call(f,1)
+     assert (d/'ready').exists() and not (Path(cfg['peer'])/'.local/secrets/sonar-token.txt').exists()
+@@ -904,6 +945,7 @@ sys.exit(99)
+     service_scenario('reprise arrêtée : trace étrangère après start refusée')
+     f,d,cfg=services_fixture();service_call(f);(d/'down').touch();service_call(f,2,fault='foreign-after-start')
+     assert (d/'effects').read_text().count('kiac resume cluster')==1
++    #@parts: services-resultats
+     for fault in ('result-missing','result-old','result-foreign','result-incomplete'):
+         service_scenario('résultat lié à invocation : refus '+fault)
+         f,d,cfg=services_fixture(fault);service_call(f,2)
+@@ -919,6 +961,7 @@ sys.exit(99)
+         stranger.write_text('keep');service_call(f,2);assert stranger.read_text()=='keep'
+     print('TOUS LES TESTS GITOPS SERVICES RÉUSSISSENT')
+
++    #@parts: final-pannes final-renovate final-contrat final-reprises final-preuves
+     # L06: real HTTP authentication and real finalize/phase2/read-back bodies.
+     # Only transport destination and external deployment/HTTP leaves are faked.
+     import importlib.util
+@@ -968,6 +1011,7 @@ sys.exit(99)
+         assert 'FORBIDDEN' not in effects and 'delete cluster' not in effects
+         return result
+     try:
++        #@parts: final-pannes
+         final_scenario('authentification, vrai finalize, finalize-check, activation et webhook relus')
+         f,d,cfg=final_fixture();result=final_call(f);peer=Path(result['directory'])
+         assert sum(c[2]=='/api/user/token' for c in http_case.calls)==1
+@@ -986,6 +1030,7 @@ sys.exit(99)
+             assert json.loads((f[0]/'.local/state/gitops-test.json').read_text())['phase']=='token_verified'
+             (d/fault).unlink();final_call(f)
+             assert sum(c[2]=='/api/user/token' for c in http_case.calls)==1
++        #@parts: final-renovate
+         final_scenario('Renovate : ancien job vert, mutations refusées et publication finale contrôlée')
+         for fault in ('renovate-create-fail','renovate-candidate-fail','renovate-delete-fail','renovate-job-fail','renovate-live-fail','renovate-new-failed','renovate-old-pod-only','renovate-no-success'):
+             print('  faute '+fault,flush=True)
+@@ -995,6 +1040,7 @@ sys.exit(99)
+             assert not (d/'renovate-live').exists()
+             (d/fault).unlink();final_call(f)
+             assert (d/'renovate-live').exists()
++        #@parts: final-contrat
+         final_scenario('contrat en service obligatoire dans chaque appel de finalisation')
+         for fault in ('contract-fail','contract-empty','contract-invalid','contract-broken'):
+             print('  faute '+fault,flush=True)
+@@ -1015,6 +1061,7 @@ sys.exit(99)
+             assert not (Path(cfg['peer'])/'.local/state/gitops-finalization.json').exists()
+             (d/fault).unlink();final_call(f)
+             assert (d/'validated-project').exists() and (d/'renovate-live').exists() and (d/'cronjob-active').exists()
++        #@parts: final-reprises
+         final_scenario('refus secondaire : aucun effacement ni demande interactive')
+         f,d,cfg=final_fixture();(d/'refuse-secondary').touch();final_call(f,1)
+         peer=Path(cfg['peer']);token=peer/'.local/secrets/woodpecker-token.txt'
+@@ -1031,6 +1078,7 @@ sys.exit(99)
+             assert sum(c[2]=='/api/user/token' for c in http_case.calls)==before+(1 if fault=='token-before' else 0)
+             stranger=peer/'.local/secrets/.woodpecker-token.txt.user-work';stranger.write_text('keep')
+             final_call(f,2);assert stranger.read_text()=='keep'
++        #@parts: final-preuves
+         final_scenario('preuve de finalisation manquante ou ancienne ne valide rien')
+         # Corrupt only the independent finalization read-back, after services succeeded.
+         text=harness.read_text().replace("args[5] in ('verify','finalize-check')", "args[5]=='finalize-check'")
+@@ -1058,6 +1106,7 @@ sys.exit(99)
+         assert sum(c[2]=='/api/user/token' for c in http_case.calls)==calls
+         # C5 runtime leaves are exercised separately with real follow/switch in test_gitops_remove.sh.
+         print('TOUS LES TESTS GITOPS FINALISATION RÉUSSISSENT')
++    #@parts: final-pannes final-renovate final-contrat final-reprises final-preuves
+     finally:
+         http_case.tearDown()
+
+diff --git a/code/tests/test_gitops_prepare_parts.py b/code/tests/test_gitops_prepare_parts.py
+new file mode 100644
+index 0000000..05cae5b
+--- /dev/null
++++ b/code/tests/test_gitops_prepare_parts.py
+@@ -0,0 +1,41 @@
++"""Vérifie le découpage sans lancer les parties (MCA-361)."""
++import pathlib
++import re
++import unittest
++
++ASSERTIONS_MINIMUM = 173
++TEXTE = (pathlib.Path(__file__).parent / 'test_gitops_prepare.sh').read_text()
++
++
++class PartiesTests(unittest.TestCase):
++    def parties(self):
++        self.assertRegex(TEXTE, r'PARTIES=\(([^)]+)\)')
++        return re.search(r'PARTIES=\(([^)]+)\)', TEXTE).group(1).split()
++
++    def marques(self):
++        return re.findall(r'^\s*#@parts: (.+)$', TEXTE, re.M)
++
++    def test_chaque_marque_nomme_une_partie_declaree(self):
++        parties = self.parties()
++        for marque in self.marques():
++            for nom in marque.split():
++                self.assertIn(nom, parties + ['*'])
++
++    def test_chaque_partie_a_sa_marque(self):
++        noms = ' '.join(self.marques()).split()
++        for partie in self.parties():
++            self.assertIn(partie, noms)
++
++    def test_chaque_scenario_est_dans_une_seule_partie(self):
++        self.assertIn('if [ "$PARTIE" = cache ]; then\npython3 -', TEXTE)
++        marque = ["cache"]  # premier programme protégé par ce if ; le second suit les marques
++        for ligne in TEXTE.splitlines():
++            m = re.match(r'\s*#@parts: (.+)', ligne)
++            if m:
++                marque = m.group(1).split()
++            if re.match(r'\s+(service_|final_)?scenario\(', ligne):
++                self.assertEqual(len(marque), 1, ligne)
++                self.assertNotEqual(marque, ['*'], ligne)
++
++    def test_aucune_assertion_perdue(self):
++        self.assertGreaterEqual(len(re.findall(r'\bassert\b', TEXTE)), ASSERTIONS_MINIMUM)

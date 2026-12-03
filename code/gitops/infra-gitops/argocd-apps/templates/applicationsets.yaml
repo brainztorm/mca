@@ -1,0 +1,4 @@
+{{- /* ApplicationSets Argo CD suivant le dépôt apps-gitops de la forge locale. */ -}}
+{{ .Files.Get "files/applicationset-previews.yaml" }}
+---
+{{ .Files.Get "files/applicationset-production.yaml" }}

@@ -1,0 +1,19 @@
+diff --git a/code/tests/test_console_ui.py b/code/tests/test_console_ui.py
+index 0cac7d59..b8f0cd39 100644
+--- a/code/tests/test_console_ui.py
++++ b/code/tests/test_console_ui.py
+@@ -2111,7 +2111,13 @@ class TestCouleurs(BaseEcran):
+             self.assertEqual("test-lancable" in tests[0].classes, os.path.isfile(scenario.chemin_scenario(RACINE, "quick-start-gitops")))   # MCA GitOps : lançable dès que son fichier existe
+             self.assertIn("test-lancable", tests[2].classes)  # MCA GitOps LAN
+             self.assertIn("test-lancable", tests[1].classes)                                                                              # MCA MCS
+-            self.assertTrue(all("test-bientot" in t.classes for t in tests[3:]))
++            # MCA-62 : la recette rapide d'interface est lançable ; seuls les tests du plan de recette restent « bientôt ».
++            self.assertEqual(tests[3].test.id, "quick-start-ui")
++            self.assertIn("test-lancable", tests[3].classes)
++            rapides = {identifiant for identifiant, _ in scenario.QUICK_STARTS}
++            autres = [t for t in tests if t.test.id not in rapides]
++            self.assertEqual(len(autres), len(tests) - len(rapides))
++            self.assertTrue(autres and all("test-bientot" in t.classes for t in autres))
+             await pilot.press("down", "enter")             # MCA MCS, la seconde recette rapide
+             await pilot.pause(0)
+             self.assertEqual(app.screen.query_one("#mettre-en-place", Button).variant, "success")

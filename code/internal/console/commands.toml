@@ -1,0 +1,512 @@
+# Catalogue des commandes Go MCA mono-plateforme.
+# Une entrée par action distincte ; le rôle, les effets et la famille viennent de docs/manuals/commands/all-commands.md
+# via `index` (cellule de la colonne Commande du tableau `## Index`) et `ancre` (numéro de section).
+#
+# Règle : aucun gabarit ne contient `--oui` ni `--yes` ; la console ne répond jamais à la place de l'utilisateur.
+
+[[commande]]
+id = "offline-images"
+index = "mca-platform offline-images"
+commande = ["mca-platform", "offline-images"]
+risque = "orange"
+ancre = "1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 1200
+
+[[commande]]
+id = "offline-images-check"
+index = "mca-platform offline-images --check"
+commande = ["mca-platform", "offline-images", "--check"]
+risque = "vert"
+ancre = "1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 10
+
+[[commande]]
+id = "offline-images-controller"
+index = "mca-platform offline-images --only controller"
+commande = ["mca-platform", "offline-images", "--only", "controller"]
+risque = "orange"
+ancre = "1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 180
+
+[[commande]]
+id = "offline-images-delete-builder"
+index = "mca-platform offline-images --delete-builder"
+commande = ["mca-platform", "offline-images", "--delete-builder"]
+risque = "orange"
+ancre = "1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 1200
+
+[[commande]]
+id = "day0"
+index = "mca-platform day0"
+commande = ["mca-platform", "day0"]
+risque = "orange"
+ancre = "2"
+lancable = true
+confirmation_interne = false
+saisie_possible = true
+duree_s = 1800
+
+[[commande]]
+id = "day0-finalize"
+index = "mca-platform day0 --finalize"
+commande = ["mca-platform", "day0", "--finalize"]
+risque = "orange"
+ancre = "2.2"
+lancable = true
+confirmation_interne = false
+saisie_possible = true
+duree_s = 600
+
+[[commande]]
+id = "day0-verify"
+index = "mca-platform day0 --verify"
+commande = ["mca-platform", "day0", "--verify"]
+risque = "vert"
+ancre = "2.3"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 60
+
+[[commande]]
+id = "day0-reconcile-projects"
+index = "mca-platform day0 --reconcile-projects"
+commande = ["mca-platform", "day0", "--reconcile-projects"]
+risque = "orange"
+ancre = "2.4"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 180
+
+[[commande]]
+id = "day0-add-project"
+index = "mca-platform day0 --add-project NOM"
+commande = ["mca-platform", "day0", "--add-project", "{NOM}"]
+risque = "orange"
+ancre = "2.4"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 180
+parametres = [ { nom = "NOM", type = "projet", obligatoire = true } ]
+
+[[commande]]
+id = "day0-remove-project"
+index = "mca-platform day0 --remove-project NOM"
+commande = ["mca-platform", "day0", "--remove-project", "{NOM}"]
+risque = "rouge"
+ancre = "2.4"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 180
+parametres = [ { nom = "NOM", type = "projet", obligatoire = true } ]
+
+[[commande]]
+id = "day0-resume-project"
+index = "mca-platform day0 --resume-project NOM \"RAISON\""
+commande = ["mca-platform", "day0", "--resume-project", "{NOM}", "{RAISON}"]
+risque = "orange"
+ancre = "2.5"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 30
+parametres = [
+    { nom = "NOM", type = "projet", obligatoire = true },
+    { nom = "RAISON", type = "texte", obligatoire = true },
+]
+
+[[commande]]
+id = "day0-renovate-preflight"
+index = "mca-platform day0 --renovate-preflight"
+commande = ["mca-platform", "day0", "--renovate-preflight"]
+risque = "orange"
+ancre = "2.6"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 300
+
+[[commande]]
+id = "day0-reload-controller"
+index = "mca-platform day0 --reload-controller"
+commande = ["mca-platform", "day0", "--reload-controller"]
+risque = "orange"
+ancre = "2.7"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 300
+
+[[commande]]
+id = "day0-trim-nodes"
+index = "mca-platform day0 --trim-nodes"
+commande = ["mca-platform", "day0", "--trim-nodes"]
+risque = "orange"
+ancre = "2.8"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 180
+
+[[commande]]
+id = "day0-destroy"
+index = "mca-platform day0 --destroy"
+commande = ["mca-platform", "day0", "--destroy"]
+risque = "rouge"
+ancre = "2.9"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 300
+
+[[commande]]
+id = "day0-update-hosts"
+index = "mca-platform hosts --update-hosts"
+commande = ["mca-platform", "hosts", "--update-hosts"]
+risque = "orange"
+ancre = "2.11"
+lancable = true
+confirmation_interne = false
+saisie_possible = true
+duree_s = 30
+
+[[commande]]
+id = "day0-reinstall-infra-repo"
+index = "mca-platform day0 --reinstall-infra-repo"
+commande = ["mca-platform", "day0", "--reinstall-infra-repo"]
+risque = "rouge"
+ancre = "2.12"
+lancable = false
+confirmation_interne = true
+saisie_possible = true
+duree_s = 900
+
+[[commande]]
+id = "dump"
+index = "mca-platform dump [FICHIER.zip]"
+commande = ["mca-platform", "dump", "{FICHIER}"]
+risque = "orange"
+ancre = "4.1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 15
+parametres = [ { nom = "FICHIER", type = "fichier", obligatoire = false } ]
+
+[[commande]]
+id = "restore"
+index = "mca-platform restore [FICHIER.zip]"
+commande = ["mca-platform", "restore", "{FICHIER}"]
+risque = "rouge"
+ancre = "4.2"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 120
+parametres = [ { nom = "FICHIER", type = "fichier", obligatoire = false } ]
+
+[[commande]]
+id = "forgejo-restore-moteur"
+index = "mca-restore …"
+commande = ["mca-restore"]
+risque = "rouge"
+ancre = "4.3"
+lancable = false
+confirmation_interne = false
+saisie_possible = false
+duree_s = 60
+
+[[commande]]
+id = "teardown"
+index = "mca-platform teardown [--purge-images]"
+commande = ["mca-platform", "teardown"]
+risque = "rouge"
+ancre = "5.1"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 300
+
+[[commande]]
+id = "teardown-purge-images"
+index = "mca-platform teardown [--purge-images]"
+commande = ["mca-platform", "teardown", "--purge-images"]
+risque = "rouge"
+ancre = "5.1"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 300
+
+[[commande]]
+id = "teardown-check"
+index = "mca-platform teardown --check"
+commande = ["mca-platform", "teardown", "--check"]
+risque = "vert"
+ancre = "5.1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 10
+
+[[commande]]
+id = "remise-a-zero-plateforme"
+index = "mca-platform reset platform"
+commande = ["mca-platform", "reset", "platform"]
+risque = "rouge"
+ancre = "5.2"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 5400
+
+[[commande]]
+id = "projets-status"
+index = "mca-platform projects status [NAME] [--json]"
+commande = ["mca-platform", "projects", "status", "{NOM}", "{FORMAT}"]
+risque = "vert"
+ancre = "6.1"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 5
+parametres = [
+    { nom = "NOM", type = "projet", obligatoire = false },
+    { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] },
+]
+
+[[commande]]
+id = "projets-remove-declared"
+index = "mca-platform projects remove-declared NAME"
+commande = ["mca-platform", "projects", "remove-declared", "{NOM}"]
+risque = "rouge"
+ancre = "6.1"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 120
+parametres = [ { nom = "NOM", type = "projet", obligatoire = true } ]
+
+[[commande]]
+id = "projets-test-pr"
+index = "mca-platform projects test-pr NAME [--json]"
+commande = ["mca-platform", "projects", "test-pr", "{NOM}", "{FORMAT}"]
+risque = "orange"
+ancre = "6.1"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 30
+parametres = [
+    { nom = "NOM", type = "projet", obligatoire = true },
+    { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] },
+]
+
+[[commande]]
+id = "etat-format"
+index = "mca-tools etat-format FICHIER.json [--json]"
+commande = ["mca-tools", "etat-format", "{FICHIER}", "{FORMAT}"]
+risque = "vert"
+ancre = "6.4"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 5
+parametres = [
+    { nom = "FICHIER", type = "fichier", obligatoire = true },
+    { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] },
+]
+
+[[commande]]
+id = "check-all"
+index = "mca-check --all"
+commande = ["mca-check", "--all"]
+risque = "vert"
+ancre = "7"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 120
+
+[[commande]]
+id = "check-project-rules"
+index = "mca-tools check-project-rules"
+commande = ["mca-tools", "check-project-rules"]
+risque = "vert"
+ancre = "7"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 10
+
+[[commande]]
+id = "build-verify"
+index = "mca-build -verify"
+commande = ["mca-build", "-verify"]
+risque = "vert"
+ancre = "7"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 15
+
+[[commande]]
+id = "llm-preflight"
+index = "mca-llm-preflight"
+commande = ["mca-llm-preflight"]
+risque = "vert"
+ancre = "8"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 30
+
+[[commande]]
+id = "console"
+index = "mca-console"
+commande = ["mca-console"]
+risque = "vert"
+ancre = "10"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 1
+
+[[commande]]
+id = "console-verify"
+index = "mca-console --verify"
+commande = ["mca-console", "--verify"]
+risque = "vert"
+ancre = "10"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 5
+
+[[commande]]
+id = "plateforme-etat"
+index = "mca-platform platform status [--json]"
+commande = ["mca-platform", "platform", "status", "{FORMAT}"]
+risque = "vert"
+ancre = "11"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 5
+parametres = [ { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] } ]
+
+[[commande]]
+id = "plateforme-diagnostic"
+index = "mca-platform platform diagnose [--json]"
+commande = ["mca-platform", "platform", "diagnose", "{FORMAT}"]
+risque = "vert"
+ancre = "11"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 30
+parametres = [ { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] } ]
+
+[[commande]]
+id = "plateforme-pause"
+index = "mca-platform platform pause"
+commande = ["mca-platform", "platform", "pause"]
+risque = "orange"
+ancre = "11"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 15
+
+[[commande]]
+id = "plateforme-production"
+index = "mca-platform platform production"
+commande = ["mca-platform", "platform", "production"]
+risque = "orange"
+ancre = "11"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 20
+
+[[commande]]
+id = "plateforme-demarrer"
+index = "mca-platform platform start [--for-pause]"
+commande = ["mca-platform", "platform", "start"]
+risque = "orange"
+ancre = "11"
+lancable = true
+confirmation_interne = false
+saisie_possible = true
+duree_s = 360
+
+[[commande]]
+id = "plateforme-arreter"
+index = "mca-platform platform stop"
+commande = ["mca-platform", "platform", "stop"]
+risque = "rouge"
+ancre = "11"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 180
+
+[[commande]]
+id = "plateforme-arreter-remettre-a-zero"
+index = "mca-platform platform stop-and-reset"
+commande = ["mca-platform", "platform", "stop-and-reset"]
+risque = "rouge"
+ancre = "11"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 360
+
+[[commande]]
+id = "plateforme-arret-brutal"
+index = "mca-platform platform force-stop"
+commande = ["mca-platform", "platform", "force-stop"]
+risque = "rouge"
+ancre = "11"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 60
+
+[[commande]]
+id = "setup"
+index = "mca-platform setup"
+commande = ["mca-platform", "setup"]
+risque = "orange"
+ancre = "12"
+lancable = true
+confirmation_interne = true
+saisie_possible = true
+duree_s = 7200
+
+[[commande]]
+id = "setup-check"
+index = "mca-platform setup --check"
+commande = ["mca-platform", "setup", "--check"]
+risque = "vert"
+ancre = "12"
+lancable = true
+confirmation_interne = false
+saisie_possible = false
+duree_s = 60

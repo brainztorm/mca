@@ -1,0 +1,34 @@
+# Installé UNE fois. Une Application par répertoire previews/<id-candidat> écrit par mca-controller.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps-previews
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: http://forgejo.mca.local/ci-admin/apps-gitops.git
+        revision: HEAD
+        requeueAfterSeconds: 30
+        directories:
+          - path: previews/*
+  template:
+    metadata:
+      name: 'preview-{{path.basename}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+      labels:
+        mca.io/kind: preview
+    spec:
+      project: default
+      source:
+        repoURL: http://forgejo.mca.local/ci-admin/apps-gitops.git
+        targetRevision: HEAD
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'preview-{{path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

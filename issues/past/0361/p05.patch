@@ -1,0 +1,92 @@
+diff --git a/bin/mca-init-day0-kiac_mca.sh b/bin/mca-init-day0-kiac_mca.sh
+index 6b4d568..4c5b85b 100755
+--- a/bin/mca-init-day0-kiac_mca.sh
++++ b/bin/mca-init-day0-kiac_mca.sh
+@@ -3289,9 +3289,23 @@ wp_repo_id() { # owner/repo → id Woodpecker (vide si non activé : un enregist
+ }
+
+ activate_woodpecker_repo() { # owner/repo
+-    local RID FID
++    local RID FID WFID
+     RID="$(wp_repo_id "$1")"
+-    if [ -n "$RID" ]; then ok "$1 déjà activé dans Woodpecker (id $RID)"; return 0; fi
++    if [ -n "$RID" ]; then
++        # Enregistrement actif dont le dépôt Forgejo a été recréé : rattaché par son nom, sans suppression, historique conservé (MCA-361).
++        wp GET "/repos/lookup/$1"
++        WFID="$(printf '%s' "$WP_BODY" | jq -r '.forge_remote_id // empty')"
++        fj_expect "200" GET "/repos/$1"
++        FID="$(printf '%s' "$FJ_BODY" | jq -r '.id')"
++        if [ -z "$WFID" ] || [ "$WFID" = "$FID" ]; then ok "$1 déjà activé dans Woodpecker (id $RID)"; return 0; fi
++        wp POST "/repos/$RID/move?to=$1"
++        if [ "$WP_CODE" != 204 ] && [ "$WP_CODE" != 200 ] && [ "${GITOPS_MANAGED:-0}" = 1 ]; then return 1; fi
++        [ "$WP_CODE" = 204 ] || [ "$WP_CODE" = 200 ] || die "rattachement de $1 dans Woodpecker -> HTTP $WP_CODE : $(printf '%s' "$WP_BODY" | head -c 200)"
++        wp GET "/repos/lookup/$1"
++        [ "$(printf '%s' "$WP_BODY" | jq -r '.forge_remote_id // empty')" = "$FID" ] || die "$1 : enregistrement Woodpecker $RID toujours rattaché à un autre dépôt après le rattachement."
++        ok "$1 : enregistrement Woodpecker $RID rattaché au dépôt Forgejo $FID (ancien $WFID), sans suppression"
++        return 0
++    fi
+     wp GET "/repos/lookup/$1"
+     if [ "$WP_CODE" = "200" ]; then      # enregistrement inactif laissé par un projet supprimé : Woodpecker refuse de le réactiver (409)
+         wp DELETE "/repos/$(printf '%s' "$WP_BODY" | jq -r .id)?remove=true"
+diff --git a/code/tests/test_day0_generation.sh b/code/tests/test_day0_generation.sh
+index 00d6935..2932119 100755
+--- a/code/tests/test_day0_generation.sh
++++ b/code/tests/test_day0_generation.sh
+@@ -484,18 +484,20 @@ if [ "$(wpid_run '{"id":4,"active":true}')" = "4" ] && [ -z "$(wpid_run '{"id":4
+ # activate_woodpecker_repo : enregistrement inactif → supprimé (?remove=true) puis activé ; enregistrement actif → rien.
+ awr_run() { # $1 = JSON renvoyé par le lookup (ou NONE) ; journal dans $OUT/awr.log
+     : > "$OUT/awr.log"
++    rm -f "$OUT/awr.apres"
+     (
+         AWR="$1"
+         # shellcheck disable=SC2329,SC2034  # appelées par activate_woodpecker_repo (fausses commandes) ; WP_CODE / WP_BODY / FJ_BODY y sont lues
+         wp() {
+             echo "wp $*" >> "$OUT/awr.log"
+             case "$1 $2" in
+-                "GET /repos/lookup/"*) if [ "$AWR" = "NONE" ]; then WP_CODE=404; WP_BODY=""; else WP_CODE=200; WP_BODY="$AWR"; fi ;;
++                "POST /repos/4/move"*) printf '%s' "${AWR_APRES:-}" > "$OUT/awr.apres"; WP_CODE="${AWR_MOVE_CODE:-204}"; WP_BODY="" ;;
++                "GET /repos/lookup/"*) [ ! -f "$OUT/awr.apres" ] || AWR="$(cat "$OUT/awr.apres")"; if [ "$AWR" = "NONE" ]; then WP_CODE=404; WP_BODY=""; else WP_CODE=200; WP_BODY="$AWR"; fi ;;
+                 *) WP_CODE=200; WP_BODY="{}" ;;
+             esac
+         }
+         # shellcheck disable=SC2329,SC2034
+-        fj_expect() { FJ_BODY='{"id":77}'; }
++        fj_expect() { echo "fj $*" >> "$OUT/awr.log"; FJ_BODY='{"id":77}'; }
+         activate_woodpecker_repo owner/repo
+     ) > "$OUT/awr.out" 2>&1
+ }
+@@ -506,6 +508,34 @@ awr_run '{"id":4,"active":true}' || true
+ if ! grep -q "DELETE\|POST" "$OUT/awr.log"; then echo "  ok  Woodpecker : un dépôt déjà actif n'est pas touché"; else echo "  KO  dépôt actif modifié"; cat "$OUT/awr.log"; FAIL=1; fi
+ awr_run NONE || true
+ if grep -q "POST /repos?forge_remote_id=77" "$OUT/awr.log" && ! grep -q DELETE "$OUT/awr.log"; then echo "  ok  Woodpecker : dépôt inconnu = simple activation"; else echo "  KO  activation d'un dépôt inconnu"; cat "$OUT/awr.log"; FAIL=1; fi
++
++# MCA-361 : six cas, code de retour conservé et appels contrôlés.
++for CAS in orphelin conforme nombre refus sans-effet managed; do
++    AWR_APRES='{"id":4,"active":true,"forge_remote_id":"77"}'
++    AWR_MOVE_CODE=204; export GITOPS_MANAGED=0
++    AWR_AVANT='{"id":4,"active":true,"forge_remote_id":"76"}'
++    case "$CAS" in
++        conforme) AWR_AVANT="$AWR_APRES" ;;
++        nombre) AWR_AVANT='{"id":4,"active":true,"forge_remote_id":76}' ;;
++        refus) AWR_MOVE_CODE=500 ;;
++        sans-effet) AWR_APRES="$AWR_AVANT" ;;
++        managed) AWR_MOVE_CODE=500; GITOPS_MANAGED=1 ;;
++    esac
++    rc=0; awr_run "$AWR_AVANT" || rc=$?
++    BON=1
++    if grep -q 'DELETE\|POST /repos?forge_remote_id' "$OUT/awr.log"; then BON=0; fi
++    if ! grep -q 'fj 200 GET /repos/owner/repo' "$OUT/awr.log"; then BON=0; fi
++    case "$CAS" in
++        conforme) [ "$rc" = 0 ] && ! grep -q POST "$OUT/awr.log" || BON=0 ;;
++        orphelin|nombre) [ "$rc" = 0 ] && grep -q 'POST /repos/4/move?to=owner/repo' "$OUT/awr.log" && grep -q 'sans suppression' "$OUT/awr.out" || BON=0 ;;
++        refus) [ "$rc" != 0 ] && grep -q 'HTTP 500' "$OUT/awr.out" || BON=0 ;;
++        sans-effet) [ "$rc" != 0 ] && grep -q 'toujours rattaché' "$OUT/awr.out" || BON=0 ;;
++        managed) [ "$rc" = 1 ] && grep -q 'POST /repos/4/move?to=owner/repo' "$OUT/awr.log" && ! grep -q 'HTTP 500' "$OUT/awr.out" || BON=0 ;;
++    esac
++    if [ "$BON" = 1 ]; then echo "  ok  MCA-361 P05 $CAS"; else echo "  KO  MCA-361 P05 $CAS"; FAIL=1; fi
++done
++unset AWR_APRES AWR_MOVE_CODE GITOPS_MANAGED
++
+ # ensure_repo_labels : crée seulement les étiquettes manquantes (Renovate ne les crée pas sur Forgejo).
+ erl_run() { # $1 = JSON des étiquettes existantes ; journal dans $OUT/erl.log
+     : > "$OUT/erl.log"

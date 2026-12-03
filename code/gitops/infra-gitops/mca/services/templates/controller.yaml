@@ -1,0 +1,97 @@
+{{- /* Contrôleur MCA : le contrat des projets (files/projects.yaml) est celui de config/projects.yaml, publié avec les services ;
+       le contrôleur ne le lit qu'à son démarrage : l'empreinte dans le Deployment le redémarre. */ -}}
+{{- include "mca.platform" . -}}
+{{- $projectsFile := required "files/projects.yaml est absent (la publication y copie config/projects.yaml)" (.Files.Get "files/projects.yaml") -}}
+{{- $projects := fromYaml $projectsFile -}}
+{{- $uiNeeded := false -}}
+{{- range $projects.projects -}}{{- if .ui -}}{{- $uiNeeded = true -}}{{- end -}}{{- end -}}
+{{- $omlxBase := required "omlxBaseUrl est absent de platform-values (fichier values.yaml)" .Values.omlxBaseUrl -}}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: mca-projects, namespace: mca-system}
+data:
+  projects.yaml: |
+{{ $projectsFile | indent 4 }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mca-state-pvc
+  namespace: mca-system
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mca-controller, namespace: mca-system, labels: {app.kubernetes.io/part-of: mca}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: mca-controller}}
+  template:
+    metadata:
+      labels: {app: mca-controller}
+      annotations:
+        checksum/projects: {{ $projectsFile | sha256sum | trunc 16 | quote }}
+    spec:
+      serviceAccountName: mca-controller-sa
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: state-perms
+          image: {{ include "mca.image" (list . "alpine") }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chown -R 10001:10001 /var/mca-state"]
+          securityContext: {runAsNonRoot: false, runAsUser: 0, allowPrivilegeEscalation: false, capabilities: {drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER]}}
+          volumeMounts: [{name: state, mountPath: /var/mca-state}]
+      containers:
+        - name: controller
+          image: {{ include "mca.image" (list . "controller") }}
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8000}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          readinessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, initialDelaySeconds: 20, periodSeconds: 20}
+          env:
+            - {name: MCA_IMAGE_CI_TOOLS, value: {{ include "mca.image" (list . "ciTools") | quote }}}
+            - {name: MCA_IMAGE_REPAIR_NODE, value: {{ include "mca.image" (list . "repairNode") | quote }}}
+            - {name: MCA_IMAGE_SONAR_SCANNER, value: {{ include "mca.image" (list . "sonarScanner") | quote }}}
+{{- if $uiNeeded }}
+            - {name: MCA_IMAGE_UI_RUNNER, value: {{ include "mca.image" (list . "uiRunner") | quote }}}
+{{- end }}
+            - {name: MCA_STATE_DIR, value: /var/mca-state}
+            - {name: PROJECTS_CONFIG_FILE, value: /etc/mca/projects.yaml}
+            - {name: HOME, value: /tmp}
+            {{- range $k := list "MAX_FIX_ATTEMPTS" "MAX_AGENT_STEPS" "AGENT_TIMEOUT_SECONDS" "INFRA_RETRY_LIMIT" "CONTROLLER_POLL_SECONDS" "RENOVATE_INTERVAL_MINUTES" "MAX_CONCURRENT_FIXES" "MAX_CONCURRENT_PREVIEWS" "ARTIFACT_RETENTION_DAYS" }}
+            {{ include "mca.setting" (list $ $k) }}
+            {{- end }}
+            - {name: OMLX_BASE_URL, value: {{ $omlxBase | quote }}}
+            {{ include "mca.setting" (list . "OMLX_CODE_MODEL") }}
+            {{ include "mca.setting" (list . "OMLX_UI_MODEL") }}
+            - {name: FORGEJO_TOKEN, valueFrom: {secretKeyRef: {name: mca-forgejo-token, key: token}}}
+            - {name: MCA_API_TOKEN, valueFrom: {secretKeyRef: {name: mca-api-token, key: token}}}
+            - {name: WOODPECKER_TOKEN, valueFrom: {secretKeyRef: {name: mca-woodpecker-api, key: token, optional: true}}}
+            - {name: SONAR_URL, value: "http://sonarqube-sonarqube.sonarqube.svc.cluster.local:9000"}
+            - {name: SONAR_TOKEN, valueFrom: {secretKeyRef: {name: mca-sonar-token, key: token, optional: true}}}
+            - {name: OMLX_API_KEY, valueFrom: {secretKeyRef: {name: omlx-credentials, key: api-key}}}
+          volumeMounts:
+            - {name: projects, mountPath: /etc/mca, readOnly: true}
+            - {name: sigkey, mountPath: /etc/mca-secrets, readOnly: true}
+            - {name: state, mountPath: /var/mca-state}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: projects, configMap: {name: mca-projects}}
+        - {name: sigkey, secret: {secretName: woodpecker-signature-key, optional: true}}
+        - {name: state, persistentVolumeClaim: {claimName: mca-state-pvc}}
+        - {name: tmp, emptyDir: {sizeLimit: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mca-controller, namespace: mca-system}
+spec:
+  selector: {app: mca-controller}
+  ports: [{port: 8000, targetPort: 8000}]

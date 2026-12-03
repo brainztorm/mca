@@ -1,0 +1,27 @@
+# Agent Woodpecker DÉDIÉ aux pipelines MCA : namespace `mca-ci`, étiquette mca=true,
+# aucun RoleBinding `edit` (celui du namespace `woodpecker` n'est pas hérité).
+# Les workflows MCA portent `labels: {mca: "true"}` : l'agent générique ne les prend pas.
+server:
+  enabled: false
+agent:
+  enabled: true
+  # server.enabled=false : le chart ne crée pas woodpecker-default-agent-secret ; seul woodpecker-agent-credentials est utilisé.
+  mapAgentSecret: false
+  replicaCount: 1
+  image:
+    registry: docker.io
+    repository: woodpeckerci/woodpecker-agent
+    tag: "v3.17.0"
+    pullPolicy: IfNotPresent
+  env:
+    WOODPECKER_SERVER: "woodpecker-server.woodpecker.svc.cluster.local:9000"
+    WOODPECKER_BACKEND: "kubernetes"
+    WOODPECKER_BACKEND_K8S_NAMESPACE: "mca-ci"
+    WOODPECKER_BACKEND_K8S_STORAGE_CLASS: "local-path"
+    WOODPECKER_BACKEND_K8S_STORAGE_RWX: "false"
+    WOODPECKER_BACKEND_K8S_VOLUME_SIZE: "5G"
+    WOODPECKER_CONNECT_RETRY_COUNT: "5"
+    WOODPECKER_AGENT_LABELS: "mca=true"
+    WOODPECKER_MAX_WORKFLOWS: "2"
+  extraSecretNamesForEnvFrom:
+    - woodpecker-agent-credentials

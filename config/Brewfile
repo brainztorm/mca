@@ -1,0 +1,14 @@
+# config/Brewfile : outils du Mac pour MCA, installés par `mca-platform setup`.
+# « # ref X » = version de référence relevée sur Mac : un écart n'est qu'un avertissement.
+# container n'est pas dans cette liste : `mca-platform setup` l'installe à part (`brew install container`), et seulement si aucune
+# commande container n'existe (un container du paquet d'Apple est gardé : deux moteurs se disputeraient leurs services). # ref container 1.5.0
+# « # min X » = version minimale connue : un outil déjà installé est gardé s'il l'atteint, mis à niveau par Homebrew sinon
+# (installé autrement, la commande s'arrête avec la commande exacte). kiac 0.9.0 recommande container 1.4.1.
+# min container 1.4.1
+tap "saiyam1814/tap"
+brew "kubernetes-cli"        # ref 1.37.1
+brew "helm"                  # ref 4.3.1
+brew "crane"                 # ref 0.22.1
+brew "go"                    # ref 1.27.3
+brew "golangci-lint"         # ref 2.15.0
+cask "saiyam1814/tap/kiac"   # ref 0.9.0 # min 0.9.0

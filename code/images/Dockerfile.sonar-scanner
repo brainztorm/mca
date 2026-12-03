@@ -1,0 +1,50 @@
+FROM debian:bookworm-slim
+
+# Versions 100% réelles, existantes et stables
+ARG SCANNER_VERSION="6.1.0.4477"
+ARG NODE_VERSION="v20.18.3"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        unzip \
+        xz-utils \
+        libatomic1 \
+    && curl -fsSL \
+        "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SCANNER_VERSION}-linux-aarch64.zip" \
+        -o /tmp/sonar-scanner.zip \
+    && unzip /tmp/sonar-scanner.zip -d /opt \
+    && mv \
+        "/opt/sonar-scanner-${SCANNER_VERSION}-linux-aarch64" \
+        /opt/sonar-scanner \
+    && rm -f /tmp/sonar-scanner.zip \
+    && curl -fsSL \
+        "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-arm64.tar.xz" \
+        -o /tmp/node.tar.xz \
+    && mkdir -p /opt/node \
+    && tar -xJf /tmp/node.tar.xz --strip-components=1 -C /opt/node \
+    && ln -s /opt/node/bin/node /usr/local/bin/node \
+    && ln -s /opt/node/bin/npm /usr/local/bin/npm \
+    && ln -s /opt/node/bin/npx /usr/local/bin/npx \
+    && rm -f /tmp/node.tar.xz \
+    && apt-get purge -y curl unzip xz-utils \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd \
+        --uid 1000 \
+        --create-home \
+        --shell /bin/bash \
+        scanner \
+    && mkdir -p /usr/src /opt/sonar-scanner/.sonar \
+    && chown -R scanner:scanner \
+        /usr/src \
+        /opt/sonar-scanner
+
+ENV PATH="/opt/sonar-scanner/bin:${PATH}"
+ENV SONAR_USER_HOME="/opt/sonar-scanner/.sonar"
+
+USER scanner
+WORKDIR /usr/src
+
+ENTRYPOINT ["sonar-scanner"]

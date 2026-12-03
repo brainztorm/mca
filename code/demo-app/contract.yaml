@@ -1,0 +1,7 @@
+# Indicatif uniquement. Le contrat FAISANT FOI est config/projects.yaml (dépôt d'infrastructure, hors de portée des branches candidates).
+project: demo-app
+profile: node
+health: /health
+tests:
+  unit: npm test
+  ui: tests-ui/*.spec.js (Playwright Test)

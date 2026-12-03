@@ -1,0 +1,7 @@
+## 2026-11-01 07:52 — utilisateur
+« Je regarde le le ticket 214. Je vois à nouveau une case qui dit relecture du document par l'utilisateur. Parcours les autres tickets. Comme je viens de te le dire les relecture par l'utilisateur ne sont pas obligatoire. Il le fait s'il a envie c'est a disposition ^our lui, sans contrainte. Établi ça comme une règle dans main puisque nous y sommes. Puis traite ce ticket 214 et regarde ce qu'il y a à faire si c'est pertinent légitime ou pas. Pose-moi des questions si nécessaire »
+
+## 2026-11-01 07:52 — Claude (Opus 5.5)
+Règle écrite : `PROJECT_RULES.md` §4.1 (texte complet), skill `issue-workflow` (même endroit), `AGENTS.md` §4 (la ligne d'MCA-239 « choix de l'agent : dans le fil de son issue, sans relecture due » devient « relecture par l'utilisateur : jamais due, aucune case d'« Attendu » », 14 971 octets). Les décisions et accords de l'utilisateur restent nécessaires (règles n° 1 et n° 3) : la règle ne vise que la relecture.
+
+Parcours des cases d'« Attendu » de `future/` et `present/`, sur `main` et sur toutes les branches poussées (`relu`, `relire`, `relecture`, `revue`, `utilisateur`) : une seule case de relecture, celle d'MCA-214, retirée dans ce commit. Les autres cases qui citent l'utilisateur demandent une décision, un accord, un plan approuvé, ou un essai réel par l'utilisateur (MCA-120, MCA-149, MCA-186, MCA-202) : ce ne sont pas des relectures, elles restent. Les issues de `past/` ne se réécrivent pas. Commit sur `main` (exception des règles, MCA-323). Documentation seule : aucun contrôle.

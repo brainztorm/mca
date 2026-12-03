@@ -1,0 +1,65 @@
+{
+  "platform": "forgejo",
+  "onboarding": false,
+  "requireConfig": "optional",
+  "repositories": [
+    "ci-admin/demo-app",
+    "other/another-app"
+  ],
+  "autodiscover": false,
+  "enabledManagers": [
+    "npm"
+  ],
+  "automerge": false,
+  "platformAutomerge": false,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "automerge": false,
+    "labels": [
+      "renovate",
+      "security"
+    ],
+    "schedule": [
+      "at any time"
+    ]
+  },
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am"
+    ],
+    "automerge": false
+  },
+  "separateMajorMinor": true,
+  "packageRules": [
+    {
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "npm non-major (MCA)"
+    }
+  ],
+  "constraints": {
+    "node": "20.12.2",
+    "npm": "10.5.0"
+  },
+  "dependencyDashboard": true,
+  "allowScripts": false,
+  "ignoreScripts": true,
+  "postUpgradeTasks": {
+    "commands": []
+  },
+  "stopUpdatingLabel": "stop-updating",
+  "rebaseWhen": "behind-base-branch",
+  "prConcurrentLimit": 2,
+  "branchConcurrentLimit": 2,
+  "labels": [
+    "renovate"
+  ],
+  "gitAuthor": "Renovate Bot <renovate-bot@example.local>"
+}

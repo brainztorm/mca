@@ -1,0 +1,41 @@
+# Valeurs COMMUNES de SonarQube (MCA-310). Le mot de passe administrateur est propre à chaque plateforme : il vient du dépôt privé
+# platform-values (fichier values-sonarqube.yaml, second fichier de valeurs de l'application sonarqube-app), jamais de cette source publique.
+community:
+  enabled: true
+  buildNumber: "25.1.0.102122"
+image:
+  repository: sonarqube
+  tag: "25.1.0.102122-community"
+  pullPolicy: IfNotPresent
+monitoringPasscode: "define_it_a1b2c3d4"
+initSysctl:
+  enabled: true
+initFs:
+  enabled: true
+postgresql:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/postgresql
+    tag: "17.6.0-debian-12-r4"
+    pullPolicy: IfNotPresent
+  postgresqlUsername: "sonarUser"
+  postgresqlPassword: "sonarPass"
+  postgresqlDatabase: "sonarDB"
+  persistence:
+    enabled: true
+    storageClass: local-path
+    size: 5Gi
+persistence:
+  enabled: true
+  storageClass: local-path
+  size: 5Gi
+resources:
+  requests:
+    cpu: 250m
+    memory: 2Gi
+  limits:
+    cpu: 2
+    memory: 4Gi
+ingress:
+  enabled: false

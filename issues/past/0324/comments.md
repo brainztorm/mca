@@ -1,0 +1,5 @@
+## 2026-10-31 23:58 — utilisateur
+« "Je propose /Users/fire/code/projects/mca_test, déjà autorisé pour MCA-313." surout pas ! Il travaille déjà dessus pourquoi tu veux travailler sur le même dépôt qu'un autre ?? attends je te fais un dossier parce que tu me fais peur ... Je t'ai fait 2 dossier : /Users/fire/code/projects/arm/gitops-test-fast-1 et /Users/fire/code/projects/arm/gitops-test-fast-2 comme ça tu peux faire tes tests depuis ces deux dossiers avec deux plates-formes indépendantes dans ces dossiers si tu as besoin »
+
+## 2026-10-31 23:58 — Claude (Opus 5.5, chemin direct)
+Règle de l'utilisateur écrite aussitôt (MCA-321), sur `main` (exception d'MCA-323 pour les règles) : `AGENTS.md` §1, ligne « Racine » (lecture et écriture : `mca/`, `/tmp` et un dossier ouvert par l'utilisateur pour la tâche, jamais celui d'un autre agent) ; skill `commit-and-push` (deux agents jamais dans le même dossier de travail, même déjà autorisé). Pour rester sous 15 000 octets (`wc -c AGENTS.md` → 14 980) : ligne « Règles du projet » du §4 retirée (déjà citée en tête du fichier) et phrase sur `legacy/` raccourcie, sens inchangé. Documentation seule : aucun contrôle complet.

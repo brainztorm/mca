@@ -1,0 +1,32 @@
+# Une Application de production par répertoire production/<projet>. Le Namespace est déclaré dans l'overlay.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps-production
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: http://forgejo.mca.local/ci-admin/apps-gitops.git
+        revision: HEAD
+        requeueAfterSeconds: 30
+        directories:
+          - path: production/*
+  template:
+    metadata:
+      name: 'prod-{{path.basename}}'
+      labels:
+        mca.io/kind: production
+    spec:
+      project: default
+      source:
+        repoURL: http://forgejo.mca.local/ci-admin/apps-gitops.git
+        targetRevision: HEAD
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path.basename}}-prod'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

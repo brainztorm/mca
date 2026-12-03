@@ -1,0 +1,39 @@
+service:
+  type: ClusterIP
+  http:
+    port: 3000
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: forgejo.mca.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# ⚠️ clé "gitea" (et non "forgejo") : c'est ce que le chart attend
+gitea:
+  # Création automatique de l'admin (évite toute étape manuelle)
+  admin:
+    username: ci-admin
+    password: "ChangeMe123!"
+    email: ci-admin@local.dev
+    passwordMode: keepUpdated
+
+  config:
+    server:
+      DOMAIN: forgejo.mca.local
+      ROOT_URL: http://forgejo.mca.local
+    database:
+      DB_TYPE: sqlite3
+    # INDISPENSABLE : autorise Forgejo à envoyer des webhooks vers
+    # woodpecker.mca.local (qui résout vers une IP privée du cluster).
+    # Par défaut Forgejo bloque les webhooks vers les IP privées.
+    webhook:
+      ALLOWED_HOST_LIST: "*"
+
+persistence:
+  enabled: true
+  size: 10Gi

@@ -1,0 +1,6 @@
+# Profil technique « node ». Une image de réparation par profil : ne pas présenter celle-ci comme universelle.
+profile: node
+ci_image: docker.io/library/node:20.12.2-bookworm-slim
+# L'image de réparation est nommée par le contrôleur (variable MCA_IMAGE_REPAIR_NODE, posée par le Day-0 depuis versions.lock).
+renovate_manager: npm
+install: npm ci --ignore-scripts

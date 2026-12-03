@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sonarqube-app
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: 'https://SonarSource.github.io/helm-chart-sonarqube'
+      chart: sonarqube
+      targetRevision: '2025.1.0'
+      helm:
+        releaseName: sonarqube
+        valueFiles:
+          - $values/sonarqube/helm-values/sonar-values.yaml
+          - $platform/values-sonarqube.yaml
+    - repoURL: {{ required "services.repoURL" .Values.services.repoURL | quote }}
+      targetRevision: {{ required "services.revision" .Values.services.revision | quote }}
+      ref: values
+    # Mot de passe administrateur propre à la plateforme : dépôt privé platform-values.
+    - repoURL: {{ required "platformValues.repoURL" .Values.platformValues.repoURL | quote }}
+      targetRevision: HEAD
+      ref: platform
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: sonarqube
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

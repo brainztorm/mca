@@ -1,0 +1,128 @@
+diff --git a/code/mca/tools/lancer_controles.py b/code/mca/tools/lancer_controles.py
+index 587d503..7cf2a47 100644
+--- a/code/mca/tools/lancer_controles.py
++++ b/code/mca/tools/lancer_controles.py
+@@ -3,7 +3,7 @@
+
+ `check_all.sh` lui donne la liste des contrôles ; il les lance en parallèle (un processus par script de test shell et par module de
+ tests unitaires, `shellcheck` en un seul processus, tests d'écran en paquets équilibrés d'après les durées du passage précédent) et
+-affiche à la fin le même résumé qu'avant : `=== titre ===`, `  OK  titre` ou `  ÉCHEC  titre` (avec la sortie en entier), les totaux
++annonce chaque échec dès sa fin (`ÉCHEC IMMÉDIAT`) et affiche à la fin le même résumé qu'avant : `=== titre ===`, `  OK  titre` ou `  ÉCHEC  titre` (avec la sortie en entier), les totaux
+ `Ran N tests` / `OK (skipped=k)` des tests unitaires puis des tests d'écran, et la ligne de verdict. Code de sortie 0 si et seulement si
+ tout est vert. `--sequentiel` : l'ancien déroulé, un contrôle après l'autre, sortie en direct, par le même ordonnanceur (même
+ environnement : `stdin` fermé, nouvelle session).
+@@ -41,6 +41,8 @@ ATTENTE_VERROU_S = float(os.environ.get("MCA_CHECK_VERROU_ATTENTE_S", "900"))
+ PAQUETS_ECRAN_MAX = 12            # au-delà, chaque paquet réimporte Textual et refait le haut du module de test pour peu de gain
+ DUREE_INCONNUE_S = 0.2            # test absent des durées gardées, ou plus rapide que ce que `unittest --durations` affiche (< 1 ms)
+ DELAI_KILL_S = 5.0                # après SIGTERM, avant SIGKILL, à l'interruption
++DUREE_COURTE_S = 10.0             # un contrôle connu pour durer moins part en premier : son échec se voit tout de suite (MCA-361)
++LIGNES_ECHEC_IMMEDIAT = 20        # fin de sortie montrée dès l'échec ; la sortie entière reste dans le résumé
+ RELEVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "relever_tests.py")
+ CARTE_ACTIVE = os.environ.get("MCA_CARTE", "1") != "0"
+ SCRIPT_SHELL = re.compile(r"^(?:\./)?([\w.\-/]+\.sh)\b")
+@@ -338,16 +340,35 @@ def ecrire_la_carte(racine, groupes, photo, partielles):
+     return True
+
+
++def ordre_de_depart(taches):
++    """Les contrôles connus pour être courts d'abord, puis du plus long au plus court ; durées inconnues : écran, modules, shell."""
++    return sorted(taches, key=lambda t: (0 if 0 < t.attendue <= DUREE_COURTE_S else 1, -t.attendue, -t.rang))
++
++
++def annoncer_echec(tache, pret, total):
++    """Dit un échec dès la fin de sa tâche, sans attendre les autres contrôles (MCA-361) ; le résumé de fin ne change pas."""
++    if tache.code == 0 or ARRET.is_set():
++        return
++    print(f"ÉCHEC IMMÉDIAT [{pret}/{total}] {tache.etiquette} : code {tache.code} en {tache.duree:.1f} s", flush=True)
++    for ligne in tache.sortie.splitlines()[-LIGNES_ECHEC_IMMEDIAT:]:
++        print(f"    {ligne}", flush=True)
++
++
+ def jouer_en_parallele(taches, racine, processus):
+-    """Toutes les tâches, du plus long au plus court (durées connues), sinon : écran, puis modules, puis shell."""
+-    ordre = sorted(taches, key=lambda t: (-t.attendue, -t.rang))
++    """Toutes les tâches, dans l'ordre de `ordre_de_depart` ; un échec est annoncé dès sa fin."""
++    ordre = ordre_de_depart(taches)
+     pret, total = 0, len(taches)
+     avec_ligne = sys.stderr.isatty()
+     with concurrent.futures.ThreadPoolExecutor(max_workers=processus) as pool:
+-        futurs = [pool.submit(executer, t, racine, False) for t in ordre]
++        parents = {pool.submit(executer, t, racine, False): t for t in ordre}
++        futurs = set(parents)
+         while futurs:
+             finis, futurs = concurrent.futures.wait(futurs, timeout=0.2, return_when=concurrent.futures.FIRST_COMPLETED)
+-            pret += len(finis)
++            for futur in finis:
++                pret += 1
++                if avec_ligne:
++                    print("\r" + " " * 40 + "\r", end="", file=sys.stderr, flush=True)
++                annoncer_echec(parents[futur], pret, total)
+             if avec_ligne and finis:
+                 print(f"\r[{pret}/{total}] contrôles terminés", end="", file=sys.stderr, flush=True)
+     if avec_ligne:
+diff --git a/code/tests/test_lancer_controles.py b/code/tests/test_lancer_controles.py
+index c704a9f..b72fd6b 100644
+--- a/code/tests/test_lancer_controles.py
++++ b/code/tests/test_lancer_controles.py
+@@ -121,5 +121,61 @@ class VerdictTests(AvecOutil):
+         self.assertEqual(code, 0, sortie)
+
+
++class EchecImmediatTests(AvecOutil):
++    def test_un_echec_est_annonce_pendant_qu_un_autre_controle_tourne(self):
++        with subprocess.Popen(self.commande('--shell', 'Lent',
++                'i=0; while [ ! -f libere ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done; [ -f libere ]',
++                '--shell', 'Rapide', 'echo detail-du-rapide; exit 3'),
++                cwd=self.racine, env=self.env, stdin=subprocess.DEVNULL,
++                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as process:
++            lignes = []
++            for ligne in process.stdout:
++                lignes.append(ligne)
++                if 'ÉCHEC IMMÉDIAT' in ligne:
++                    self.ecrire('libere', '')
++            code = process.wait(timeout=40)
++        sortie = ''.join(lignes)
++        annonces = [l for l in lignes if 'ÉCHEC IMMÉDIAT' in l]
++        self.assertEqual(len(annonces), 1, sortie)
++        self.assertIn('Rapide : code 3', annonces[0])
++        self.assertIn('detail-du-rapide', sortie)
++        self.assertIn('  ÉCHEC  Rapide', sortie)
++        self.assertIn('  OK  Lent', sortie)
++        self.assertEqual(sortie.strip().splitlines()[-1], 'AU MOINS UN CONTRÔLE EN ÉCHEC')
++        self.assertEqual(code, 1)
++
++    def test_l_annonce_se_limite_aux_dernieres_lignes(self):
++        import contextlib
++        import io
++        t = lc.Tache(0, 'faux', [], 0, 'faux')
++        t.code = 1
++        t.sortie = '\n'.join(f'ligne-{n:02}' for n in range(1, 51))
++        with contextlib.redirect_stdout(io.StringIO()) as sortie:
++            lc.annoncer_echec(t, 1, 1)
++        self.assertIn('ligne-31', sortie.getvalue())
++        self.assertNotIn('ligne-30', sortie.getvalue())
++        self.assertEqual(len(sortie.getvalue().splitlines()), 21)
++
++    def test_un_arret_demande_n_annonce_aucun_echec(self):
++        import contextlib
++        import io
++        t = lc.Tache(0, 'faux', [], 0, 'faux')
++        t.code = 1
++        lc.ARRET.set()
++        self.addCleanup(lc.ARRET.clear)
++        with contextlib.redirect_stdout(io.StringIO()) as sortie:
++            lc.annoncer_echec(t, 1, 1)
++        self.assertEqual(sortie.getvalue(), '')
++
++    def test_les_controles_courts_partent_en_premier(self):
++        taches = []
++        for nom, duree in [('long', 600), ('court', 2), ('moyen', 60), ('inconnu', 0)]:
++            t = lc.Tache(0, nom, [], 0, nom)
++            t.attendue = duree
++            taches.append(t)
++        self.assertEqual([t.etiquette for t in lc.ordre_de_depart(taches)],
++                         ['court', 'long', 'moyen', 'inconnu'])
++
++
+ class EtatDuMacTests(AvecOutil):
+     """MCA-204 : un test qui écrit le vrai `.local/state/mca-etat.json` (il porte un vrai état : arrêtée, en pause…) fait échouer le contrôle complet."""
