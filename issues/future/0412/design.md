@@ -75,8 +75,12 @@ Déroulé envisagé :
 
 Limite : GitHub peut encore servir un ancien commit par son empreinte complète jusqu'à son ramasse-miettes ; seule une demande au support GitHub le purge sans délai.
 
-## 5. Questions ouvertes
+## 5. Décisions de l'utilisateur (2026-12-03 16:20, fil)
 
-1. Deux langues : option 3.1, 3.2 ou 3.3 ?
-2. Adresse git de l'auteur : `347085+brainztorm@users.noreply.github.com` ou une autre ?
-3. `~/.gitconfig` global : vous lancez la commande vous-même, ou vous autorisez l'agent à le modifier (dérogation à `AGENTS.md` §1) ?
+1. Deux langues : **option 3.1** (`README.md` en anglais, `README.fr.md` en français).
+2. Adresse git de l'auteur : **`347085+brainztorm@users.noreply.github.com`**, avec vérification que les notifications GitHub arrivent bien par courriel (l'adresse des commits ne change pas l'adresse des notifications, `plan.md` §2.3).
+3. `~/.gitconfig` global : **modifié par l'exécuteur du plan**, par dérogation exceptionnelle à `AGENTS.md` §1 donnée pour cette seule tâche.
+
+## 6. Garde-fou ajouté par la conception
+
+« Nulle part, jamais » : `check-project-rules` reçoit un contrôle anti-régression de l'ancien nom de l'auteur dans les fichiers suivis, sur le modèle du contrôle de l'ancien nom du projet (motif construit en mémoire, jamais écrit en clair, `plan.md` §3.1).
