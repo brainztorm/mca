@@ -1,6 +1,6 @@
 ---
 title: Alléger MCA et accélérer les cycles de développement et de test
-labels: []
+labels: [in progress]
 ---
 ## Contexte
 
@@ -10,8 +10,8 @@ SonarQube est le premier cas à examiner. Il analyse les PR lorsque le contrat d
 
 ## Attendu
 
-- [ ] Décrire les parcours d’itération depuis une modification jusqu’au verdict, en couvrant la construction, le redéploiement, la préparation des données et le lancement ou la relance des tests.
-- [ ] Relever les temps d’attente, les tâches répétées, la consommation de ressources et les manipulations nécessaires sur des parcours représentatifs. Distinguer les mesures des estimations.
-- [ ] Identifier ce qui peut être supprimé, remplacé ou simplifié dans la plateforme et ses outils de développement. Pour chaque possibilité, préciser le gain attendu, l’effort, les effets sur les tests et la facilité de retour arrière.
-- [ ] Comparer le maintien de SonarQube à des solutions plus légères selon les contrôles réellement utiles sur les PR, la restitution des résultats et les effets sur la réparation automatique.
+- [x] Décrire les parcours d’itération depuis une modification jusqu’au verdict, en couvrant la construction, le redéploiement, la préparation des données et le lancement ou la relance des tests.
+- [x] Relever les temps d’attente, les tâches répétées, la consommation de ressources et les manipulations nécessaires sur des parcours représentatifs. Distinguer les mesures des estimations.
+- [x] Identifier ce qui peut être supprimé, remplacé ou simplifié dans la plateforme et ses outils de développement. Pour chaque possibilité, préciser le gain attendu, l’effort, les effets sur les tests et la facilité de retour arrière.
+- [x] Comparer le maintien de SonarQube à des solutions plus légères selon les contrôles réellement utiles sur les PR, la restitution des résultats et les effets sur la réparation automatique.
 - [ ] Discuter et consigner les simplifications à privilégier, les capacités nécessaires à la démonstration de la boucle MCO/MCS et les critères qui permettront de vérifier les gains.
