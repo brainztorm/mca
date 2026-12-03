@@ -43,3 +43,19 @@ Chronométrages locaux et plateforme mesurés : `mca-check --only` (auto-ciblé,
 ## 2026-12-03 15:28 — Antigravity
 
 Prise en compte complète des retours utilisateur dans `research.md` et `design.md` : suppression de tous les objectifs chiffrés arbitraires (remplacés par de simples indicateurs mesurables avant/après), enregistrement de la décision `5.2` (tout garder dans MCA-411, aucune nouvelle issue), précisions factuelles vérifiées dans le code sur l'image navigateur (`code/cmd/mca-worker-ui/Dockerfile` embarque Chromium + Firefox + WebKit via `playwright:v1.64.0-noble` et réinstalle un second Chromium ; 0 RAM au repos) et sur les causes exactes de lenteur de la remise à zéro (`runInternalStopResetBody` séquentiel + `day0 --add-project` + `RunTrimNodes`, sans `day0 --verify` complet), mise à jour des questions 3 et 4, et préparation des arbitrages de cadrage de l'étude de marché (questions 6, 7 et 8). Aucune implémentation engagée.
+
+## 2026-12-03 15:41 — utilisateur
+
+> 3. "(Chromium + Firefox + WebKit = 915 Mo)" -> c bien. " et réinstalle en plus un second Chromium pour Playwright MCP, ce qui porte l’image à 1,4 Go. En partant d’une base légère avec un seul Chromium partagé " ? et Playwright peut pas faire avec les trois premiers (Chromium + Firefox + WebKit)?
+
+> 4. " alors que rendre de la place disque au Mac n’est utile que ponctuellement." attention ... Apple container ne rends pas la place donc , c un critere de perf ! a prendre en compte ! refais moi ton arbitrage 4 et explique mieux en prenant en compte pourquoi c'est là parce que si c'est là c'est peut-être qu'il y a une raison ... ?
+
+> 6. 1 si il y a plus c bonus mais 1 d'abord. Privilégié le language go ou rust, même si l'important c'est de remplacer sonar par un truc plus rapide, moins lourd et plus efficace. Je peux aussi accepter une petite régression par rapport au périmètre de sonar qui est certainement très large mais l'idée c'est de remplacer ce pourquoi sonar est très utilisé ... je suis pas sûr que tous les utilisateurs utilisent l'entièreté de ce que fait sonar ! ce qui m'intéresse, c'est surtout son cœur de métier et comment le remplacer. Un point secondaire mais qui est important est aussi le fait de pouvoir avoir une stack solide MCO/MCS ... il ne faut pas oublier le but du projet !
+
+> 7. 1 compatibilié x86 nécessaire pour mon "miniserver" (nom mDNS) x86
+
+> 8. 1
+
+## 2026-12-03 15:52 — Antigravity
+
+Décisions de cadrage de l'étude de marché actées (`6.1` cœur de métier Sonar + Go/Rust privilégiés + stack MCO/MCS solide, `7.1` + compatibilité `linux/amd64` pour `miniserver`, `8.1` volet modularité console) et étude de marché rédigée et publiée dans `docs/architecture/options/static-analysis-market-study.md` sur la branche `mca-411-alleger-et-accelerer`. Vérification dans les lockfiles de `code/images/` confirmant le décalage `playwright-core` (`1.64.0` vs `1.64.0-alpha-1790635538000` dans `@playwright/mcp`) responsable du second Chromium en double ; arbitrage 3 précisé (`3.4` recommandée : garder les 3 navigateurs officiels sans doublon Chromium). Arbitrage 4 refait dans `design.md` en intégrant la nécessité de `fstrim` sous Apple `container` (`4.2` recommandée : un seul mode optimisé avec `fstrim` parallélisé/accéléré). Aucun code ni manifeste modifié.
