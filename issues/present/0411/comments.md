@@ -71,3 +71,21 @@ Décisions de cadrage de l'étude de marché actées (`6.1` cœur de métier Son
 ## 2026-12-03 16:33 — Antigravity
 
 Décisions `3.4` (garder les 3 navigateurs officiels par défaut, R4 intacte, en supprimant uniquement le second Chromium en double) et `4.2` (conserver un seul mode de remise à zéro avec `fstrim` systématique, optimisé et parallélisé en Go) enregistrées dans `design.md` et `comments.md`. Prompt autonome de revue critique de l'étude de marché fourni à l'utilisateur dans la conversation. Aucune implémentation engagée ; questions 1 et 2 en attente d'arbitrage après retour sur l'étude de marché.
+
+## 2026-12-03 17:01 — Claude (2e avis sur l'étude de marché)
+
+Revue indépendante en lecture seule de `docs/architecture/options/static-analysis-market-study.md` (branche `mca-411-alleger-et-accelerer`, commit `408c9d5`), faits vérifiés sur l'API publique GitHub et le web le 03/12/2026.
+
+Faits confirmés : Opengrep v2.0.0 (13/11/2026, sans Python, taint inter-fichiers sous `--enable-interfile`) et v2.1.0 (25/11/2026, binaires `linux_aarch64`/`linux_x86` signés, ~160 Mo) ; Bearer v2.1.3 (28/10/2026, ELv2, binaires officiels `linux_arm64`/`linux_amd64`, ~17 Mo) ; Biome 2.6.10 (SARIF depuis 2.4). Corrections : `opengrep-rules` archivé sous Commons Clause + LGPL-2.1 (non OSI) et aucun pack de règles généraliste OSI maintenu ; « 750–840+ règles » Biome compte ~390 règles `nursery`, ~490 stables, groupe `security` = 7 règles (pas un SAST back-end) ; octocov commente les PR sur GitHub seulement ; SonarQube installé en 25.1 alors que la Community Build est en 26.12 ; Trivy compromis en mars 2026 (CVE-2026-33634) ; Gitleaks en maintenance (successeur Betterleaks).
+
+Angles morts relevés :
+- le seul défaut de code des recettes est le bug `title === NaN` (S2688/S3403) : Biome le détecte, Bearer et Opengrep orienté sécurité non ;
+- contournement du quality gate : `NeutralizePatterns` (`code/internal/core/diff.go:27`) ne bloque ni `// NOSONAR` (trou existant) ni `biome-ignore`, `bearer:disable`, `nosemgrep` ; la configuration de l'analyseur doit venir de la plateforme ;
+- intégrité du verdict : l'analyse doit tourner dans l'étape `quality-gate`, avant l'exécution du code candidat ;
+- le format de verdict commun existe déjà (`store.QualityResult`, `code/internal/controller/routes_ci.go:789`) ;
+- la couverture n'est mesurée que si Sonar est actif (`code/internal/core/pipelines.go:200`) ;
+- amd64 dépend de la chaîne d'images MCA (`code/cmd/mca-build/images.go:210`) ;
+- règle du gate (tout le code ou seulement les constats ajoutés par la PR) non traitée ;
+- candidat manquant : `eslint-plugin-sonarjs` 4.2.3 (LGPL-3.0).
+
+Recommandation : retirer SonarQube entièrement ; Biome (bugs) + Bearer (failles) lancés par `mca-ci-step quality-gate`, Opengrep v2 en repli ; interrupteur par projet dans le contrat (`quality.static_analysis.enabled`) basculé par PR sur `infra-gitops`, sans cadre de modules ; couverture lue en Go dans `mca-ci-step`, découplée de Sonar, sans `coverage-main` (fusion fast-forward) ; octocov écarté. Proposé comme critère de vérification : essai comparatif dans Apple `container` (arm64 et amd64) sur `demo-app`, `demo-vuln`, l'injection NaN et 4 failles plantées, soumis à accord. Aucun fichier de code ni cluster touché.
