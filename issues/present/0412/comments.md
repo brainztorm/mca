@@ -66,3 +66,37 @@ Sur `MacStudio2`, `kubectl get nodes` → deux nœuds Ready dans `mca-cluster`. 
 1. Souhaitez-vous faire vérifier l’ancien dossier `/Users/fire/code/projects/arm/mca` ? Ce dossier a seulement été signalé.
 
 2. Souhaitez-vous demander au support GitHub la purge des vues en cache et de l’accès par empreinte aux anciens commits ?
+
+## 2026-12-03 18:40 — Codex (GPT-6, exécution)
+
+Accord de l’utilisateur : « J'autorise l'exécution enchaînée des lots L2 et L3 du plan de MCA-412 sur la branche mca-412-readme (README.fr.md permis à la racine, garde-fou de l'ancien nom de l'auteur, tests, PROJECT_RULES.md, README.md anglais, README.fr.md français, docs/manuals/administrator/installation.md, docs/quickstart/mca-quick-start.md, contrôles et mca-check --all final), puis arrêt avant le lot L4 (fusion et clôture). »
+
+Lot L2 : README français permis à la racine, garde-fou appliqué aux chemins et aux contenus texte visibles par Git, et diagnostics masqués. Lot L3 : README anglais et français, inventaire de `.local/` repris dans le guide d’installation et démarrage rapide aligné.
+
+`git pull --ff-only` et `git switch -c mca-412-readme` → `main` à jour et branche créée. `git log --oneline main..mca-412-readme` → six commits, dans l’ordre `c1ef8ba`, `dbbb4be`, `5071a98`, `19e25bf`, `1ac6508` et `69aaaf8`.
+
+`go -C code test -race -count=1 ./internal/tools/checkprojectrules/` → `ok`.
+
+`go -C code run ./cmd/mca-check --only check-project-rules` → `EXIT=0`, contrôle ciblé vert.
+
+Comptage des blocs Mermaid et des titres dans les README → quatre schémas et quatorze sections par langue. `head -1 README.md README.fr.md` → liens de bascule réciproques. `grep -c 'go-cache' README.md README.fr.md` → zéro dans chaque fichier.
+
+Comparaison des blocs Bash par extraction → les six commandes du plan sont identiques et dans le même ordre dans les deux README et le guide rapide. Comparaison du bloc `.local/` → texte repris à l’identique dans le guide d’installation.
+
+Extraction des liens Markdown relatifs, sans URL externes ni ancres, puis `test -f` → tous présents. Liens vérifiés : `AGENTS.md`, `PROJECT_RULES.md`, `README.fr.md`, `README.md`, `docs/architecture/overview.md`, `docs/manuals/administrator/business-rules.md`, `docs/manuals/administrator/daily-operations.md`, `docs/manuals/administrator/installation.md`, `docs/manuals/administrator/projects.md`, `docs/manuals/developer/ai-repair.md`, `docs/manuals/developer/pull-request-lifecycle.md`, `docs/manuals/developer/quick-start.md`, `docs/manuals/developer/what-mca-does.md`, `docs/quickstart/mca-quick-start.md`, `docs/testing/strategy.md`. Les deux liens de retour depuis le guide rapide pointent aussi vers les README.
+
+`grep -rn "README" docs` → deux références à des README externes dans le cahier des charges et les deux nouveaux liens du guide rapide. Aucune mention devenue fausse.
+
+`git grep -i -n -E 'gil[b]ert'` → aucune sortie, `EXIT=1`. Même résultat en limitant la recherche aux deux README.
+
+`git diff --check main..mca-412-readme` → aucune sortie.
+
+`go -C code run ./cmd/mca-check --all` → `EXIT=1`. Analyse statique, linter, règles du projet et documentation du contrôleur verts. Le groupe de tests Go a échoué sur des ouvertures de ports locaux refusées par le sandbox et sur `TestAdoptReadsTraceBeforeWriting/match`. Journal : `/tmp/mca-check.53JRtM`.
+
+`go -C code test -race -count=1 ./cmd/mca-netpol-gate ./cmd/mca-platform ./internal/cistep ./internal/controller ./internal/openhands ./internal/platform/ops ./internal/platform/projects ./internal/worker` hors sandbox → `EXIT=0`, huit paquets verts. Le contrôle global n’a été exécuté qu’une fois.
+
+`git push -u origin mca-412-readme` → branche publiée à `69aaaf8`. `git status --short` et `git log @{u}..` sur la branche → sorties vides.
+
+Les commandes Go de validation ont utilisé le cache du dépôt, les caches de travail dans `/tmp` et `GOPROXY=off`. Le lot L4 reste en attente.
+
+`go -C code run ./cmd/mca-tools check-project-rules` sur `main` avec le fil → `EXIT=0`, `RÈGLES DU PROJET : CONFORMES`.
