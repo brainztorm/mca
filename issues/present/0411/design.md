@@ -51,7 +51,7 @@ Principaux enseignements (données vérifiées fin 2026) :
 | # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
 | **B1** | **Corriger le cycle court et créer une commande unique de boucle dev** (tous rôles Go : `controller`, `ci-tools`, `repair-node`, `renovate`) : compile la cible utile, construit 1 image, la charge dans `kiac`, met à jour la référence et redémarre le pod sans détruire/recréer `infra-gitops` | Remplace 5–6 commandes manuelles et corrige le défaut actuel du tag `src-<hash>` ; débloque le cycle court pour tous les composants Go | Moyen | Laisse l'alignement `infra-gitops` propre (mise à jour par simple commit Git si besoin) | Totale (outil de dev) |
-| **B2** | **Supprimer les redondances de `offline-images --only` et `day0 --reload-controller`** : ne plus hacher 3 fois tout `.local/offline-images/` (17,4 Go lus pour une image de 20 Mo), ne plus arrêter le builder Apple `container` à chaque reload, et accélérer le `fstrim` (voir question 4) | Élimine des temps morts inutiles et le démarrage à froid du builder à chaque itération | Faible | Aucun sur la couverture ; préserve l'intégrité du cache | Totale |
+| **B2** | **Supprimer les redondances de `offline-images --only` et `day0 --reload-controller`** : ne plus hacher 3 fois tout `.local/offline-images/` (17,4 Go lus pour une image de 20 Mo), ne plus arrêter le builder Apple `container` à chaque reload, et accélérer le `fstrim` (décision `4.2`) | Élimine des temps morts inutiles et le démarrage à froid du builder à chaque itération | Faible | Aucun sur la couverture ; préserve l'intégrité du cache | Totale |
 | **B3** | **Paralléliser `mca-build`** tout en conservant la compatibilité complète **`darwin/arm64` + `linux/arm64` + `linux/amd64`** (nécessaire pour `miniserver` x86), avec option de ciblage rapide en boucle locale | Reconstructions nettement plus rapides sans jamais casser la cible x86 `miniserver` | Faible | Aucun (`linux/amd64` reste un citoyen de premier rang) | Totale |
 | **B4** | **Accélérer `day0 --verify`** (`70,67 s` `[Mesuré]`) : (1) **paralléliser** les 3 sondes K8s indépendantes (`verify-registre`, `verify-isolation`, `verify-ia`) ; (2) ajouter une option rapide `--quick` pour les itérations métier ; (3) dans `storeMatchesArchive`, comparer le digest sans exporter ~2,1 Go vers `/tmp` à chaque exécution | Réduction nette de la durée du `--verify` complet et vérifications d'itération beaucoup plus rapides | Faible à moyen | Le mode complet conserve 100 % des contrôles | Totale |
 
@@ -59,7 +59,7 @@ Principaux enseignements (données vérifiées fin 2026) :
 
 | # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
-| **C1** | **Image navigateur `local/mca-worker-ui`** (0 RAM au repos, 2,315 Go sur disque aujourd'hui) : aligner `playwright-core` entre `@playwright/test` (`1.64.0`) et `@playwright/mcp` (`1.64.0-alpha`) pour supprimer le **second Chromium en double** tout en gardant les 3 navigateurs officiels (Chromium + Firefox + WebKit), ou alléger encore à Chromium seul (voir question 3) | Supprime la duplication de Chromium dans l'image sans rien perdre | Faible | Aucun retrait de capacité UI | Totale |
+| **C1** | **Image navigateur `local/mca-worker-ui` (décision `3.4`)** : garder les 3 navigateurs officiels (Chromium + Firefox + WebKit) préparés par défaut (R4 intacte) et aligner `playwright-core` entre `@playwright/test` (`1.64.0`) et `@playwright/mcp` (`1.64.0-alpha`) pour supprimer uniquement le **second Chromium en double** | Supprime la duplication de Chromium dans l'image sans rien perdre | Faible | Aucun retrait de capacité UI | Totale |
 | **C2** | **Supprimer l'agent Woodpecker générique redondant (`woodpecker/woodpecker-agent-0`) et le PVC orphelin `woodpecker/maven-cache` (5 Gi `Pending`)** | -1 pod, -1 PVC bloqué en `Pending`, arrêt/démarrage plus propre | Très faible | Aucun (tous les pipelines MCA tournent sur `mca-ci/woodpecker-mca-agent-0`) | Totale |
 | **C3** | **Désactiver `argocd-dex-server` et `argocd-notifications-controller`** dans `RenderArgoCDValues()` | -2 pods permanents, -44 MiB RAM, -30 Mo d'image | Très faible | Aucun (ni Dex ni notifications utilisés par MCA) | Immédiate |
 | **C4** | **Ne pas injecter dans le cluster les images de base de build** (`renovate`, `python`, base navigateur) qui ne tournent jamais telles quelles | Moins de données injectées dans les VM au Day-0 | Faible | Aucun à l'exécution cluster | Totale |
@@ -72,7 +72,7 @@ Principaux enseignements (données vérifiées fin 2026) :
 | **D1** | **Ajouter `--watch` à `mca-platform projects test-pr`** : suivre automatiquement le pipeline, les éventuelles réparations IA et afficher le verdict final avec durée mesurée | Supprime les allers-retours manuels entre Forgejo, Woodpecker et `kubectl` | Faible à moyen | Améliore nettement la reproductibilité et la lisibilité des essais réels | Totale |
 | **D2** | **Réduire le nombre d'étapes (pods) dans le pipeline Woodpecker** (`code/internal/core/pipelines.go`) et éviter les relances redondantes sur `main` | Moins de créations de pods K8s par PR et moins d'I/O sur `local-path` | Moyen | Conserve tous les verdicts et preuves | Totale |
 | **D3** | **Raccourcir les périodes de scrutation en mode banc de test** (`CONTROLLER_POLL_SECONDS`, Argo CD `requeueAfterSeconds`, `timeout.reconciliation`) | Réduit les temps morts sur la détection PR, la préproduction et la promotion prod | Très faible | Accélère tous les essais E2E | Immédiate |
-| **D4** | **Accélérer directement l'unique remise à zéro (`mca-platform reset reset` / `stop-and-reset`) tout en protégeant l'espace disque Mac (`fstrim`)** : mesurer jalon par jalon, paralléliser les opérations indépendantes, alléger le réenregistrement `demo-app`, et paralléliser/accélérer `fstrim` sur les nœuds (voir question 4) | Remise à zéro nettement plus rapide sans multiplier les commandes ni laisser gonfler les disques virtuels Apple `container` | Moyen | Conserve un seul geste fiable et conforme à R15 | Totale |
+| **D4** | **Accélérer directement l'unique remise à zéro (`mca-platform reset reset` / `stop-and-reset`) en Go tout en protégeant l'espace disque Mac (`fstrim`) — décision `4.2`** : mesurer jalon par jalon, paralléliser les opérations indépendantes en Go (goroutines / `errgroup`), alléger le réenregistrement `demo-app`, et paralléliser/accélérer `fstrim` sur les nœuds | Remise à zéro nettement plus rapide sans multiplier les commandes ni laisser gonfler les disques virtuels Apple `container` | Moyen | Conserve un seul geste fiable et conforme à R15 | Totale |
 
 ---
 
@@ -98,67 +98,18 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 ### 5.1 Décisions actées (2026-12-03)
 
 - **Pas d'objectifs chiffrés arbitraires** : acté — comparaison factuelle avant/après sur les indicateurs de la section 4.
+- **Question 3 — Image navigateur des tests d'interface (`local/mca-worker-ui`)** : **tranchée (`3.4`)** — garder les 3 navigateurs officiels (Chromium + Firefox + WebKit) préparés par défaut (règle R4 intacte), et supprimer uniquement le second Chromium en double dû au décalage `playwright-core` entre `@playwright/test` et `@playwright/mcp`.
+- **Question 4 — Remise à zéro et `fstrim` sous Apple `container`** : **tranchée (`4.2`)** — garder une seule remise à zéro, conserver `fstrim` systématiquement dedans, et accélérer la remise à zéro et `fstrim` en exploitant le parallélisme natif de Go (goroutines / `errgroup`) sur les opérations et nœuds indépendants.
 - **Question 5 — Découpage en tickets** : **tranchée (`5.2`)** — tout reste dans MCA-411, aucune nouvelle issue créée.
 - **Questions 6, 7 et 8 — Cadrage de l'étude de marché** : **tranchées (`6.1` + Go/Rust privilégiés + cœur de métier Sonar + stack MCO/MCS solide ; `7.1` + compatibilité `linux/amd64` pour `miniserver` ; `8.1` volet modularité console)** — l'étude est rédigée et publiée dans `docs/architecture/options/static-analysis-market-study.md` (branche `mca-411-alleger-et-accelerer`).
 
 ---
 
-### Question 3 (précisée) — Image navigateur des tests d'interface (`local/mca-worker-ui`)
+### 5.2 Arbitrages restants (questions 1 et 2)
 
-- **Situation actuelle** : au repos, cette image consomme **0 Mo de RAM** (Job éphémère uniquement). Son image de base officielle Microsoft (`playwright:v1.64.0-noble`, 915 Mo) contient bien les **3 navigateurs** (Chromium + Firefox + WebKit). **Pourquoi l'image finale montait à 1,4 Go ?** Uniquement à cause d'un décalage mineur de version entre deux paquets NPM : `@playwright/test` (`1.64.0`) utilise `playwright-core 1.64.0`, tandis que `@playwright/mcp` (`0.0.83`) tirait `playwright-core 1.64.0-alpha-1790635538000`, qui ne retrouvait pas le Chromium déjà présent et forçait le Dockerfile à **télécharger et installer un second Chromium** en double !
-  *Détails techniques pour l'agent* : `code/images/playwright-test/package-lock.json` (`playwright-core@1.64.0`) vs `code/images/mcp/package-lock.json` (`playwright-core@1.64.0-alpha-1790635538000`) et `code/cmd/mca-worker-ui/Dockerfile:20-24`. Par ailleurs `verify_images.go:145` réexporte 1,4 Go vers `/tmp` à chaque `day0 --verify` (corrigé par B4).
-- **Pourquoi c'est à l'utilisateur de décider** : choisir si l'on conserve les 3 navigateurs officiels (en supprimant juste le second Chromium en double), si l'on réduit à Chromium seul, ou si on laisse tel quel.
-- **Options réalistes** :
-  - **`3.4` (Nouvelle recommandation) — Garder les 3 navigateurs officiels (Chromium + Firefox + WebKit) préparés par défaut (R4 intacte), et supprimer uniquement le second Chromium en double** (en alignant `playwright-core` / en pointant `@playwright/mcp` sur le Chromium déjà fourni par l'image officielle)
-    - *Ce qui se passe* : on garde les 3 navigateurs complets prêts par défaut (Firefox/WebKit inclus si un projet les utilise) tout en supprimant le téléchargement et stockage redondant du second Chromium.
-    - *Pour les développeurs* : zéro RAM au repos, image plus propre et rapide à reconstruire, pas d'impact sur `day0 --verify` une fois B4 en place.
-    - *Pour l'administrateur* : règle R4 totalement inchangée (activation UI par simple PR GitOps).
-    - *Pour les applications qui passent dans la chaîne* : capacité multi-navigateurs (Chromium, Firefox, WebKit) intégralement conservée.
-    - *Coût et réversibilité* : effort très faible ; réversibilité totale.
-  - **`3.3` — Réduire l'image à un seul navigateur (Chromium uniquement, sans Firefox ni WebKit)** tout en la gardant préparée par défaut (R4 intacte)
-    - *Ce qui se passe* : gain disque plus élevé, mais perte de Firefox et WebKit.
-    - *Pour les développeurs / administrateur / applications* : plus léger sur disque, mais limité à Chromium seul.
-    - *Coût et réversibilité* : effort faible à moyen ; réversibilité totale.
-  - **`3.2` — Ne pas toucher au Dockerfile navigateur** (garder tel quel, en corrigeant uniquement l'export inutile dans `day0 --verify` via B4)
-    - *Coût et réversibilité* : effort nul ; réversibilité immédiate.
-- **Si l'utilisateur ne décide pas** : statu quo (`3.2`).
-- **Recommandation** : **`3.4`** — conserve les 3 navigateurs que vous jugez utiles, corrige la vraie anomalie (le doublon Chromium), garde R4 intacte et ne coûte 0 RAM au repos.
-- **Tâches bloquées / qui peuvent avancer** : indépendante des autres lots.
+En attente de l'avis demandé à un second agent et de votre retour sur l'étude de marché `docs/architecture/options/static-analysis-market-study.md` :
 
----
+- **Question 1** : choix du remplacement (ou mode optionnel) de SonarQube et du schéma de modularité pilotée par la console (`mca-console`).
+- **Question 2** : choix de restitution de la couverture des tests (`mca-ci-step` natif en Go, `octocov`, ou autre).
 
-### Question 4 (refaite avec contrainte `fstrim` / Apple `container`) — Comment accélérer l'unique remise à zéro sans dégrader la libération d'espace disque ?
-
-- **Situation actuelle — Pourquoi `fstrim` est là, et pourquoi la remise à zéro est lente** :
-  1. **Pourquoi `fstrim` est indispensable sur Apple `container`** : les VM Linux d'Apple `container` utilisent des fichiers disques virtuels sur le Mac. Quand une remise à zéro supprime des dépôts Forgejo, des pipelines Woodpecker, des preuves ou des images dans la VM, Linux marque les blocs comme libres *dans* la VM, **mais Apple `container` ne rend pas automatiquement cette place au disque du Mac** tant qu'un `fstrim -v /host` n'est pas lancé dans chaque nœud. Sans `fstrim`, le disque virtuel gonfle au fil des essais jusqu'à saturer le Mac (incident déjà vécu dans MCA-64 / MCA-69) et dégrader les performances I/O.
-  2. **Pourquoi la remise à zéro actuelle (`mca-platform reset reset` / `platform stop-and-reset`) est lente aujourd'hui** :
-     - **Exécution 100 % séquentielle** : suppression/recréation de `demo-app`, puis appel complet `day0 --add-project demo-app`, puis destruction/recréation un par un de `infra-gitops` / `apps-gitops` / `platform-values` (dès qu'ils ont de l'historique), puis purge SonarQube, puis vérifications `recetteVerifierVierge` dépôt par dépôt, puis suppression des preuves une par une, puis levée des pannes par appels `kubectl` en série.
-     - **`fstrim` lent par sa méthode d'exécution** : aujourd'hui `TrimClusterNodes` (`code/internal/platform/day0/ops_modes.go:376-405`) crée un **pod Kubernetes `kubectl debug node/<node>` avec un `sleep 2` forcé puis nettoyage de pod, nœud par nœud en série** !
-     - Sur `platform stop-and-reset`, on enchaîne en plus l'arrêt propre séquentiel de tous les services puis des 2 VM (et au redémarrage `start`, SonarQube impose 81 s).
-  *Détails techniques pour l'agent* : `runInternalStopResetBody` (`code/internal/platform/ops/internal_reset.go:692-819`), `TrimClusterNodes` (`code/internal/platform/day0/ops_modes.go:355-415`), et `container exec <node>` déjà utilisé dans `verify_images.go:59`.
-- **Pourquoi c'est à l'utilisateur de décider** : confirmer qu'on garde **un seul mode de remise à zéro** ET arbitrer la stratégie de `fstrim` entre exécution systématique accélérée (parallèle / sans pod `kubectl debug`) ou exécution conditionnelle selon un seuil de gonflement disque.
-- **Options réalistes** :
-  - **`4.2` (Recommandée) — Garder une seule remise à zéro, conserver `fstrim` systématiquement dedans, et accélérer à la fois la remise à zéro et le `fstrim`**
-    - *Ce qui se passe* : on mesure jalon par jalon, on parallélise les purges/vérifications/appels indépendants, on allège le réenregistrement `demo-app`, et on exécute `fstrim` **en parallèle sur les 2 nœuds** (en vérifiant lors de l'implémentation s'il peut tourner directement dans la VM via `container exec` sans le surcoût d'un pod `kubectl debug` + `sleep 2`).
-    - *Pour les développeurs* : un seul geste sans confusion, nettement plus rapide, et **aucune dérive d'espace disque ni de performances sur le Mac** même en enchaînant de nombreux essais.
-    - *Pour l'administrateur* : surface de commandes inchangée, règle R15 intacte, espace disque Mac protégé automatiquement à chaque remise à zéro.
-    - *Pour les applications qui passent dans la chaîne* : aucun impact en production.
-    - *Coût et réversibilité* : effort moyen ; réversibilité totale.
-  - **`4.3` — Garder une seule remise à zéro accélérée, avec `fstrim` déclenché automatiquement seulement si l'espace gonflé dépasse un seuil** (ex. écart alloué/utilisé > 2 Go sur une VM)
-    - *Ce qui se passe* : on saute `fstrim` quand les VM ont peu écrit (zéro temps passé sur les petits essais), et on le lance automatiquement dès que les disques virtuels ont gonflé ; `day0 --trim-nodes` reste appelable à tout moment.
-    - *Pour les développeurs* : encore plus rapide sur les tout petits essais, tout en conservant un filet automatique contre la saturation disque.
-    - *Pour l'administrateur* : ajoute une règle de seuil à surveiller/expliquer.
-    - *Pour les applications* : aucun impact.
-    - *Coût et réversibilité* : effort moyen ; réversibilité totale.
-  - **`4.1` — Créer un second mode `reset --fast` séparé pour le développement**
-    - *Ce qui se passe* : deux commandes distinctes avec des garanties différentes (déconseillé puisque l'idéal est un seul mode).
-    - *Coût et réversibilité* : effort moyen ; réversibilité totale.
-- **Si l'utilisateur ne décide pas** : aucune modification de la remise à zéro.
-- **Recommandation** : **`4.2`** — un seul mode, `fstrim` toujours exécuté pour protéger les performances et le disque du Mac sous Apple `container`, mais rendu beaucoup plus rapide (en parallèle et sans le surcoût séquentiel actuel).
-- **Tâches bloquées / qui peuvent avancer** : indépendante des autres lots.
-
----
-
-### Prochains arbitrages à trancher après lecture de l'étude de marché (`docs/architecture/options/static-analysis-market-study.md`)
-
-Une fois l'étude de marché relue, les **questions 1 et 2** pourront être tranchées sur base factuelle (choix du moteur d'analyse statique, de la restitution de couverture et du schéma d'activation modulaire via la console) avant de passer à la planification (`plan.md` + `supervision.md`).
+Une fois ces deux points tranchés, la case 5/5 d'Attendu sera clôturée et la phase de planification (`plan.md` + `supervision.md`) pourra commencer avant toute implémentation.

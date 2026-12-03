@@ -59,3 +59,15 @@ Prise en compte complète des retours utilisateur dans `research.md` et `design.
 ## 2026-12-03 15:52 — Antigravity
 
 Décisions de cadrage de l'étude de marché actées (`6.1` cœur de métier Sonar + Go/Rust privilégiés + stack MCO/MCS solide, `7.1` + compatibilité `linux/amd64` pour `miniserver`, `8.1` volet modularité console) et étude de marché rédigée et publiée dans `docs/architecture/options/static-analysis-market-study.md` sur la branche `mca-411-alleger-et-accelerer`. Vérification dans les lockfiles de `code/images/` confirmant le décalage `playwright-core` (`1.64.0` vs `1.64.0-alpha-1790635538000` dans `@playwright/mcp`) responsable du second Chromium en double ; arbitrage 3 précisé (`3.4` recommandée : garder les 3 navigateurs officiels sans doublon Chromium). Arbitrage 4 refait dans `design.md` en intégrant la nécessité de `fstrim` sous Apple `container` (`4.2` recommandée : un seul mode optimisé avec `fstrim` parallélisé/accéléré). Aucun code ni manifeste modifié.
+
+## 2026-12-03 16:26 — utilisateur
+
+> 3. 4 (Nouvelle recommandation) ok
+
+> 4. 2 GO devrait pouvoir aider pour ça ! pour la paralelisassion des tâches !
+
+> Pour l'etude de marché : donne un pormpot pour qu'un autre agent me donne son avis
+
+## 2026-12-03 16:33 — Antigravity
+
+Décisions `3.4` (garder les 3 navigateurs officiels par défaut, R4 intacte, en supprimant uniquement le second Chromium en double) et `4.2` (conserver un seul mode de remise à zéro avec `fstrim` systématique, optimisé et parallélisé en Go) enregistrées dans `design.md` et `comments.md`. Prompt autonome de revue critique de l'étude de marché fourni à l'utilisateur dans la conversation. Aucune implémentation engagée ; questions 1 et 2 en attente d'arbitrage après retour sur l'étude de marché.
