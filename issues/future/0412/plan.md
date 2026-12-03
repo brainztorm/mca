@@ -1,6 +1,6 @@
 # Plan d'exécution — README orienté utilisateur et auteur Brainztorm (MCA-412)
 
-Ce plan dit quoi faire, dans quel ordre et sur quels fichiers pour réaliser la conception de `design.md` (décisions au §5). Le découpage en lots et les prompts sont dans `supervision.md`. Ce plan n'est pas un feu vert : rien ne s'exécute sans l'accord explicite de l'utilisateur (`AGENTS.md`, règles n° 1 à 3).
+Ce plan dit quoi faire, dans quel ordre et sur quels fichiers pour réaliser la conception de `design.md` (décisions au §5) et les arbitrages de relecture (`1.1`, `2.1`, `3.1` dans `comments.md`). Le découpage en lots et les prompts sont dans `supervision.md`. Ce plan n'est pas un feu vert : rien ne s'exécute sans l'accord explicite de l'utilisateur (`AGENTS.md`, règles n° 1 à 3).
 
 ## 1. Ordre et raison
 
@@ -8,12 +8,12 @@ Ce plan dit quoi faire, dans quel ordre et sur quels fichiers pour réaliser la 
 2. **D'abord l'historique** (lot L1) : réécrire l'auteur avant de créer la branche du README ; aucune branche d'issue MCA-412 à réécrire ensuite.
 3. **Puis le garde-fou** (lot L2), sur la branche `mca-412-readme` : il empêche le retour de l'ancien nom pendant la rédaction.
 4. **Puis la documentation** (lot L3), sur la même branche.
-5. **Enfin la fusion et la clôture** (lot L4), sur accord explicite de l'utilisateur.
+5. **Enfin la fusion, les règles sur `main` et la clôture** (lot L4), sur accord explicite de l'utilisateur.
 
 Valeurs fixées :
 - auteur : `Brainztorm` ;
 - adresse : `347085+brainztorm@users.noreply.github.com` ;
-- dépôt GitHub : `https://github.com/brainztorm/mca.git`, public, branches relevées avant L1 (au 2026-12-03 17:02 : `main` et `mca-411-alleger-et-accelerer`, 0 étiquette) ;
+- dépôt GitHub : `https://github.com/brainztorm/mca.git`, public, 2 branches (`main` et `mca-411-alleger-et-accelerer`, 0 étiquette) ;
 - branche de travail : `mca-412-readme` (créée au lot L2, depuis `main` réécrite) ;
 - motif de recherche de l'ancien nom, jamais écrit en clair : `grep -i -E 'gil[b]ert'` (correspond au nom de famille, quelle que soit la casse, sans que ce document le contienne).
 
@@ -21,8 +21,8 @@ Valeurs fixées :
 
 ### 2.1 Préalables (gestes de l'utilisateur)
 
-- Aucun autre agent ne travaille dans `/Users/fire/code/projects/me/MCA` pendant le lot. Attention : après l'arrêt de 16:28, deux commits MCA-411 (`55bca75` à 16:34 et `74cc788` à 17:02) ont encore été poussés sur `main` avec l'ancien nom ; confirmer juste avant L1 qu'aucun agent ne tourne sur le dépôt.
-- Branches relevées au 2026-12-03 17:02 : `main` (`74cc788`, 14 commits) et `mca-411-alleger-et-accelerer` (`408c9d5`, 1 commit au-delà de `main` : `docs/architecture/options/static-analysis-market-study.md`), toutes deux sur GitHub, chacune à jour avec sa copie distante, et 0 étiquette (15 commits uniques au total, dont 10 portant l'ancien nom et 5 signés `Brainztorm`). Le lot L1 les réécrit ensemble (sauf si l'utilisateur choisit de clore/retirer `mca-411-alleger-et-accelerer` avant L1).
+- **Exclusivité sur MCA-412 (décision 1.1)** : aucun autre chantier ni agent ne tourne en parallèle dans `/Users/fire/code/projects/me/MCA` jusqu'à la fin complète de MCA-412. Les deux fichiers de suivi de MCA-411 restés non commités ont été commités et poussés sur `main` (`f8e1bf1`) : l'arbre de travail repart propre.
+- **Branches réécrites ensemble (décision 1.1)** : `main` et `mca-411-alleger-et-accelerer` (`408c9d5`, 1 commit au-delà de `main` portant l'ancien nom), toutes deux sur GitHub, chacune à jour avec sa copie distante, et 0 étiquette. Le lot L1 les réécrit ensemble (`push --force origin --all`) afin qu'il ne reste plus aucune trace de l'ancien nom sur aucune branche.
 - Approuver à l'écran la commande `git filter-repo` (rangée parmi les gestes à confirmer par `.claude/settings.json`).
 - Lancer lui-même la poussée forcée du §2.4 (interdite aux agents).
 
@@ -82,7 +82,7 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
 ### 2.5 Relevés en lecture seule hors du dépôt, puis question à l'utilisateur
 
 - Copies de l'historique que ce lot ne touche pas, à relever sans modifier :
-  - dépôt `ci-admin/mca` de la Forgejo du cluster `mca-cluster` (skill `cluster-health` d'abord ; plateforme laissée dans l'état trouvé). Si le cluster répond, relevé en lecture seule sur le pod `forgejo-0` (namespace `forgejo`, dépôt nu `/data/git/gitea-repositories/ci-admin/mca.git`) :
+  - **dépôt `ci-admin/mca` de la Forgejo du cluster `mca-cluster` (décision 2.1)** : vérifier d'abord l'état en lecture seule (`mca-platform platform status` ou `kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache --request-timeout=15s get nodes --no-headers`). **Si le cluster est arrêté, ne pas l'allumer** : consigner dans le fil que `ci-admin/mca` reste à vérifier au prochain démarrage. **Si le cluster est déjà allumé**, relever en lecture seule sur le pod `forgejo-0` (namespace `forgejo`, dépôt nu `/data/git/gitea-repositories/ci-admin/mca.git`) :
     ```bash
     kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache --request-timeout=15s -n forgejo exec forgejo-0 -- sh -c 'test -d /data/git/gitea-repositories/ci-admin/mca.git && git -C /data/git/gitea-repositories/ci-admin/mca.git log --all --format="%an %ae %cn %ce" | grep -i -c -E "gil[b]ert" || echo "DEPOT_ABSENT"'
     ```
@@ -171,7 +171,7 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
   ```
   Attendu : `EXIT=0` et `TOUS LES CONTRÔLES SONT VERTS`.
 
-## 5. Lot L4 — Fusion et clôture (sur accord explicite)
+## 5. Lot L4 — Fusion, règles sur `main` et clôture (sur accord explicite)
 
 1. Accord de fusion de l'utilisateur, cité mot pour mot dans le fil.
 2. Fusion et suppression de la branche :
@@ -182,16 +182,20 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
    git branch -d mca-412-readme
    git push origin --delete mca-412-readme   # confirmation à l'écran par .claude/settings.json
    ```
-3. Contrôle final « nulle part » :
+3. Mise à jour des deux listes de rappel sur `main` (décision 3.1, MCA-341) :
+   - `AGENTS.md` §4 (ligne 39) : `Présentation : README.md, README.fr.md.` (vérifier `< 200` lignes et `< 15 000` octets) ;
+   - `.claude/skills/doc-check/SKILL.md` (ligne 10) : ajouter `README.fr.md` à côté de `README.md` dans la liste des documents à contrôler après chaque modification ;
+   - commit sur `main` : `MCA-412 : citer README.fr.md dans AGENTS.md et doc-check`.
+4. Contrôle final « nulle part » :
    - `git grep -i -l -E 'gil[b]ert'` : aucune sortie (`EXIT=1`) ;
    - `git log --all --format='%an %ae %cn %ce' | sort -u` : `Brainztorm 347085+brainztorm@users.noreply.github.com Brainztorm 347085+brainztorm@users.noreply.github.com` seul ;
    - `git -C /Users/fire/code/projects/me/MCA config --show-origin --get-all user.name` : `Brainztorm` seul (global et local) ;
    - `test "$(git ls-remote --heads origin main | awk '{print $1}')" = "$(git rev-parse main)" && echo OK` → `OK`, et `mca-412-readme` absent de `git ls-remote --heads origin`.
-4. Nettoyage de `/tmp` :
+5. Nettoyage de `/tmp` :
    ```bash
    rm -rf /tmp/mca-412-supervision /tmp/mca-412-avant-reecriture.bundle /tmp/mca-412-mailmap /tmp/mca-412-arbres-avant*.txt
    ```
-5. Clôture conforme à `PROJECT_RULES.md` §4.1 (deux commits distincts sur `main`) :
+6. Clôture conforme à `PROJECT_RULES.md` §4.1 (deux commits distincts sur `main`) :
    - commit 1 (`MCA-412 : cocher les attendus et retirer in progress`) : retirer l'étiquette `in progress` dans `issue.md`, cocher toutes les cases d'« Attendu », consigner l'entrée finale dans `comments.md` ;
    - commit 2 (`MCA-412 : clore l'issue dans past/`) : uniquement `git mv issues/present/0412 issues/past/0412` (aucun fichier modifié dans ce commit) ;
    - contrôle final : `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off go -C code run ./cmd/mca-tools check-project-rules` → `EXIT=0` (`RÈGLES DU PROJET : CONFORMES`), puis `git push origin main`.
@@ -202,12 +206,13 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
 |---|---|---|
 | `~/.gitconfig` | L1 | Identité globale Brainztorm (dérogation de l'utilisateur) |
 | `.git/config` | L1 | Identité du dépôt |
-| Historique de toutes les branches (`main`, `mca-411-alleger-et-accelerer`, local et GitHub) | L1 | Auteur et validateur réécrits |
+| Historique de toutes les branches (`main`, `mca-411-alleger-et-accelerer`, local et GitHub) | L1 | Auteur et validateur réécrits (décision 1.1) |
 | `code/internal/tools/checkprojectrules/checkprojectrules.go` | L2 | `README.fr.md` permis à la racine, garde-fou de l'ancien nom |
 | `code/internal/tools/checkprojectrules/checkprojectrules_test.go` | L2 | Tests des deux changements |
 | `PROJECT_RULES.md` | L2 | Arbre de la racine, `.local/`, majuscules, liste des contrôles |
-| `README.md` | L3 | Réécrit pour l'utilisateur, en anglais |
-| `README.fr.md` | L3 | Nouveau, en français |
+| `README.md` | L3 | Réécrit pour l'utilisateur, en anglais (à la racine) |
+| `README.fr.md` | L3 | Nouveau, en français (à la racine) |
 | `docs/manuals/administrator/installation.md` | L3 | Section « Ce que contient `.local/` » |
 | `docs/quickstart/mca-quick-start.md` | L3 | Aligné sur le démarrage rapide |
+| `AGENTS.md`, `.claude/skills/doc-check/SKILL.md` | L4 | Citer `README.fr.md` à côté de `README.md` dans les rappels agents (décision 3.1) |
 | Fichiers de l'issue MCA-412 | Pré-L1, L1 à L4 | Passage `present/`, fil, cases, clôture `past/` |
