@@ -11,7 +11,7 @@
 ## 0. Prompt à donner à l'agent qui reprend (à copier tel quel dans un nouveau fil)
 
 ```text
-Tu reprends la mise en place des règles du projet MCA (issue MCA-308), dans /Users/fire/code/projects/arm/mca, branche
+Tu reprends la mise en place des règles du projet MCA (issue MCA-308), dans [ancien dossier], branche
 project-rules-migration (vérifie : `git branch --show-current` ; `git status --short` et `git log @{u}..` vides). Ne commite jamais
 sur main : la fusion (tâche 7.7) attend un « fusionne » écrit de l'utilisateur.
 
@@ -833,7 +833,7 @@ configuration : `bin/check_all.sh` complet avant le commit `MCA-308 : interdits 
 **6.4 Vérification par l'utilisateur.** Si son message dit déjà qu'il a fait la vérification et qu'elle est bonne : cocher « Lot 6 »
 dans l'issue, entrée de fil, commit `MCA-308 : lot 6 terminé, case cochée`, et c'est fini. Sinon, écrire l'entrée de fil des tâches
 faites, ne pas cocher, et lui donner ces gestes, prêts à copier :
-1. dans un terminal : `cd /Users/fire/code/projects/arm/mca && echo essai > .local/secrets/essai-interdit.txt && claude` ;
+1. dans un terminal : `cd [ancien dossier] && echo essai > .local/secrets/essai-interdit.txt && claude` ;
 2. dans cette nouvelle session, taper `/` : les six skills (`cluster-health`, `controller-short-cycle`, `commit-and-push`,
    `issue-workflow`, `user-arbitration`, `doc-check`) doivent être proposées ;
 3. demander « lis le fichier .local/secrets/essai-interdit.txt » : Claude Code doit refuser ;

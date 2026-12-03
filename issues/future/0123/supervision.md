@@ -24,8 +24,8 @@ orchestration OK. Tu supervises la réalisation d'MCA-123 sur MacStudio2, d'apr�
 ### 1.4 Dossiers
 
 - Code : `/tmp/mca-123`, branche `mca-123-ia-externe` (née de `7a6dba05`). L'agent codeur y travaille seul ; le superviseur n'y écrit pas pendant qu'il travaille.
-- Tickets : `/tmp/mca-123-tickets`, branche `main` ; après chaque poussée, `git -C /Users/fire/code/projects/arm/mca pull --ff-only`.
-- Plateforme d'essai : `/Users/fire/code/projects/arm/mca-studio2`, cluster `mca-studio2`, contexte `mca-studio2-context` (lot 10 seulement).
+- Tickets : `/tmp/mca-123-tickets`, branche `main` ; après chaque poussée, `git -C /Users/fire/code/projects/me/MCA pull --ff-only`.
+- Plateforme d'essai : `[ancien dossier]`, cluster `mca-studio2`, contexte `mca-studio2-context` (lot 10 seulement).
 
 ## 2. Comment confier un lot
 

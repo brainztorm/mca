@@ -6,7 +6,7 @@ labels: [enhancement]
 
 Ce ticket suit l'exécution du plan v2 de séparation du projet autonome MCA (Maintien en Condition Opérationnelle et de Sécurité des applications, 100 % Go, mono-plateforme avec Argo CD, hors gouvernance multi-plateforme), dérivé d'un clone local du dépôt MCA au commit `80e7fdee`. Les spécifications exécutables et le découpage en lots figurent dans `plan.md` et `supervision.md`.
 
-Le chantier L1 à L7c s'exécute exclusivement en local dans `/Users/fire/code/projects/arm/mca` sur la branche `mca-409-separation`, sans remote `origin`, sans modification du dépôt MCA ni du cluster `mca-cluster`. La publication sur GitHub fait l'objet du lot L8 sur accord explicite de l'utilisateur.
+Le chantier L1 à L7c s'exécute exclusivement en local dans `[ancien dossier]` sur la branche `mca-409-separation`, sans remote `origin`, sans modification du dépôt MCA ni du cluster `mca-cluster`. La publication sur GitHub fait l'objet du lot L8 sur accord explicite de l'utilisateur.
 
 ## Attendu
 

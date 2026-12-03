@@ -71,7 +71,7 @@ Les suites touchées doivent rendre `OK`, le kit `LES TESTS DU KIT DE RECETTE R�
 ## 5. Prompt du nouvel essai
 
 ```text
-Tu es l'exécuteur du nouvel essai du lot D d'MCA-379. Travaille seul au premier plan sur MacStudio2. Le message de lancement doit donner le SHA complet validé au §4 et l'accord pour ce seul essai sur /Users/fire/code/projects/arm/mca-studio2, cluster mca-studio2. Le périmètre couvre le contrôle complet d'ouverture, le démarrage temporaire du démon container, d'oMLX et de la plateforme, le suivi temporaire de self si nécessaire, le cache, la réinstallation de l'infra, la sortie automatique et la restitution. L'ajustement de duree_min dépend du succès complet. Un éventuel second essai se limite au cas précis de plan.md §6.3 point 4 et à l'accord donné.
+Tu es l'exécuteur du nouvel essai du lot D d'MCA-379. Travaille seul au premier plan sur MacStudio2. Le message de lancement doit donner le SHA complet validé au §4 et l'accord pour ce seul essai sur [ancien dossier], cluster mca-studio2. Le périmètre couvre le contrôle complet d'ouverture, le démarrage temporaire du démon container, d'oMLX et de la plateforme, le suivi temporaire de self si nécessaire, le cache, la réinstallation de l'infra, la sortie automatique et la restitution. L'ajustement de duree_min dépend du succès complet. Un éventuel second essai se limite au cas précis de plan.md §6.3 point 4 et à l'accord donné.
 
 Prends les clones du §2. Lis issue.md, plan.md §6, la vérification de reprise au fil, AGENTS.md §2, la procédure cluster-health et docs/manuals/administrator/controller-short-cycle.md. Définis SHA_RECETTE avec la valeur de l'accord. Suis les étapes du §6 de supervision.md dans l'ordre. Reprends PATH à chaque appel shell. Un écart dans la preuve entraîne le relevé des pièces puis la restitution. Ne cherche pas une nouvelle PR ni un correctif manuel.
 
@@ -99,13 +99,13 @@ Consigne les neuf critères dans comments.md sur main, avec le verdict, le SHA d
 
    Exiger le succès du sous-shell, le bilan Python et les tests d'écran exécutés. Expliquer les sauts, dont la matrice réelle déjà prouvée au lot A. À l'échec, arrêter le démon si on l'a démarré, noter le résultat et rendre la main. Le fichier d'état jetable et l'éventuelle image de test sont propres à ce sous-shell.
 
-2. **Relever l'atelier avant de le modifier.** Dans `/Users/fire/code/projects/arm/mca-studio2`, exiger `git status --short` vide, branche `main`, HEAD égal à `git rev-parse origin/main`, seul distant `origin` à `forgejostudio:fire/mca.git`. Noter les valeurs exactes et la sortie de `bin/platform_mca.sh status`. Vérifier que la branche locale `mca-379-uat-mcs-ui` et le distant `github` sont disponibles pour un usage temporaire. Conserver l'état initial d'oMLX (application, écoute locale et écoute sur l'adresse des VM). Relever l'espace par `df -h /System/Volumes/Data` et le diagnostic par `bin/platform_mca.sh diagnose`. Pour la suite de l'essai, toute sortie passe par l'étape 6.
+2. **Relever l'atelier avant de le modifier.** Dans `[ancien dossier]`, exiger `git status --short` vide, branche `main`, HEAD égal à `git rev-parse origin/main`, seul distant `origin` à `forgejostudio:fire/mca.git`. Noter les valeurs exactes et la sortie de `bin/platform_mca.sh status`. Vérifier que la branche locale `mca-379-uat-mcs-ui` et le distant `github` sont disponibles pour un usage temporaire. Conserver l'état initial d'oMLX (application, écoute locale et écoute sur l'adresse des VM). Relever l'espace par `df -h /System/Volumes/Data` et le diagnostic par `bin/platform_mca.sh diagnose`. Pour la suite de l'essai, toute sortie passe par l'étape 6.
 3. **Démarrer et déployer.** Utiliser `bin/platform_mca.sh start --for-pause`. Vérifier que l'atelier cible `mca-studio2-context`. Pour oMLX, HTTP 200 ou 401 sur `http://127.0.0.1:8000/v1/models` et `http://192.168.64.1:8000/v1/models` établit la joignabilité. Si nécessaire, `open /Applications/oMLX.app`, puis `/Applications/oMLX.app/Contents/MacOS/omlx-cli restart` si l'écoute reste locale. Relever `bin/mca-init-day0-kiac_mca.sh --governance-status` et le master suivi. Si l'atelier est slave, `bin/mca-init-day0-kiac_mca.sh --governance-follow self` doit rendre GO. Vérifier le diagnostic en fonctionnement. Ajouter le distant temporaire avec `git remote add github https://github.com/brainztorm/mca.git`, puis `git fetch --no-tags github mca-379-uat-mcs-ui` et `git switch -c mca-379-uat-mcs-ui --track github/mca-379-uat-mcs-ui`. Vérifier le SHA exact avant de toucher au cache. Les lectures réseau Git de l'atelier utilisent uniquement ce distant temporaire. Reconstruire le cache avec `bin/offline_images_download_script_kiac_mca.sh`. Exécuter `CONFIRM_REINSTALL_INFRA=mca-studio2 bin/mca-init-day0-kiac_mca.sh --reinstall-infra-repo` (GO), `--finalize` si l'outil le demande, puis `bin/mca-init-day0-kiac_mca.sh --verify` (0). Inscrire les réserves réellement émises.
 4. **Préflight et lancement.** Exiger `bin/acceptance_mca.sh mcs-ui-proof --check` à 0 avec `PRÉFLIGHT MCS + UI : GO`. Depuis l'atelier, dans le même appel shell, enregistrer la sortie et le code de la console :
 
 ```bash
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-cd /Users/fire/code/projects/arm/mca-studio2 || exit 1
+cd [ancien dossier] || exit 1
 mkdir -p .local/state || exit 1
 L=$(mktemp .local/state/mca379-D.XXXXXX) || exit 1
 DEBUT=$(date +%s)
@@ -135,7 +135,7 @@ Une case partiellement prouvée reste ouverte. À la validation finale seulement
 
 Après le verdict `NON CONCLUANT` au SHA `c747bca1e7f3c892ea43490b0a9cbba2ab576eae` (fil à `1f22ffc`), deux défauts isolés du harnais (`plan.md` §6.4) se corrigent hors cluster avant un nouvel essai du lot D :
 
-- **Point de départ** : branche `mca-379-uat-mcs-ui` à `c747bca1e7f3c892ea43490b0a9cbba2ab576eae` ; aucun accès au cluster ni à `/Users/fire/code/projects/arm/mca-studio2` ; aucun fichier protégé touché (`ui_quickstart.py` compris).
+- **Point de départ** : branche `mca-379-uat-mcs-ui` à `c747bca1e7f3c892ea43490b0a9cbba2ab576eae` ; aucun accès au cluster ni à `[ancien dossier]` ; aucun fichier protégé touché (`ui_quickstart.py` compris).
 - **Contrôles exigés** (mêmes commandes ciblées qu'au §4 depuis la racine du clone de code, avec `git diff --check c747bca1..HEAD` et `git diff --stat c747bca1..HEAD`) :
   - `PYTHONPATH=code/tests python3 -m unittest test_mcs_ui_proof test_console_scenario test_console_moteur test_console_deroule test_console_chapitres` → `OK` (`skipped=1` attendu)
   - `MCA_MATRICE_UI=1 PYTHONPATH=code/tests python3 -m unittest -v test_mcs_ui_proof.PiloteReel` → `OK` sans saut

@@ -58,7 +58,7 @@ Chaque contrôle y est consigné sous la forme `commande → résultat`, suivi d
 ```text
 Tu es l'IA d'exécution d'MCA-391 (Relever le bandeau de l'accueil de la console uniquement au démarrage). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-391-bandeau-demarrage-unique. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche mca-391-bandeau-demarrage-unique. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/docs-read-by-code.md ; plan.md et design.md d'MCA-391.
 
@@ -107,7 +107,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
    Attendu : `RÈGLES DU PROJET : CONFORMES`, code 0.
 3. Rejouer les tests d'écran de la console depuis le clone principal (qui dispose de `.local/venv-console/`) ou avec le python du venv sur le clone de supervision :
    ```bash
-   PYTHONPATH=/tmp/mca-supervision-391/code/tests /Users/fire/code/projects/arm/mca/.local/venv-console/bin/python -m unittest test_console_ui test_console_plateforme test_console_manuel test_console_catalogue
+   PYTHONPATH=/tmp/mca-supervision-391/code/tests [ancien dossier]/.local/venv-console/bin/python -m unittest test_console_ui test_console_plateforme test_console_manuel test_console_catalogue
    ```
    Attendu : `OK`, code 0.
 4. Contrôler le résultat complet de `bin/check_all.sh` consigné par le lot 1 (ou le rejouer sur la branche si le moindre doute subsiste).

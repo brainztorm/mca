@@ -66,7 +66,7 @@ Le premier passage du lot D, à la tête de branche `a31010e`, a rendu 1 sur tro
 Préparation, dans un dossier du superviseur sous `/tmp`, après `git fetch origin` dans l'atelier :
 
 ```bash
-git clone --no-hardlinks /Users/fire/code/projects/arm/mca validation
+git clone --no-hardlinks [ancien dossier] validation
 cd validation
 git fetch origin 'refs/remotes/origin/mca-62-phase2-ui:refs/remotes/origin/mca-62-phase2-ui'
 git merge --no-ff --no-edit origin/mca-62-phase2-ui
@@ -113,7 +113,7 @@ MISSION. Deux lots, dans l'ordre. Lot E : corriger un seul test sur la branche m
 
 ACCORD DE L'UTILISATEUR. En te donnant ce prompt, l'utilisateur autorise le lot E : appliquer color-test.patch, et rien d'autre. La fusion et la clôture du lot F sont autorisées par son accord consigné au fil le 19/11/2026 à 14:00 : « Oui, fusionner et clôturer après validation ». La validation est faite : le superviseur a obtenu le contrôle complet vert sur l'arbre fusionné. Tu prouves à l'étape F3 que ton arbre est le même.
 
-DOSSIERS. /tmp/mca-62-final/ticket : clone de main, pour le ticket et la fusion. /tmp/mca-62-final/code : clone de la branche, pour le test. Tu ne lis et n'écris que dans /tmp/mca-62-final. Deux exceptions dans l'atelier /Users/fire/code/projects/arm/mca : son interpréteur de console, appelé tel quel à l'étape E3, et les commandes de l'étape F8.
+DOSSIERS. /tmp/mca-62-final/ticket : clone de main, pour le ticket et la fusion. /tmp/mca-62-final/code : clone de la branche, pour le test. Tu ne lis et n'écris que dans /tmp/mca-62-final. Deux exceptions dans l'atelier [ancien dossier] : son interpréteur de console, appelé tel quel à l'étape E3, et les commandes de l'étape F8.
 
 INTERDITS. bin/check_all.sh. Tout cluster : kubectl, kiac, container, bin/platform_mca.sh. Tout secret. Toute installation. git push --force, git rebase, git reset, git stash, git commit --amend. Supprimer une branche, un fichier ou un dossier. Modifier un autre fichier que ceux nommés ici.
 
@@ -122,7 +122,7 @@ LOT E — CORRIGER LE TEST DE COULEUR
 E0. Contrôles de départ.
   test ! -e /tmp/mca-62-final && echo dossier-libre
   → dossier-libre
-  test -x /Users/fire/code/projects/arm/mca/.local/venv-console/bin/python && echo venv-present
+  test -x [ancien dossier]/.local/venv-console/bin/python && echo venv-present
   → venv-present
 
 E1. Cloner, puis lire.
@@ -146,7 +146,7 @@ E2. Appliquer la correction. Depuis /tmp/mca-62-final/code :
 
 E3. Jouer les tests touchés, environ 15 secondes. Depuis /tmp/mca-62-final/code :
   mkdir -p /tmp/mca-62-final/etat
-  MCA_ETAT_FICHIER=/tmp/mca-62-final/etat/state.json PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=code/tests /Users/fire/code/projects/arm/mca/.local/venv-console/bin/python -m unittest test_console_ui.TestCouleurs test_console_ui.TestRecette
+  MCA_ETAT_FICHIER=/tmp/mca-62-final/etat/state.json PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=code/tests [ancien dossier]/.local/venv-console/bin/python -m unittest test_console_ui.TestCouleurs test_console_ui.TestRecette
   → « Ran 22 tests », puis « OK »
 
 E4. Commiter et pousser. Depuis /tmp/mca-62-final/code :
@@ -232,11 +232,11 @@ F7. Vérifier l'état final. Depuis /tmp/mca-62-final/ticket :
   → 1
 
 F8. Mettre l'atelier à jour, seulement s'il est propre et sur main :
-  git -C /Users/fire/code/projects/arm/mca status --short
+  git -C [ancien dossier] status --short
   → vide
-  git -C /Users/fire/code/projects/arm/mca rev-parse --abbrev-ref HEAD
+  git -C [ancien dossier] rev-parse --abbrev-ref HEAD
   → main
-  git -C /Users/fire/code/projects/arm/mca pull --ff-only origin main
+  git -C [ancien dossier] pull --ff-only origin main
   Si l'une des deux premières réponses diffère : ne touche pas à l'atelier et dis-le dans le compte rendu. Ce n'est pas un arrêt.
 
 PUSH REFUSÉ SUR MAIN. D'autres agents écrivent aussi sur main : un refus de « git push origin main » parce que main a avancé est normal. Ne force pas. Ne fais ni rebase, ni merge de rattrapage, ni reset. Laisse ce clone tel quel et n'y touche plus. Fais un clone neuf : git clone https://github.com/brainztorm/mca.git /tmp/mca-62-final/ticket-2, puis ticket-3 s'il le faut. Dans ce clone neuf, refais depuis sa première commande l'étape dont le push a été refusé, puis continue dedans. Pour F4, cela veut dire refaire F1, F2 et F3 avant F4. Pour F5, réutilise le fichier /tmp/mca-62-final/entree-fil.md. Trois clones au plus : au troisième refus, ARRÊT.

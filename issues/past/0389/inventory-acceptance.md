@@ -1,6 +1,6 @@
 # Relevé factuel : famille `code/mca/acceptance/*.py` (9 modules, 5434 lignes)
 
-Lecture seule. Tous les chemins sont relatifs à `/Users/fire/code/projects/arm/mca`. Les modules sont dans `code/mca/acceptance/` ; sauf mention contraire, `fichier:ligne` désigne le module décrit. « à vérifier » = non établi par lecture.
+Lecture seule. Tous les chemins sont relatifs à `[ancien dossier]`. Les modules sont dans `code/mca/acceptance/` ; sauf mention contraire, `fichier:ligne` désigne le module décrit. « à vérifier » = non établi par lecture.
 Version de Python exigée : non déclarée dans ces fichiers ; indices : `removeprefix` (ui_quickstart:58), `tarfile.extractall(filter="data")` (mcs_ui_proof:109, Python 3.12, ou correctifs 3.9-3.11 récents), `ast.parse(..., feature_version=(3, 9))` côté test (test_gitops_lan_bootstrap.py:823). Aucun des 9 fichiers n'a le bit exécutable ; tous sont lancés par `python3 ...`.
 
 Fichiers non listés mais liés (non relus) : `code/mca/console/navigateurs.py` (Gestionnaire, port_libre, disponible, retirer_profil), `code/mca/tools/platform_fleet.py`, `lan_macs.py`, `governance_diff.py`, `ui_driver.js`, `mcs_ui_driver.js`.

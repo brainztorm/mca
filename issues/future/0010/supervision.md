@@ -15,7 +15,7 @@ L'agent principal exécute les modifications dans ce dépôt et les scénarios s
 ## Consignes d'exécution
 
 ```text
-Reprendre MCA-10 dans /Users/fire/code/projects/arm/mca. Lire AGENTS.md,
+Reprendre MCA-10 dans /Users/fire/code/projects/me/MCA. Lire AGENTS.md,
 PROJECT_RULES.md, plan.md, resume.md et les dernières entrées du fil.
 Accord courant : « Corrige directement », confirmé pour le travail,
 les corrections, les adaptations et les tâches annexes en parallèle.

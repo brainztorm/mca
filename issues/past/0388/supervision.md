@@ -60,7 +60,7 @@ Chaque contrôle y est consigné sous la forme `commande → résultat`, suivi d
 ```text
 Tu es l'IA d'exécution d'MCA-388 (Mettre à jour la documentation du dépôt après l'audit du 22/11/2026). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-388-mise-a-jour-documentation. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche mca-388-mise-a-jour-documentation. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; plan.md d'MCA-388 (§1 et §2 Lot 1).
 
@@ -119,7 +119,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution d'MCA-388 (Mettre à jour la documentation du dépôt après l'audit du 22/11/2026). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-388-mise-a-jour-documentation. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche mca-388-mise-a-jour-documentation. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/docs-read-by-code.md ; plan.md d'MCA-388 (§1 et §2 Lot 2).
 
@@ -188,7 +188,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution d'MCA-388 (Mettre à jour la documentation du dépôt après l'audit du 22/11/2026). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-388-mise-a-jour-documentation puis main (uniquement pour le skill). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche mca-388-mise-a-jour-documentation puis main (uniquement pour le skill). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; plan.md d'MCA-388 (§1 et §2 Lot 3).
 

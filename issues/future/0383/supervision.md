@@ -130,17 +130,17 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 
 **Prérequis vérifiés par le superviseur :**
 - Lot 1 validé au fil sur `main`.
-- Accord explicite de l’utilisateur pour exécuter le lot 2 sur `MacStudio2` (démarrage temporaire du moteur `container`, nettoyage résiduel de `mca-cluster-context` dans `/Users/fire/code/projects/arm/mca`, remise à l’arrêt du moteur en fin d’essai).
+- Accord explicite de l’utilisateur pour exécuter le lot 2 sur `MacStudio2` (démarrage temporaire du moteur `container`, nettoyage résiduel de `mca-cluster-context` dans `/Users/fire/code/projects/me/MCA`, remise à l’arrêt du moteur en fin d’essai).
 
 **Prompt complet à confier (session sur MacStudio2) :**
 
 ```text
 Tu es l'IA d'exécution d'MCA-383 (Corriger le refus de désinstallation quand l’API est indisponible et le reçu absent). Tu fais seulement le lot 2 (preuve réelle sur MacStudio2). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier cible du banc : /Users/fire/code/projects/arm/mca (pour la preuve réelle) et un clone suivi dans /tmp (pour écrire le fil sur main) :
+Dossier cible du banc : /Users/fire/code/projects/me/MCA (pour la preuve réelle) et un clone suivi dans /tmp (pour écrire le fil sur main) :
   mca383_suivi=$(mktemp -d /tmp/mca383-suivi.XXXXXX)
   git clone --quiet https://github.com/brainztorm/mca.git "$mca383_suivi/suivi"
-Ne modifie pas le code : tu exécutes la version testée depuis la branche origin/mca-383-teardown-ownership-inventory dans un clone jetable /tmp/mca383-banc ou après bascule autorisée, sans rien laisser de sale dans /Users/fire/code/projects/arm/mca.
+Ne modifie pas le code : tu exécutes la version testée depuis la branche origin/mca-383-teardown-ownership-inventory dans un clone jetable /tmp/mca383-banc ou après bascule autorisée, sans rien laisser de sale dans /Users/fire/code/projects/me/MCA.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; dans le dossier de la fiche MCA-383, issue.md, comments.md et plan.md §4.
 
@@ -149,12 +149,12 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot 2 du plan d'MCA-383 
 Étapes, dans cet ordre :
 1. Relever l'état initial (sans jamais lire de secret) :
    - scutil --get LocalHostName
-   - git -C /Users/fire/code/projects/arm/mca rev-parse HEAD
+   - git -C /Users/fire/code/projects/me/MCA rev-parse HEAD
    - kubectl config get-contexts -o name
    - grep '\.local' /etc/hosts
    - test -s ~/.omlx/api_key && echo present || echo absent
    - container system status; echo "CONTAINER_RC=$?"
-2. Exécuter bin/teardown_mca.sh --check depuis la version corrigée ciblant /Users/fire/code/projects/arm/mca : vérifier code 0 et que container reste arrêté.
+2. Exécuter bin/teardown_mca.sh --check depuis la version corrigée ciblant /Users/fire/code/projects/me/MCA : vérifier code 0 et que container reste arrêté.
 3. Exécuter CONFIRM_DESTROY=mca-cluster bin/teardown_mca.sh --purge-images depuis la version corrigée : vérifier code 0, démarrage du moteur pour l'inventaire, détection du mode résiduel protégé nommant mca-studio2, retrait de mca-cluster-context, conservation de /etc/hosts, de ~/.omlx/api_key et des images du moteur.
 4. Relever l'état après :
    - kubectl config get-contexts -o name (mca-cluster-context absent ; mca-studio2-context présent)

@@ -26,7 +26,7 @@ Les numéros de ligne citent `main` (`e9aea83`), base de la branche de cette iss
 | `sysctl -n kern.boottime`, `last reboot` | Mac démarré le 31/10 à 12 h 05, pas redémarré depuis : les machines ont été arrêtées volontairement après le 01/11 à 19 h 00 (heure de Paris), pas par un redémarrage |
 | `ls -la .local/` du dossier de la console | seulement `venv-console/` (1er/11, 8 h 49) : ni `state/`, ni `secrets/`, ni `offline-images/`, ni `backups/` |
 | `git reflog` du dossier | clone du 31/10 à 22 h 45 (`forgejostudio:/fire/mca.git`) |
-| `ps`, `lsof -d cwd` du processus de présence de la console (`/tmp/mca-console/presence/54103`) | `code/mca/console/console.py`, lancé le 02/11 à 11 h 48 depuis `/Users/fire/code/projects/arm/3/mca` (branche `mca-310-spec`) |
+| `ps`, `lsof -d cwd` du processus de présence de la console (`/tmp/mca-console/presence/54103`) | `code/mca/console/console.py`, lancé le 02/11 à 11 h 48 depuis `[ancien dossier]/mca` (branche `mca-310-spec`) |
 | `bin/platform_mca.sh status --json` (branche d'MCA-310) | `{"etat":"inconnu","dernier_etat":null,…,"source":"mac",…,"mac_go_libres":253}`, en **55 s** |
 | Relevé de la console, appelé à part : `plateforme.relever(".")` | `{'etat': 'inconnu', 'erreur': 'délai dépassé (20 s)'}` en 20,06 s ; `gestes_actifs` → `('tests', 'commandes', 'quitter')` ; ligne d'état « MCA — plateforme : état non relevé (délai dépassé (20 s)) » |
 | Même relevé avec un fichier d'état factice dans `/tmp` (`MCA_ETAT_FICHIER`, `{"arretee": true, "par": "Arrêter", "etat": "pause", …}`) | `"etat":"arretee"`, « ARRÊTÉE depuis 61 min (par Arrêter) », mais en **56 s** |
@@ -85,7 +85,7 @@ Les numéros de ligne citent `main` (`e9aea83`), base de la branche de cette iss
   hors d'`mca/` n'ont pas été lus.
 - `--verify` lancé depuis le dossier d'installation (`/Users/fire/code/projects/mca_test/mca`, §5) : non essayé ; ce dossier est
   celui d'un autre agent (MCA-324), il n'a pas été lu.
-- `--verify` de `main` lancé depuis `/Users/fire/code/projects/arm/mca` : non lancé. Ses fichiers locaux (`.local/`) n'ont pas
+- `--verify` de `main` lancé depuis `[ancien dossier]` : non lancé. Ses fichiers locaux (`.local/`) n'ont pas
   servi à l'installation du 01/11, faite depuis un autre dossier : le résultat ne dirait rien de sûr sur la plateforme.
 
 ## 5. La vérification du 02/11 à 12:18, lancée depuis la console du dossier d'MCA-310
@@ -94,10 +94,10 @@ Relevés en lecture seule, le 02/11 entre 12:20 et 12:40.
 
 | Relevé | Résultat |
 |---|---|
-| Journal de la console, `/tmp/mca-console/20261102-121800-commande-day0-verify/sortie.log` | mode `verify` ; « ✔ Entrées valides, prérequis présents. » ; puis « Erreur : référence de l'image locale 'controller' absente de /Users/fire/code/projects/arm/3/mca/.local/offline-images/versions.lock : relancez le script de téléchargement. » et « Erreur : installation interrompue (code 1, ligne 557). » ; durée 0,2 s |
+| Journal de la console, `/tmp/mca-console/20261102-121800-commande-day0-verify/sortie.log` | mode `verify` ; « ✔ Entrées valides, prérequis présents. » ; puis « Erreur : référence de l'image locale 'controller' absente de [ancien dossier]/mca/.local/offline-images/versions.lock : relancez le script de téléchargement. » et « Erreur : installation interrompue (code 1, ligne 557). » ; durée 0,2 s |
 | `git grep -n "absente de" origin/main -- bin/`, puis la même sur `origin/mca-310-spec` | ce message n'existe que sur la branche d'MCA-310 : `local_image_ref` (`bin/mca-init-day0-kiac_mca.sh:550` de cette branche), appelée par `load_local_image_refs` (ligne 557), elle-même lancée pour les modes `install reconcile reload verify renovate-preflight publish` (ligne 2914) |
 | `bin/mca-init-day0-kiac_mca.sh:128` à 131 de `main` | sur `main`, les références des images que fabrique MCA sont fixes (`docker.io/local/mca-controller:v1`, …) : rien n'est lu dans le cache pour les connaître |
-| Lignes de `/Users/fire/code/projects/arm/mca/.local/offline-images/versions.lock`, comptées par type (première colonne) | 21 `IMAGE`, 4 `CHART`, 4 `PKG`, 3 `SRC`, 10 `SRCFILE`, **aucune `LOCALIMAGE`** : un cache fait par le script 1 de `main` n'a pas les lignes que lit le code d'MCA-310 |
+| Lignes de `[ancien dossier]/.local/offline-images/versions.lock`, comptées par type (première colonne) | 21 `IMAGE`, 4 `CHART`, 4 `PKG`, 3 `SRC`, 10 `SRCFILE`, **aucune `LOCALIMAGE`** : un cache fait par le script 1 de `main` n'a pas les lignes que lit le code d'MCA-310 |
 | `.local/` du dossier de la console (relevé de 12:05, §2) | seulement `venv-console/` : ni cache d'images, ni secrets, ni fichier d'état |
 | `kubectl … get ns` (dates de création) et `kubectl -n mca-system get deploy` (image) | espaces de noms créés le 01/11 entre 17:56 et 18:05 UTC (18:56 à 19:05 à Paris) ; contrôleur `docker.io/local/mca-controller:v1`, donc le code de `main` |
 | Fil d'MCA-313, entrée du 01/11 19:21 ; `supervision.md` d'MCA-313 | désinstallation à 18:54, puis réinstallation (verdict VERT à 19:13) depuis `/Users/fire/code/projects/mca_test/mca`, branche `mca-313-setup` : c'est le dossier d'installation de la plateforme d'aujourd'hui |
@@ -111,7 +111,7 @@ l'installation. Elle s'arrête avant le moindre contrôle de la plateforme : son
 | Relevé | Résultat |
 |---|---|
 | Journal de la console, `/tmp/mca-console/20261102-121415-commande-plateforme-demarrer/sortie.log` (« Toutes les commandes » du dossier d'MCA-310) | `bin/platform_mca.sh start --for-pause` ; cluster repris par kiac en 1 min 28 s ; passerelle en 192.168.64.49 ; mot de passe du Mac demandé pour `/etc/hosts` ; les sept services prêts ; « GO : la plateforme est démarrée (pause). » ; « Plateforme démarrée en 3 min 18 s » ; la fin invite à « Contrôles complets : bin/mca-init-day0-kiac_mca.sh --verify » |
-| `bin/platform_mca.sh status` depuis `/Users/fire/code/projects/arm/mca`, à 12:27 | « EN PAUSE depuis 10 min — aucune mise à jour de sécurité n'est appliquée … », en 0,8 s |
+| `bin/platform_mca.sh status` depuis `[ancien dossier]`, à 12:27 | « EN PAUSE depuis 10 min — aucune mise à jour de sécurité n'est appliquée … », en 0,8 s |
 | Bloc « santé du cluster » (skill `cluster-health`), à 12:27 | deux nœuds `Ready` (192.168.64.47 et 192.168.64.49) ; aucun pod en défaut ; six applications Argo CD `Synced Healthy` ; Forgejo `HTTP 200` ; 236 Gio libres sur le Mac |
 | `kubectl --context mca-cluster-context --request-timeout=5s get --raw /livez`, puis `/readyz`, puis `get nodes`, plateforme en marche | « ok » en 0,03 s ; « ok » en 0,02 s ; 0,53 s |
 | Relevé de la console sans appel au cluster : `plateforme.gestes_actifs` et `plateforme.texte_ligne_etat` sur `{"etat": "coupure", "dernier_etat": null, …}`, Python du système (3.15) | « demarrer » actif ; « MCA — plateforme : arrêtée (Mac redémarré ?) · dernier état connu : inconnu · Mac : 236 Go libres » |

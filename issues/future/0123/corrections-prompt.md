@@ -9,7 +9,7 @@ Règles strictes avant toute action :
 - Règles n° 1, n° 2 et n° 3 d'AGENTS.md : ce prompt ne vaut PAS accord d'implémentation ni d'orchestration. Tu n'écris ni ne modifies aucun fichier de code, script, configuration ou manifeste, tu ne déploies rien et tu ne lances aucun sous-agent tant que l'utilisateur ne t'a pas donné son accord explicite pour le plan (et « orchestration OK » s'il autorise des sous-agents, au plus 2 à la fois, skill orchestration-ok).
 - Jamais de fusion (git merge), de suppression de branche, de nouvelle issue, ni de nouvelle branche sans accord explicite.
 - Jamais de lecture de secret (rien sous .local/secrets/, ni ~/.omlx/api_key).
-- Plateforme d'essai : /Users/fire/code/projects/arm/mca-studio2 (contexte kubectl --context mca-studio2-context --cache-dir /tmp/mca-kubecache), actuellement EN PAUSE sur mca-123-ia-externe (192dad55). Ne change pas son état sans raison validée dans le plan.
+- Plateforme d'essai : [ancien dossier] (contexte kubectl --context mca-studio2-context --cache-dir /tmp/mca-kubecache), actuellement EN PAUSE sur mca-123-ia-externe (192dad55). Ne change pas son état sans raison validée dans le plan.
 
 À lire d'abord : AGENTS.md ; PROJECT_RULES.md ; .claude/rules/ ; les skills issue-workflow, commit-and-push, cluster-health, doc-check, supervision-plan, user-arbitration. Puis dans MCA-123 (sur main) : issue.md, comments.md (en particulier la spécification 23:30, les recommandations a..m 23:41, le bilan 05:47 et la vérification indépendante 07:41 au commit a3a224ed), plan.md, supervision.md.
 
@@ -41,5 +41,5 @@ rm -rf /tmp/mca-123-fix && git clone -q https://github.com/brainztorm/mca.git /t
 - Appliquer les corrections validées sur la branche mca-123-ia-externe (jamais sur main), avec tests de non-régression ciblés prouvant chaque bug corrigé ; pousser chaque lot (commits « MCA-123 : … », 72 caractères au plus).
 - Rejouer les tests ciblés touchés (et bin/check_all.sh complet seulement à la validation finale avant fusion, règle MCA-309 / MCA-350).
 - Si le code du contrôleur/workers a changé, reconstruire/déployer l'image sur mca-studio2 selon le cycle court (skill controller-short-cycle), vérifier --governance-status (À JOUR) et rétablir l'état trouvé (EN PAUSE), sans toucher aux secrets ni lancer de recette non demandée.
-- Mettre à jour issues/present/0123/comments.md sur main (check_project_rules.py → CONFORMES), pousser, puis synchroniser /Users/fire/code/projects/arm/mca (pull --ff-only) et rendre compte avec git status --short et git log @{u}.. vides.
+- Mettre à jour issues/present/0123/comments.md sur main (check_project_rules.py → CONFORMES), pousser, puis synchroniser /Users/fire/code/projects/me/MCA (pull --ff-only) et rendre compte avec git status --short et git log @{u}.. vides.
 ```

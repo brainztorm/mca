@@ -335,7 +335,7 @@ Revue demandée par l'utilisateur le 28/10/2026 au soir (*« vérifie toute la p
 - **Proposition** (rien n'est fait) : Ajouter le nom actuel à côté de l'ancien (par exemple `reset_mca.sh acceptance`, `acceptance_mca.sh fault status`), ou une note en tête sur le renommage T83.
 
 ### liens-6 — [basse] Les relectures ARGON pointent par liens cliquables vers des scripts qui n'existent plus, et en chemins absolus file:///
-- **Preuve** : ARGON_REVIEW.md:247, ETUDE_MODES_PLATEFORME_ARGON.md:8, :68 et :97 : liens vers file:///Users/fire/code/projects/arm/mca/recette_mca.sh ; CLI_PLAN_REALISATION_ARGON.md:117 (recette_mca.sh#L585-L601) et :143 (remise_a_zero_mca.sh#L40-L42). Contrôle par script : la cible n'existe pas. Ces deux fichiers ARGON contiennent en tout environ 75 liens file:/// absolus (ARGON_REVIEW.md:54 et suivantes).
+- **Preuve** : ARGON_REVIEW.md:247, ETUDE_MODES_PLATEFORME_ARGON.md:8, :68 et :97 : liens vers file://[ancien dossier]/recette_mca.sh ; CLI_PLAN_REALISATION_ARGON.md:117 (recette_mca.sh#L585-L601) et :143 (remise_a_zero_mca.sh#L40-L42). Contrôle par script : la cible n'existe pas. Ces deux fichiers ARGON contiennent en tout environ 75 liens file:/// absolus (ARGON_REVIEW.md:54 et suivantes).
 - **Impact** : Les liens sont cassés sur GitHub ou GitLab et pour tout autre poste. Les numéros de ligne #Lnn sont figés et probablement décalés depuis. Ce sont des avis « rien n'est décidé » : l'effet se limite à la vérification des preuves.
 - **Proposition** (rien n'est fait) : Décider si ces relectures se figent comme archives (passage dans legacy/) ou se tiennent à jour (liens relatifs, noms actuels). Aucune réécriture sans accord.
 
@@ -345,7 +345,7 @@ Revue demandée par l'utilisateur le 28/10/2026 au soir (*« vérifie toute la p
 - **Proposition** (rien n'est fait) : Mettre l'URL absolue https://textual.textualize.io/guide/… ou retirer le lien. Le fichier se traite comme du code (contrôle complet avant commit, cf. D27).
 
 ### liens-8 — [basse] Un worktree d'agent est resté dans le projet, avec une vieille copie de toute la documentation
-- **Preuve** : `git worktree list` → « /Users/fire/code/projects/arm/mca/.claude/worktrees/agent-a39b3457e4de07dda 598b15a [worktree-agent-a39b3457e4de07dda] », exclu par .git/info/exclude:11. Il contient d'anciennes versions de AGENTS.md, ALL_COMMANDS.md, PLAN_AND_REVIEW.md… avec les noms d'avant T83 (grep recette_mca.sh → une trentaine de fichiers .md).
+- **Preuve** : `git worktree list` → « [ancien dossier]/.claude/worktrees/agent-a39b3457e4de07dda 598b15a [worktree-agent-a39b3457e4de07dda] », exclu par .git/info/exclude:11. Il contient d'anciennes versions de AGENTS.md, ALL_COMMANDS.md, PLAN_AND_REVIEW.md… avec les noms d'avant T83 (grep recette_mca.sh → une trentaine de fichiers .md).
 - **Impact** : Un grep -rn sur *.md lancé depuis la racine, comme le demande AGENTS.md §6.7, remonte des faux positifs venus de cette copie et peut faire corriger le mauvais fichier. Il reste aussi une branche worktree-agent-… dans le dépôt.
 - **Proposition** (rien n'est fait) : Faire décider par l'utilisateur s'il faut retirer ce worktree et sa branche (git worktree remove après vérification qu'aucun travail n'y est perdu), ou exclure .claude/ des grep d'audit.
 

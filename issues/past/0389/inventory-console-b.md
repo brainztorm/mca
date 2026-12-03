@@ -1,6 +1,6 @@
 # Relevé factuel — noyau de la console, partie « scénarios, déroulé, catalogue, manuel »
 
-Chemins relatifs à `/Users/fire/code/projects/arm/mca`. Dossier : `code/mca/console/`. Lecture seule ; aucun script ni test lancé. Tout fait est cité `fichier:ligne` (fichier relatif au dossier de la console sauf mention). « à vérifier » = non établi par la lecture.
+Chemins relatifs à `[ancien dossier]`. Dossier : `code/mca/console/`. Lecture seule ; aucun script ni test lancé. Tout fait est cité `fichier:ligne` (fichier relatif au dossier de la console sauf mention). « à vérifier » = non établi par la lecture.
 
 Fichiers du dossier (ls) : `catalogue.py chapitres.py commandes.toml conditions.py console.py deroule.py execution.py fil.py identifiants.py lancement.py manuel.py moteur.py navigateurs.py plateforme.py releve.py scenario.py tickets.py api-textual.md scenarios/ tools/ ui/`. `scenarios/` : 7 fichiers `.toml` (`quick_start`, `quick_start_gitops`, `quick_start_gitops_admin`, `quick_start_gitops_lan`, `quick_start_gitops_lan_admin`, `quick_start_mcs_ui`, `quick_start_ui`).
 

@@ -2,7 +2,7 @@
 
 Ce document rassemble les faits relevés dans le code et sur le banc avant de concevoir le conseil de mise à jour des images locales ; il ne décide rien (les choix sont dans `design.md`).
 
-Relevé du 18/11/2026, en lecture seule : machine MacStudio1 (`scutil --get LocalHostName`), dossier `/Users/fire/code/projects/arm/mca`, `main` à `2cd7b322`, dépôt propre. Aucun test de code lancé, aucun fichier du cache modifié.
+Relevé du 18/11/2026, en lecture seule : machine MacStudio1 (`scutil --get LocalHostName`), dossier `[ancien dossier]`, `main` à `2cd7b322`, dépôt propre. Aucun test de code lancé, aucun fichier du cache modifié.
 
 ## 1. État de l'issue avant ce travail
 

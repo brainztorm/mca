@@ -1,6 +1,6 @@
 # Relevé factuel : famille `code/mca/tools/*.py` (outillage de contrôle, parc, diagnostic)
 
-Lecture seule, rien exécuté. Chemins relatifs à `/Users/fire/code/projects/arm/mca`. Les lignes sont celles lues. « à vérifier » = non établi.
+Lecture seule, rien exécuté. Chemins relatifs à `[ancien dossier]`. Les lignes sont celles lues. « à vérifier » = non établi.
 Appelants cherchés par grep dans `bin/`, `code/` (hors `code/tests/`), `docs/`, `.claude/`. Tests : `code/tests/`.
 
 ---------------------------------------------------------------------------------------------------------------------------------

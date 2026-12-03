@@ -9,7 +9,7 @@ Il faut le feu vert explicite de l'utilisateur pour l'implémentation (règle n�
 ```text
 Tu es le superviseur d'MCA-403 (arrêt des processus sous macOS). Tu reprends l'issue sans rien redemander de ce qui est tranché.
 
-Dossier : /tmp/mca-403-sup, clone de https://github.com/brainztorm/mca.git. S'il manque, refais-le. Commence par : git fetch --all --prune, git checkout main, git pull --ff-only, puis git branch -r pour chercher une branche mca-403-* déjà poussée. N'écris jamais dans /Users/fire/code/projects/arm/ (un autre agent travaille dans mca), sauf mca-studio3 au lot 5. Sur MacStudio3, ne lance rien depuis /Users/fire/code/projects/arm/mca-studio : ce dossier agit sous le nom de MacStudio1.
+Dossier : /tmp/mca-403-sup, clone de https://github.com/brainztorm/mca.git. S'il manque, refais-le. Commence par : git fetch --all --prune, git checkout main, git pull --ff-only, puis git branch -r pour chercher une branche mca-403-* déjà poussée. N'écris jamais dans [ancien dossier] (un autre agent travaille dans mca), sauf mca-studio3 au lot 5. Sur MacStudio3, ne lance rien depuis [ancien dossier] : ce dossier agit sous le nom de MacStudio1.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; dans issues/present/0403 sur main : issue.md, design.md, plan.md, supervision.md, comments.md.
 
@@ -63,7 +63,7 @@ Chaque prompt commence par ce préambule, suivi du bloc du lot.
 ```text
 Tu es l'IA d'exécution d'MCA-403 (arrêt d'un groupe de processus terminés). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossier : /tmp/mca-403-exec, clone de https://github.com/brainztorm/mca.git, branche mca-403-eperm-groupe. Crée-la depuis origin/main si elle n'existe pas sur origin, sinon reprends sa tête poussée. Tu ne lis et n'écris que dans ce dossier et dans /tmp, jamais dans /Users/fire/code/projects/arm/.
+Dossier : /tmp/mca-403-exec, clone de https://github.com/brainztorm/mca.git, branche mca-403-eperm-groupe. Crée-la depuis origin/main si elle n'existe pas sur origin, sinon reprends sa tête poussée. Tu ne lis et n'écris que dans ce dossier et dans /tmp, jamais dans [ancien dossier].
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; dans issues/present/0403 : design.md, plan.md §1 et §2, puis la section de ton lot.
 
@@ -154,7 +154,7 @@ Le contrôle complet exige l'image locale du contrôleur du code contrôlé. Sur
 L=$(mktemp /tmp/check.XXXXXX); MCA_TEST_CONTROLLER_IMAGE=docker.io/local/mca-controller:src-211e1f195944e6a2 bin/check_all.sh > "$L" 2>&1; echo "EXIT=$?"; grep -E "ÉCHEC|VERTS|CIBLÉ|EN ÉCHEC|^Ran " "$L"
 ```
 
-Attendu : `EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS`. Les tests d'écran demandent l'environnement de la console (`bin/console_mca.sh --installer` installe : accord de l'utilisateur) ou `MCA_VENV_CONSOLE=/Users/fire/code/projects/arm/mca/.local/venv-console`, en lecture ; un saut se dit au compte rendu. Ne pas démarrer `container` d'avance : le lanceur le démarre et le remet à l'arrêt.
+Attendu : `EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS`. Les tests d'écran demandent l'environnement de la console (`bin/console_mca.sh --installer` installe : accord de l'utilisateur) ou `MCA_VENV_CONSOLE=[ancien dossier]/.local/venv-console`, en lecture ; un saut se dit au compte rendu. Ne pas démarrer `container` d'avance : le lanceur le démarre et le remet à l'arrêt.
 
 Puis proposer, sans la lancer, la fusion à l'utilisateur :
 
@@ -176,12 +176,12 @@ kiac delete cluster --name mca-studio
 kubectl config delete-context mca-studio-context
 kubectl config delete-cluster kiac-mca-studio
 kubectl config delete-user kiac-mca-studio
-mv /Users/fire/code/projects/arm/mca-studio /Users/fire/code/projects/arm/mca-studio-copie-macstudio1
+mv [ancien dossier] [ancien dossier]
 )
 ```
 
 ```text
-Lot 5 : réalise plan.md §8, points 3 à 5, sur MacStudio3 seulement. Dossiers ouverts : /Users/fire/code/projects/arm/mca-studio3 (à créer) et /tmp ; /Users/fire/code/projects/arm/mca en lecture, pour --cache-from. Avant tout : scutil --get LocalHostName rend MacStudio3, sinon arrête-toi ; skill cluster-health. Le jeton Woodpecker et le mot de passe du Mac reviennent à l'utilisateur : donne la commande exacte, l'adresse de la page, puis reprends. Interdits : toute action vers MacStudio1, MacStudio2 ou FastBookPro, RECREATE_CLUSTER, --destroy, teardown, reset platform ou all, suppression de PVC, lecture d'un secret. Note au fil : machine, contexte mca-studio3-context, commit, commandes et résultats.
+Lot 5 : réalise plan.md §8, points 3 à 5, sur MacStudio3 seulement. Dossiers ouverts : [ancien dossier] (à créer) et /tmp ; [ancien dossier] en lecture, pour --cache-from. Avant tout : scutil --get LocalHostName rend MacStudio3, sinon arrête-toi ; skill cluster-health. Le jeton Woodpecker et le mot de passe du Mac reviennent à l'utilisateur : donne la commande exacte, l'adresse de la page, puis reprends. Interdits : toute action vers MacStudio1, MacStudio2 ou FastBookPro, RECREATE_CLUSTER, --destroy, teardown, reset platform ou all, suppression de PVC, lecture d'un secret. Note au fil : machine, contexte mca-studio3-context, commit, commandes et résultats.
 ```
 
 Vérification du superviseur :

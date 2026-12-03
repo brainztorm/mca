@@ -28,7 +28,7 @@ restent l'historique du travail exécuté, sans nouvelle recette à lancer.
 - Branche : `mca-242-robustesse-controleur`, créée au lot A depuis `main` de `banc-local` (`http://forgejo.local/ci-admin/mca.git`).
 - Lots A à E : clone de travail `/tmp/mca-242` sur cette branche. Le fil de l'issue se commite sur `main` (MCA-341) depuis un second clone,
   `/tmp/mca-242-fil`.
-- Lot F : dossier `/Users/fire/code/projects/arm/mca`, celui de la plateforme `mca-cluster` (cache d'images, état), passé sur la branche
+- Lot F : dossier `[ancien dossier]`, celui de la plateforme `mca-cluster` (cache d'images, état), passé sur la branche
   le temps du lot puis remis sur `main`.
 
 ### 0.3 Tests
@@ -66,7 +66,7 @@ restent l'historique du travail exécuté, sans nouvelle recette à lancer.
   contrôleur déployé, pas nécessairement aux sources de la branche en cours. Depuis le premier passage F, il porte MCA-242.
   Ne pas le déplacer ni le reconstruire pour faire passer les tests. Conserver les tests d'écran avec l'environnement existant du dossier ouvert, sans lien sortant : dans
   le clone neuf, un lanceur local ignoré `.local/venv-console/bin/python` peut exécuter
-  `/Users/fire/code/projects/arm/mca/.local/venv-console/bin/python "$@"`. Aucun test ni contrôle n'est désactivé.
+  `[ancien dossier]/.local/venv-console/bin/python "$@"`. Aucun test ni contrôle n'est désactivé.
   Ne pas imposer un `MCA_ETAT_FICHIER` commun au contrôle : les suites ont leurs dossiers jetables, et la fixture de destruction
   vérifie son propre fichier. Le contrôle surveille aussi l'intégrité du fichier d'état du dossier lancé.
   Si le test de signature `test_mca_core.SignatureTests.test_roundtrip_and_tamper` est sauté faute de `cryptography` sur l'hôte,
@@ -648,7 +648,7 @@ puis une PR avec panne de promotion, sans exiger oMLX quand lui seul manque (R13
 la recette arrêtée du prompt `dcf6873`, conservée dans git. Sa préparation n'autorise pas son
 exécution : le nouveau prompt de `supervision.md` doit recevoir l'accord propre à ce lot.
 
-Dossier : `/Users/fire/code/projects/arm/mca`. Plateforme : `mca-cluster`
+Dossier : `[ancien dossier]`. Plateforme : `mca-cluster`
 (`kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache`). Relevés dans un dossier neuf
 `.local/state/mca242-proof.XXXXXX` créé avec `mktemp -d`, jamais seulement dans `/tmp` (MCA-361). Dans la suite, son chemin absolu
 est `$MCA242_PROOF` ; le noter pour le réutiliser dans chaque nouveau shell.

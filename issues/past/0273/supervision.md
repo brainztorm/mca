@@ -35,7 +35,7 @@ N'élargis aucun accord, ne fusionne rien. Respecte plan.md §4 à tout arrêt.
 
 ### Dossiers et propriété de la branche
 
-Le dossier d'exécution prévu pour L01/L02 est `/Users/fire/code/projects/arm/mca` sur
+Le dossier d'exécution prévu pour L01/L02 est `[ancien dossier]` sur
 `mca-273-reference-correctif`, à condition que la session précédente y ait terminé et que
 l'utilisateur y ouvre l'exécuteur. Aucun agent concurrent n'y travaille. Ne pas créer de
 worktree ou aller dans le dossier utilisé pour MCA-354.
@@ -100,7 +100,7 @@ Prérequis : accord L01 cité, branche à jour, dossier réservé, aucun écart 
 
 ```text
 Tu es l'agent d'exécution d'MCA-273. Tu travailles seul au premier plan, sans sous-agent.
-Dossier : /Users/fire/code/projects/arm/mca ; branche : mca-273-reference-correctif.
+Dossier : [ancien dossier] ; branche : mca-273-reference-correctif.
 Lis entièrement AGENTS.md, PROJECT_RULES.md §4, les skills issue-workflow et commit-and-push,
 puis design.md, plan.md et comments.md du dossier 0273 retrouvé sous issues/.
 
@@ -147,7 +147,7 @@ Prérequis : L01 contrôlé sur son commit, constat de supervision poussé, acco
 
 ```text
 Tu es l'agent d'exécution d'MCA-273, seul au premier plan, sans sous-agent.
-Dossier : /Users/fire/code/projects/arm/mca ; branche : mca-273-reference-correctif.
+Dossier : [ancien dossier] ; branche : mca-273-reference-correctif.
 Lis AGENTS.md, PROJECT_RULES.md §4, issue-workflow, commit-and-push, puis comments.md,
 design.md, plan.md et supervision.md du dossier 0273 retrouvé sous issues/.
 Vérifie l'accord utilisateur L02 et la validation de L01 ; sinon ne code pas.
@@ -194,7 +194,7 @@ banc est occupé ; ce n'est ni une autorisation d'intervenir ni un échec de l'i
 
 ```text
 Tu prépares la preuve réelle d'MCA-273, au premier plan, sans coder ni lancer d'agent.
-Dossier documentaire : /Users/fire/code/projects/arm/mca ; branche : mca-273-reference-correctif.
+Dossier documentaire : [ancien dossier] ; branche : mca-273-reference-correctif.
 Lis AGENTS.md, PROJECT_RULES.md §4, le fil, plan.md §3.3–3.4, cluster-health et
 controller-short-cycle. Écris uniquement validation.md et une entrée de comments.md.
 
@@ -257,7 +257,7 @@ manquante reste manquante ; aucune case cochée par supposition.
 ### L05 — Clôture documentaire
 
 ```text
-Tu termines le suivi d'MCA-273, seul au premier plan, dans /Users/fire/code/projects/arm/mca,
+Tu termines le suivi d'MCA-273, seul au premier plan, dans [ancien dossier],
 branche mca-273-reference-correctif. Lis AGENTS.md, PROJECT_RULES.md §4, plan.md §3.5 et
 le fil complet. Vérifie que L01 à L04 sont réellement prouvés avant de fermer l'issue.
 Sinon conserve l'issue ouverte et rapporte précisément ce qui manque.

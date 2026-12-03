@@ -33,7 +33,7 @@ Prérequis : aucune branche `mca-372-…` sur `banc-local` (`git ls-remote --hea
 ```text
 Tu es l'IA d'exécution d'MCA-372 (un démarrage inachevé est signalé, et son rejeu ne redate pas l'état), lot 1 : créer la branche de travail. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossiers : /tmp/mca-372 (la branche) et /tmp/mca-372-main (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seule exception : lire l'identité git du dossier /Users/fire/code/projects/arm/mca (commandes ci-dessous). Tu ne touches à aucun cluster.
+Dossiers : /tmp/mca-372 (la branche) et /tmp/mca-372-main (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seule exception : lire l'identité git du dossier [ancien dossier] (commandes ci-dessous). Tu ne touches à aucun cluster.
 
 À lire d'abord, en entier, dans /tmp/mca-372 une fois cloné : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0372/plan.md §1 et §2 (sur main).
 
@@ -41,7 +41,7 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot 1 du plan d'MCA-372 
 
 Étapes, dans l'ordre, sans rien ajouter :
 1. test ! -e /tmp/mca-372 && git clone http://forgejo.local/ci-admin/mca.git /tmp/mca-372 && cd /tmp/mca-372
-2. git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)" ; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)"
+2. git config user.name "$(git -C [ancien dossier] config user.name)" ; git config user.email "$(git -C [ancien dossier] config user.email)"
 3. git rev-parse --short origin/main origin/mca-350-reseau-local   (note les deux valeurs ; mca-350-reseau-local doit être a367a4d ; sinon arrête-toi et dis-le)
 4. git checkout -b mca-372-demarrage-inacheve origin/main
 5. git merge --no-ff origin/mca-350-reseau-local -m "MCA-372 : fusion d'mca-350-reseau-local dans la branche de travail"
@@ -84,7 +84,7 @@ Prérequis : lot 1 vérifié, entrée de supervision au fil ; tête de `origin/m
 ```text
 Tu es l'IA d'exécution d'MCA-372 (un démarrage inachevé est signalé, et son rejeu ne redate pas l'état), lot 2 : les corrections, leurs tests et le manuel. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossiers : /tmp/mca-372, branche mca-372-demarrage-inacheve (le code) ; /tmp/mca-372-main, branche main (le fil du ticket seulement) ; /tmp/mca-372-avant (clone jetable pour prouver que les tests échouent sans le code). Si /tmp a été vidé, reclone : git clone http://forgejo.local/ci-admin/mca.git /tmp/mca-372 && cd /tmp/mca-372 && git checkout mca-372-demarrage-inacheve, et l'identité git : git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)" ; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)". Tu ne lis et n'écris que dans ces dossiers et dans /tmp. Tu ne touches à aucun cluster : tout se prouve hors cluster, avec les faux outils des tests.
+Dossiers : /tmp/mca-372, branche mca-372-demarrage-inacheve (le code) ; /tmp/mca-372-main, branche main (le fil du ticket seulement) ; /tmp/mca-372-avant (clone jetable pour prouver que les tests échouent sans le code). Si /tmp a été vidé, reclone : git clone http://forgejo.local/ci-admin/mca.git /tmp/mca-372 && cd /tmp/mca-372 && git checkout mca-372-demarrage-inacheve, et l'identité git : git config user.name "$(git -C [ancien dossier] config user.name)" ; git config user.email "$(git -C [ancien dossier] config user.email)". Tu ne lis et n'écris que dans ces dossiers et dans /tmp. Tu ne touches à aucun cluster : tout se prouve hors cluster, avec les faux outils des tests.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; dans /tmp/mca-372-main (git pull --ff-only d'abord) : issues/present/0372/issue.md et issues/present/0372/plan.md §3 et §4 ; le fil d'MCA-350 sur main, entrée du 11/11/2026 à 14 h 29 (la cause).
 
@@ -148,7 +148,7 @@ Tu supervises et tu clos MCA-372 (« Un démarrage inachevé est signalé, et so
 
 Accord de l'utilisateur : « J'autorise la vérification des lots 1 et 2 d'MCA-372, le contrôle complet de validation sur la branche mca-372-demarrage-inacheve, puis la clôture du ticket sur main : cases cochées, fil, passage dans past/. Aucune fusion. »
 
-Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu n'écris aucun code et tu ne corriges rien. Tu ne fusionnes rien, tu ne touches à aucun cluster et tu ne lis aucun secret. Le dossier /Users/fire/code/projects/arm/mca se lit seulement ; seul son .local/venv-console est relié dans ton clone (étape 0). Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle. Tu réponds en français.
+Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu n'écris aucun code et tu ne corriges rien. Tu ne fusionnes rien, tu ne touches à aucun cluster et tu ne lis aucun secret. Le dossier [ancien dossier] se lit seulement ; seul son .local/venv-console est relié dans ton clone (étape 0). Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle. Tu réponds en français.
 
 À lire d'abord, dans ton clone une fois créé : AGENTS.md, puis sur main issues/present/0372/issue.md, plan.md, supervision.md (§3, §4, §5 et §6) et comments.md.
 
@@ -163,10 +163,10 @@ Décisions déjà prises, à ne pas reposer :
 
 Étape 0 : ton clone
 D=$(mktemp -d /tmp/mca-372-cloture.XXXXXX); git clone -q http://forgejo.local/ci-admin/mca.git "$D/mca" && cd "$D/mca"
-git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)"; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)"
+git config user.name "$(git -C [ancien dossier] config user.name)"; git config user.email "$(git -C [ancien dossier] config user.email)"
 git checkout -q --detach origin/mca-372-demarrage-inacheve && git log -1 --format=%h   → 9da81f6. Si la tête est différente, arrête-toi et rends compte : quelqu'un a poussé après le lot 2.
 M=$(git log --merges -1 --format=%H --grep='MCA-372 : fusion' origin/mca-372-demarrage-inacheve); git log -1 --format=%h "$M"   → 1fb45a1
-mkdir -p .local && ln -s /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK   → VENV_OK
+mkdir -p .local && ln -s [ancien dossier]/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK   → VENV_OK
 git status --short   → vide (.local est ignoré par git)
 Les variables ne survivent pas d'une commande à l'autre : note dès maintenant les valeurs de D et de M, et redonne-les en tête de chaque commande qui s'en sert (D=/tmp/mca-372-cloture.… ; M=…).
 Note tes relevés dans "$D/notes.txt".
@@ -229,12 +229,12 @@ Complément, à coller sous le prompt seulement si l'utilisateur a répondu 1.1 
 ```text
 Complément, après la clôture seulement (MCA-372 dans past/, poussé) :
 
-Accord de l'utilisateur : « Réponse 1.1 : j'autorise l'avance simple d'mca-350-reseau-local jusqu'à la tête d'mca-372-demarrage-inacheve, dans le dossier /Users/fire/code/projects/arm/mca, son push sur banc-local, puis la recréation de la plateforme de test MCA GitOps par la recette quick-start-gitops (et son retrait par gitops remove si la préparation le refuse). Aucune autre fusion. »
+Accord de l'utilisateur : « Réponse 1.1 : j'autorise l'avance simple d'mca-350-reseau-local jusqu'à la tête d'mca-372-demarrage-inacheve, dans le dossier [ancien dossier], son push sur banc-local, puis la recréation de la plateforme de test MCA GitOps par la recette quick-start-gitops (et son retrait par gitops remove si la préparation le refuse). Aucune autre fusion. »
 
-Ce complément lève, pour les étapes 4 et 5 seulement, quatre interdits du prompt ci-dessus. Ce n'est pas une contradiction à faire confirmer. Sont permis : (1) ce seul git merge --ff-only ; (2) les commandes du dossier /Users/fire/code/projects/arm/mca listées ci-dessous ; (3) l'action sur les plateformes par la recette et par gitops remove ; (4) l'écriture du fil d'MCA-350. Tout le reste reste interdit : aucune autre fusion, jamais --force, aucune autre commande sur un cluster, aucun secret lu. Le git merge sera confirmé à l'écran par l'utilisateur (.claude/settings.json) : c'est attendu.
+Ce complément lève, pour les étapes 4 et 5 seulement, quatre interdits du prompt ci-dessus. Ce n'est pas une contradiction à faire confirmer. Sont permis : (1) ce seul git merge --ff-only ; (2) les commandes du dossier [ancien dossier] listées ci-dessous ; (3) l'action sur les plateformes par la recette et par gitops remove ; (4) l'écriture du fil d'MCA-350. Tout le reste reste interdit : aucune autre fusion, jamais --force, aucune autre commande sur un cluster, aucun secret lu. Le git merge sera confirmé à l'écran par l'utilisateur (.claude/settings.json) : c'est attendu.
 
 Étape 4 : le correctif dans le dossier mca
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 Skill cluster-health d'abord (lecture seule), puis relève l'état de départ : bin/platform_mca.sh status > "$D/status-avant.txt" 2>&1 ; cat "$D/status-avant.txt"
 git rev-parse --abbrev-ref HEAD   → mca-350-reseau-local ; git status --short et git log @{u}..   → vides. Sinon, arrête-toi.
 git fetch -q banc-local && git merge-base --is-ancestor HEAD banc-local/mca-372-demarrage-inacheve && echo AVANCE_SIMPLE   → AVANCE_SIMPLE. Sinon, arrête-toi.

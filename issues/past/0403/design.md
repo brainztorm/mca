@@ -87,7 +87,7 @@ Réponse du 25/11/2026, mot pour mot : « 1. 1 », puis « ATTENTION , effective
 
 - Le banc est **MacStudio3**. MacStudio1 et MacStudio3 sont **deux Mac** ; rien de MacStudio1 ne change.
 - MCA connaît **quatre** Mac. La règle R17 et MCA-381 (« il n'y a que trois Mac possible ») disaient trois : la consigne du 25/11 les remplace sur ce point.
-- La seule identité d'un Mac dans MCA est la table `MCA_LAN_COMPUTERS`. Par la convention de `mca-studio2=MacStudio2`, dossier `mca-studio2` : **plateforme `mca-studio3`, Mac `MacStudio3`, dossier `/Users/fire/code/projects/arm/mca-studio3`**. `mca-studio=MacStudio1` reste inchangée.
+- La seule identité d'un Mac dans MCA est la table `MCA_LAN_COMPUTERS`. Par la convention de `mca-studio2=MacStudio2`, dossier `mca-studio2` : **plateforme `mca-studio3`, Mac `MacStudio3`, dossier `[ancien dossier]`**. `mca-studio=MacStudio1` reste inchangée.
 - Le master par défaut reste `mca-cluster`. Un Mac absent de la table à un instant donné ne provoque pas de NO-GO, comme aujourd'hui.
 
 « Finir `mca-studio` » (option 7.1 proposée) reposait sur l'idée fausse d'un renommage. Cette plateforme appartient à MacStudio1. Sur MacStudio3, on installe donc `mca-studio3`, depuis un dossier neuf. **Confirmé par l'utilisateur (§8, question 1).**
@@ -176,7 +176,7 @@ Retenu sans question : la plateforme s'appelle `mca-studio2`, nom que le projet 
 - *Pour les applications* : aucune en production ; les projets de démonstration seulement.
 - *Coût et réversibilité* : une installation neuve, durée non mesurée ; le changement de branche se défait.
 
-**3.2 Un dossier neuf `/Users/fire/code/projects/arm/mca-403`.**
+**3.2 Un dossier neuf `[ancien dossier]`.**
 - *Ce qui se passe* : clone de `main`, identité `mca-studio2`, cache copié d'`mca-studio2`, puis la même installation.
 - *Pour les développeurs* : le dossier d'MCA-395 n'est pas touché.
 - *Pour l'administrateur* : deux dossiers se disent `mca-studio2` ; l'état de la plateforme vit dans `mca-403`, alors que le projet la cherche dans `mca-studio2`. À reprendre ou à retirer ensuite.
@@ -240,7 +240,7 @@ Dans 3.1 et 3.2, la construction d'images modifie le magasin d'images du Mac, pa
 
 ### Détails techniques pour l'agent
 
-Gestes de 4.1, depuis `/Users/fire/code/projects/arm/mca-studio2` passé sur `main`, après vérification que `kiac get clusters` ne liste pas `mca-studio2` :
+Gestes de 4.1, depuis `[ancien dossier]` passé sur `main`, après vérification que `kiac get clusters` ne liste pas `mca-studio2` :
 
 ```bash
 for f in state/platform-installation.json state/mca-etat.json secrets/woodpecker-token.txt secrets/sonar-token.txt; do mv -n ".local/$f" ".local/$f.disparu-20261125"; done

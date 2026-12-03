@@ -4,7 +4,7 @@ Message écrit dans la conversation, cité mot pour mot.
 « Actuellement la plate-forme MCA n'est pas démarrée sur ce Mac. Je vais dans la console. Je n'ai pas la possibilité de démarrer la plate-forme. Ce n'est pas normal. Regarde pourquoi et ce qu'il faut corriger pour que je puisse démarrer la plate-forme depuis la console comme c'est prévu. »
 
 ## 2026-11-02 12:05 — Claude (Opus 5.5, recherche)
-Issue créée pour prendre note de la demande ci-dessus. Recherche faite en lecture seule : rien n'a été modifié ni démarré, ni sur le cluster ni dans le dossier de travail ; la console ouverte par l'utilisateur (processus 54103, lancée à 11 h 48 depuis `/Users/fire/code/projects/arm/3/mca`, branche `mca-310-spec`) n'a pas été touchée. Constats et mesures dans `research.md`, correction proposée dans `design.md`. Aucune question à trancher : la correction rétablit le comportement déjà spécifié par MCA-204. Elle attend le feu vert de l'utilisateur (règle n° 1).
+Issue créée pour prendre note de la demande ci-dessus. Recherche faite en lecture seule : rien n'a été modifié ni démarré, ni sur le cluster ni dans le dossier de travail ; la console ouverte par l'utilisateur (processus 54103, lancée à 11 h 48 depuis `[ancien dossier]/mca`, branche `mca-310-spec`) n'a pas été touchée. Constats et mesures dans `research.md`, correction proposée dans `design.md`. Aucune question à trancher : la correction rétablit le comportement déjà spécifié par MCA-204. Elle attend le feu vert de l'utilisateur (règle n° 1).
 
 Preuves principales (commande → résultat) : `kiac get clusters` → `mca-cluster 0/2 stopped` ; `bin/platform_mca.sh status --json` (branche `mca-310-spec`) → `"etat":"inconnu"`, `"source":"mac"`, en 55 s ; relevé de la console appelé à part (`plateforme.relever`) → `{'etat': 'inconnu', 'erreur': 'délai dépassé (20 s)'}` en 20,06 s, gestes actifs `('tests', 'commandes', 'quitter')` ; même relevé avec un fichier d'état factice dans `/tmp` (`MCA_ETAT_FICHIER`, `arretee: true`) → `"etat":"arretee"`, en 56 s ; `kubectl --request-timeout=6s get nodes` → 30 s, cinq fois « Couldn't get current server API group list » ; `kubectl --request-timeout=5s get --raw /livez` → 5 s ; `container list -a` → les deux machines `stopped`, en moins d'une seconde.
 
@@ -25,7 +25,7 @@ DAY-O KIAC: FORGEJO + WOODPECKER + ARGO CD + MCA (mode : verify)
 === Vérification des entrées et des prérequis ===
 v Entrées valides, prérequis présents.
 Erreur : référence de l'image Locale 'controller' absente de
-/Users/fire/code/projects/arm/3/mca/.Local/offline-images/versions.lock : relancez le
+[ancien dossier]/mca/.Local/offline-images/versions.lock : relancez le
 script de téléchargement.
 Erreur: installation interrompue (code 1, ligne 557). Le script est relançable.
 12:18:00
@@ -36,7 +36,7 @@ Erreur: installation interrompue (code 1, ligne 557). Le script est relançable.
 « Propose-moi les corrections nécessaires et mets-toi sur le bon ticket : MCA-351 »
 
 ## 2026-11-02 12:45 — Claude (Opus 5.5, recherche et planification)
-Reprise de l'issue après l'agent de la recherche, sur sa branche `mca-351-console-demarrer` : le dossier `/Users/fire/code/projects/arm/mca` est passé de `main` à cette branche, sans autre changement. Relevés en lecture seule : rien n'a été modifié sur le cluster, ni dans un autre dossier.
+Reprise de l'issue après l'agent de la recherche, sur sa branche `mca-351-console-demarrer` : le dossier `[ancien dossier]` est passé de `main` à cette branche, sans autre changement. Relevés en lecture seule : rien n'a été modifié sur le cluster, ni dans un autre dossier.
 
 Réponse à la première question : oui. La commande de démarrage existe et marche ; seul le relevé d'état (la « sonde ») que la console lit pour savoir quels gestes proposer est en défaut : trop lent sur une plateforme arrêtée, et aveugle aux machines virtuelles. La console, ses règles et Démarrer ne changent pas.
 
@@ -44,7 +44,7 @@ Démarrage manuel de l'utilisateur, d'après le journal de la console (`/tmp/mca
 
 État de la plateforme à 12:27 : `bin/platform_mca.sh status` → « EN PAUSE depuis 10 min », en 0,8 s ; bloc « santé du cluster » → deux nœuds `Ready`, aucun pod en défaut, six applications Argo CD `Synced Healthy`, Forgejo `HTTP 200`, 236 Gio libres sur le Mac.
 
-Vérification de 12:18 : arrêt au contrôle des entrées, avant tout contrôle de la plateforme. Le message n'existe que sur la branche d'MCA-310 (`git grep -n "absente de"` sur `origin/main` puis sur `origin/mca-310-spec` : `local_image_ref`, `bin/mca-init-day0-kiac_mca.sh:550` de cette branche, lancée pour le mode `verify`, ligne 2914). Ce code lit les noms des images de MCA dans les lignes `LOCALIMAGE` du cache d'images ; le dossier de la console n'a pas de cache, et celui de `/Users/fire/code/projects/arm/mca`, fait avec `main`, n'en a aucune (21 `IMAGE`, 4 `CHART`, 4 `PKG`, 3 `SRC`, 10 `SRCFILE`).
+Vérification de 12:18 : arrêt au contrôle des entrées, avant tout contrôle de la plateforme. Le message n'existe que sur la branche d'MCA-310 (`git grep -n "absente de"` sur `origin/main` puis sur `origin/mca-310-spec` : `local_image_ref`, `bin/mca-init-day0-kiac_mca.sh:550` de cette branche, lancée pour le mode `verify`, ligne 2914). Ce code lit les noms des images de MCA dans les lignes `LOCALIMAGE` du cache d'images ; le dossier de la console n'a pas de cache, et celui de `[ancien dossier]`, fait avec `main`, n'en a aucune (21 `IMAGE`, 4 `CHART`, 4 `PKG`, 3 `SRC`, 10 `SRCFILE`).
 
 La plateforme d'aujourd'hui a été installée depuis `/Users/fire/code/projects/mca_test/mca` (fil d'MCA-313, entrée du 01/11 19:21 ; espaces de noms créés le 01/11 entre 17:56 et 18:05 UTC ; contrôleur `docker.io/local/mca-controller:v1`, donc le code de `main`) : c'est ce dossier qui garde le cache d'images, le jeton Woodpecker et les mots de passe dont `--verify` a besoin. Il n'a pas été lu (MCA-324). Commande pour vérifier la plateforme : `cd /Users/fire/code/projects/mca_test/mca && bin/mca-init-day0-kiac_mca.sh --verify`.
 
@@ -62,7 +62,7 @@ Message écrit dans la conversation, après le compte rendu de 12:45, cité mot 
 ## 2026-11-02 13:10 — Claude (Opus 5.5, supervision)
 Accord de l'utilisateur pour réaliser MCA-351 : « OK pour tes recommandations et ton plan sinon. Donne-moi ensuite le prompt à donner à sonnet ». Option retenue : `plan.md` et `supervision.md` du commit `9fd32a1` (lots A et B), avec les recommandations de `design.md` (`/readyz` ; §2.3 et §2.6 hors du plan ; aucune correction de code pour la vérification lancée hors du dossier d'installation). Étiquette `question` retirée ; l'issue passe dans `present/` (commit à part, qui ne fait que déplacer), puis reçoit l'étiquette `in progress`.
 
-Façon de confier les lots : l'utilisateur donne lui-même les prompts à une session Sonnet qu'il ouvre dans `/tmp/mca351-execution`, lot A compris ; aucune orchestration (règle n° 2). Cette session Opus, dans `/Users/fire/code/projects/arm/mca`, prépare le clone d'exécution, vérifie chaque lot selon `supervision.md` §4, puis donne le prompt suivant. `supervision.md` mis à jour en ce sens (§1.1, §2), et le prompt du lot A précisé : chaque commande Bash est un nouveau shell, la valeur de BASE se note et se recopie ; l'environnement de la console relié par `.local/venv-console` est permis.
+Façon de confier les lots : l'utilisateur donne lui-même les prompts à une session Sonnet qu'il ouvre dans `/tmp/mca351-execution`, lot A compris ; aucune orchestration (règle n° 2). Cette session Opus, dans `[ancien dossier]`, prépare le clone d'exécution, vérifie chaque lot selon `supervision.md` §4, puis donne le prompt suivant. `supervision.md` mis à jour en ce sens (§1.1, §2), et le prompt du lot A précisé : chaque commande Bash est un nouveau shell, la valeur de BASE se note et se recopie ; l'environnement de la console relié par `.local/venv-console` est permis.
 
 La remarque sur la fin de `--verify` est un autre sujet : elle devient MCA-352, sur sa propre branche.
 

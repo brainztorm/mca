@@ -6,7 +6,7 @@ Ce plan dit quoi faire, lot par lot, sans laisser de choix à l'agent d'exécuti
 
 ### 0.1 Dossiers et rôles
 
-- **Exécution** : `/Users/fire/code/projects/arm/gitops-test-fast-1`, branche `mca-361-protections-banc`, et `/tmp`. Le second clone `/Users/fire/code/projects/arm/gitops-test-fast-2` n'est ouvert qu'à la clôture.
+- **Exécution** : `[ancien dossier]`, branche `mca-361-protections-banc`, et `/tmp`. Le second clone `[ancien dossier]` n'est ouvert qu'à la clôture.
 - **Supervision** : un clone neuf dans `/tmp`, jamais le dossier de l'exécuteur (`supervision.md` §1).
 - **Machine** : aucune n'est imposée, et rien dans ce plan ne dépend de son nom : les plateformes d'essai passent d'un Mac à l'autre (décision de l'utilisateur, §0.8). Ce qui compte se constate : dossier, branche, commit, cache, reçu, trace. `scutil --get LocalHostName` nomme la machine dans les preuves, sans être comparé, et le contrôle de banc reçoit `--host "$(hostname -s)"`, qui note le nom sans rien exiger. L'exécution commence sur MacStudio1 (`MacStudioS`), où `forgejostudio` vise `localhost:2222` et où `origin` est local.
 - **Plateformes** : `mca-fast-1` (master) et `mca-fast-2` (slave), arrêtées. Seul P10 démarre fast-1. Aucun lot ne démarre fast-2. D'autres clusters peuvent exister selon la machine : aucun lot n'y touche. L'état se lit par `kiac get clusters | grep -E '^mca-fast-[12] '` : deux lignes `0/2 stopped`.
@@ -19,7 +19,7 @@ Ce plan dit quoi faire, lot par lot, sans laisser de choix à l'agent d'exécuti
 À lancer **tel quel**, détaché : c'est la recette du §0.5, sans la garde. Durée mesurée sur MacStudio2 : 23 min avant P03, environ 6 à 8 min après. Deux réglages sont dans la commande, pour qu'elle marche sur toute machine. La référence du contrôleur : `test_gitops_yaml` échoue sans elle dès que le magasin en porte plusieurs, ce qui dépend de la machine. Le plafond de quatre processus : sans lui, deux tests de la console ont dépassé leur délai pendant L07, alors qu'ils passent seuls en 1,5 s.
 
 ```bash
-cd /Users/fire/code/projects/arm/gitops-test-fast-1
+cd [ancien dossier]
 container system status >/dev/null 2>&1 || container system start
 L=$(mktemp /tmp/check.XXXXXX); echo "LOG=$L"
 python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" 'env -u MCA_ETAT_FICHIER -u CLUSTER_NAME -u KUBE_CONTEXT -u MCA_MAC_HOSTS_FILE -u SKIP_LLM_PREFLIGHT -u OMLX_API_KEY_FILE -u MCA_PEER_NAME -u MCA_PEER_CONTEXT -u MCA_PEER_DIR -u MCA_PAS_A_PAS_DIR MCA_CHECK_PROCESSUS=4 MCA_TEST_CONTROLLER_IMAGE=docker.io/local/mca-controller:src-09976d22dc11c6fa bin/check_all.sh ; echo "FIN EXIT=$?"' "$L"
@@ -57,7 +57,7 @@ Chaque nouveau test est prouvé en échec, sur une copie jetable, **avant** le c
 
 ```bash
 P=$(mktemp -d /tmp/mca361-preuve.XXXXXX)
-git clone -q /Users/fire/code/projects/arm/gitops-test-fast-1 "$P/repo"
+git clone -q [ancien dossier] "$P/repo"
 git -C "$P/repo" checkout -q "$BASE"
 mkdir -p "$P/fakes"
 for t in kubectl kiac container sudo crane helm open; do printf '#!/bin/bash\necho "INTERDIT $0 $*" >&2\nexit 99\n' > "$P/fakes/$t"; chmod +x "$P/fakes/$t"; done
@@ -82,21 +82,21 @@ en remplaçant `P04` par le lot, puis chaque ligne du bloc du lot dans `implemen
 Lancer, une seule fois. `COMMANDE` et `JOURNAL` viennent de la fiche, et la fiche donne le plus souvent la ligne déjà écrite :
 
 ```bash
-cd /Users/fire/code/projects/arm/gitops-test-fast-1
+cd [ancien dossier]
 python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" 'COMMANDE ; echo "FIN EXIT=$?"' JOURNAL
 ```
 
 Avec la garde, pour le script 1 et toute commande de plateforme :
 
 ```bash
-cd /Users/fire/code/projects/arm/gitops-test-fast-1
+cd [ancien dossier]
 python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" 'set -a; . .local/fast.env; set +a; [ "${CLUSTER_NAME%-[12]}" = mca-fast ] && COMMANDE ; echo "FIN EXIT=$?"' JOURNAL
 ```
 
 Suivre, autant de fois qu'il faut ; chaque appel rend la main en moins de 100 s, sous le délai par défaut de tout outil :
 
 ```bash
-cd /Users/fire/code/projects/arm/gitops-test-fast-1
+cd [ancien dossier]
 for I in 1 2 3 4 5 6 7 8 9; do grep -a -m1 '^FIN EXIT=' JOURNAL && break; sleep 10; done
 tail -1 JOURNAL | cut -c1-120
 pgrep -fl 'check_al[l]\.sh|offline_images_downloa[d]|mca-init-day[0]|platform_mc[a]' | cut -c1-80
@@ -119,7 +119,7 @@ pgrep -fl 'check_al[l]\.sh|offline_images_downloa[d]|mca-init-day[0]|platform_mc
 - Une commande courte de plateforme s'écrit avec la même garde (`MCA-310`, `plan.md` §0.6, point 10) :
 
   ```bash
-  cd /Users/fire/code/projects/arm/gitops-test-fast-1 && set -a && . .local/fast.env && set +a && [ "${CLUSTER_NAME%-[12]}" = mca-fast ] && <commande>
+  cd [ancien dossier] && set -a && . .local/fast.env && set +a && [ "${CLUSTER_NAME%-[12]}" = mca-fast ] && <commande>
   ```
 
   Les tests et C8 se lancent au contraire **sans** ces variables (§0.2).
@@ -187,7 +187,7 @@ Après P12, une clôture sans code range l'issue et aligne le banc pour L08 (fic
   2. Démarrer le moteur si besoin, puis lancer le script 1 **sans option**, détaché, avec sa garde (§0.5). Environ une minute à l'essai sur MacStudio2 ; jusqu'à 30 min si le cache de construction a été perdu.
 
      ```bash
-     cd /Users/fire/code/projects/arm/gitops-test-fast-1
+     cd [ancien dossier]
      container system status >/dev/null 2>&1 || container system start
      python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" 'set -a; . .local/fast.env; set +a; [ "${CLUSTER_NAME%-[12]}" = mca-fast ] && bin/offline_images_download_script_kiac_mca.sh ; echo "FIN EXIT=$?"' .local/state/mca361-p01-cache.log
      ```
@@ -223,9 +223,9 @@ Après P12, une clôture sans code range l'issue et aligne le banc pour L08 (fic
 **L'incident rejoué**, avant le commit, dans une copie jetable portant le lot et la carte des durées : sans elle, le contrôle court partirait en dernier. Le faux échec s'ajoute **en tête** du vrai test, sans le remplacer : `test_carte_des_tests` vérifie que ce test dépend toujours du script 1, et le remplacer le ferait échouer à sa place.
 
 ```bash
-cd /Users/fire/code/projects/arm/gitops-test-fast-1
+cd [ancien dossier]
 Q=$(mktemp -d /tmp/mca361-p02.XXXXXX)
-git clone -q /Users/fire/code/projects/arm/gitops-test-fast-1 "$Q/repo"
+git clone -q [ancien dossier] "$Q/repo"
 git diff HEAD > "$Q/lot.diff"
 git -C "$Q/repo" apply "$Q/lot.diff"
 mkdir -p "$Q/repo/.local/test-tmp"
@@ -275,7 +275,7 @@ Attendu : `VU APRÈS N s` avec N inférieur à 60, `EXIT=0`, une ligne `ÉCHEC I
   2. La suite entière, détachée, 4 à 6 min (§0.5). Puis `grep -aE '^real|^PARTIE|^TOUTES|^FIN EXIT=' .local/state/mca361-p03-suite.log`. Attendu : neuf lignes `PARTIE … : OK`, `TOUTES LES PARTIES DE GITOPS PREPARE RÉUSSISSENT`, `real` sous 300 sur la machine au repos, `FIN EXIT=0`.
 
      ```bash
-     cd /Users/fire/code/projects/arm/gitops-test-fast-1
+     cd [ancien dossier]
      python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" '/usr/bin/time -p env -u CLUSTER_NAME -u KUBE_CONTEXT bash code/tests/test_gitops_prepare.sh ; echo "FIN EXIT=$?"' .local/state/mca361-p03-suite.log
      ```
 
@@ -291,9 +291,9 @@ Attendu : `VU APRÈS N s` avec N inférieur à 60, `EXIT=0`, une ligne `ÉCHEC I
   4. Le module échoue sur l'ancien script, puis la mutation d'une assertion. Attendu : `EXIT=1` et `FAILED (failures=3)`, puis `EXIT=1` et `FAILED (failures=1)`. `test_aucune_assertion_perdue` passe sur l'ancien script : c'est pourquoi il a sa mutation.
 
      ```bash
-     cd /Users/fire/code/projects/arm/gitops-test-fast-1
+     cd [ancien dossier]
      P=$(mktemp -d /tmp/mca361-p03-preuve.XXXXXX)
-     git clone -q /Users/fire/code/projects/arm/gitops-test-fast-1 "$P/repo"
+     git clone -q [ancien dossier] "$P/repo"
      cp code/tests/test_gitops_prepare_parts.py "$P/repo/code/tests/"
      (cd "$P/repo" && PYTHONPATH=code/tests python3 -m unittest test_gitops_prepare_parts > "$P/avant.log" 2>&1 ; echo EXIT=$?)
      grep -E '^FAILED|^OK' "$P/avant.log"
@@ -306,7 +306,7 @@ Attendu : `VU APRÈS N s` avec N inférieur à 60, `EXIT=0`, une ligne `ÉCHEC I
   5. Une partie en échec fait échouer la suite, dans cette même copie, détachée, 4 à 6 min. `P` y est écrit en clair. Attendu : `FIN EXIT=1`, `PARTIE final-preuves : ÉCHEC`.
 
      ```bash
-     cd /Users/fire/code/projects/arm/gitops-test-fast-1
+     cd [ancien dossier]
      cp code/tests/test_gitops_prepare.sh <P>/repo/code/tests/test_gitops_prepare.sh
      python3 -c "import sys; p=sys.argv[1]; m='        #@parts: final-preuves\n'; t=open(p).read(); assert t.count(m)==1; open(p,'w').write(t.replace(m,m+'        assert False\n'))" <P>/repo/code/tests/test_gitops_prepare.sh
      cd <P>/repo && python3 -c "import subprocess as s,sys; s.Popen(['/bin/bash','-c',sys.argv[1]],stdin=s.DEVNULL,stdout=open(sys.argv[2],'wb'),stderr=s.STDOUT,start_new_session=True)" 'env -u CLUSTER_NAME -u KUBE_CONTEXT bash code/tests/test_gitops_prepare.sh ; echo "FIN EXIT=$?"' <P>/partie.log
@@ -453,7 +453,7 @@ Attendu : `VU APRÈS N s` avec N inférieur à 60, `EXIT=0`, une ligne `ÉCHEC I
   4. Courte : `CONFIRM_ADOPT=mca-fast-2 bin/mca-init-day0-kiac_mca.sh --adopt-platform > .local/state/mca361-p10-refus.log 2>&1 ; echo EXIT=$?` : `EXIT=2`, plateforme toujours arrêtée, reçu toujours absent.
   5. Détachée, 4 min environ : `COMMANDE` = `CONFIRM_ADOPT=mca-fast-1 bin/mca-init-day0-kiac_mca.sh --adopt-platform`, `JOURNAL` = `.local/state/mca361-p10-adoption.log` : `FIN EXIT=0`, API joignable.
   6. Comparer puis restaurer : `jq -S 'del(.state)' .local/state/platform-installation.json > /tmp/mca361-recu-neuf.json` ; `jq -S 'del(.state)' .local/state/platform-installation.json.mca361-p10 > /tmp/mca361-recu-ancien.json` ; `diff /tmp/mca361-recu-ancien.json /tmp/mca361-recu-neuf.json ; echo EXIT=$?` : `EXIT=0`. Puis `mv -f .local/state/platform-installation.json.mca361-p10 .local/state/platform-installation.json`.
-  7. Courte : `command -v crane` doit donner `/Users/fire/code/projects/arm/gitops-test-fast-1/.local/state/bin/crane`. Puis détachée : `COMMANDE` = `bin/mca-init-day0-kiac_mca.sh --verify`, `JOURNAL` = `.local/state/mca361-p10-verify.log`. Attendu : `FIN EXIT=1`, avec **pour seul échec** `registre : pull en échec` (MCA-310, `plan.md` §0.6, points 3 et 4), et trois lignes `webhook actif, enregistrement Woodpecker rattaché au dépôt Forgejo` au moins : `apps-gitops`, `infra-gitops`, `demo-app`. C'est la preuve que `forge_remote_id` existe bien dans le vrai Woodpecker. Lire les échecs par `sed -n '/^ÉCHECS \/ NON CONCLUANT/,/^$/p' .local/state/mca361-p10-verify.log` : l'en-tête, puis une seule ligne, `  - registre : pull en échec`. Pas de `grep` sur `  - ` : le résumé imprime ce préfixe pour tout ce qui est installé, configuré ou testé.
+  7. Courte : `command -v crane` doit donner `[ancien dossier]/.local/state/bin/crane`. Puis détachée : `COMMANDE` = `bin/mca-init-day0-kiac_mca.sh --verify`, `JOURNAL` = `.local/state/mca361-p10-verify.log`. Attendu : `FIN EXIT=1`, avec **pour seul échec** `registre : pull en échec` (MCA-310, `plan.md` §0.6, points 3 et 4), et trois lignes `webhook actif, enregistrement Woodpecker rattaché au dépôt Forgejo` au moins : `apps-gitops`, `infra-gitops`, `demo-app`. C'est la preuve que `forge_remote_id` existe bien dans le vrai Woodpecker. Lire les échecs par `sed -n '/^ÉCHECS \/ NON CONCLUANT/,/^$/p' .local/state/mca361-p10-verify.log` : l'en-tête, puis une seule ligne, `  - registre : pull en échec`. Pas de `grep` sur `  - ` : le résumé imprime ce préfixe pour tout ce qui est installé, configuré ou testé.
   8. Détachée : `COMMANDE` = `bin/mca-init-day0-kiac_mca.sh --add-project demo-app`, `JOURNAL` = `.local/state/mca361-p10-add.log` : `FIN EXIT=0`, ligne `déjà activé dans Woodpecker`.
   9. Détachée : `COMMANDE` = `bash code/mca/tools/bench_check.sh --host "$(hostname -s)" --branch mca-361-protections-banc --commit <C> --platform running --peer stopped --json .local/state/mca361-p10-marche.json`, `JOURNAL` = `.local/state/mca361-p10-marche.log` : `FIN EXIT=0`, `BANC : GO`.
   10. Rendre l'état trouvé. Détachée : `COMMANDE` = `CONFIRM_PLATEFORME=1 bin/platform_mca.sh stop`, `JOURNAL` = `.local/state/mca361-p10-stop.log` : `FIN EXIT=0` ; `kiac get clusters | grep -E '^mca-fast-[12] '` : deux lignes `0/2 stopped`. Contrôle de l'étape 1 de nouveau : `BANC : GO`.
@@ -537,14 +537,14 @@ FIN-NOEUDS
 Cette clôture nécessite son accord distinct : elle comprend une seconde avance rapide, la mise à jour de fast-2 et la copie de son cache. Aucun code nouveau. Elle reprend sur la 354 les commits de clôture de l'issue, puis met le banc en état de lancer L08.
 
 - **Entrée** : P12 accepté ; le superviseur a écrit la clôture (`supervision.md`, « Fin ») sur `mca-361-protections-banc`. Le `git merge --ff-only` de l'étape 1 demande la confirmation à l'écran de l'utilisateur (`.claude/settings.json`), comme à P12 : session ouverte par lui, et il reste présent.
-- **Dossiers** : fast-1 et, **pour cette clôture seulement**, `/Users/fire/code/projects/arm/gitops-test-fast-2`.
+- **Dossiers** : fast-1 et, **pour cette clôture seulement**, `[ancien dossier]`.
 - **Travail** :
   1. fast-1 : `git fetch --all --prune` ; `git switch mca-354-recette-et-doc-gitops` ; `git pull --ff-only` ; `git merge --ff-only origin/mca-361-protections-banc` ; `git push`. Clôture reprise sur la 354.
-  2. fast-2 : `git -C /Users/fire/code/projects/arm/gitops-test-fast-2 status --short` vide ; `git -C /Users/fire/code/projects/arm/gitops-test-fast-2 branch --show-current` rend `mca-354-recette-et-doc-gitops` ; `git -C /Users/fire/code/projects/arm/gitops-test-fast-2 pull --ff-only`. Un clone modifié est un arrêt.
-  3. Cache : `cp -f /Users/fire/code/projects/arm/gitops-test-fast-1/.local/offline-images/* /Users/fire/code/projects/arm/gitops-test-fast-2/.local/offline-images/` ; `(cd /Users/fire/code/projects/arm/gitops-test-fast-2/.local/offline-images && shasum -a 256 -c SHA256SUMS > /tmp/mca361-cloture-sums.log 2>&1 ; echo EXIT=$?)` : `EXIT=0`. On n'y supprime rien : l'ancienne archive reste (MCA-310, `plan.md` §0.3).
+  2. fast-2 : `git -C [ancien dossier] status --short` vide ; `git -C [ancien dossier] branch --show-current` rend `mca-354-recette-et-doc-gitops` ; `git -C [ancien dossier] pull --ff-only`. Un clone modifié est un arrêt.
+  3. Cache : `cp -f [ancien dossier]/.local/offline-images/* [ancien dossier]/.local/offline-images/` ; `(cd [ancien dossier]/.local/offline-images && shasum -a 256 -c SHA256SUMS > /tmp/mca361-cloture-sums.log 2>&1 ; echo EXIT=$?)` : `EXIT=0`. On n'y supprime rien : l'ancienne archive reste (MCA-310, `plan.md` §0.3).
   4. Contrôle de banc, dans chaque clone, avec sa garde et sa propre valeur de `$PWD` : `bash code/mca/tools/bench_check.sh --host "$(hostname -s)" --branch mca-354-recette-et-doc-gitops --commit "$(git rev-parse HEAD)" --platform stopped --peer stopped --json .local/state/mca361-cloture.json` : `BANC : GO` deux fois.
   5. Fil d'**MCA-354**, le fil d'MCA-361 étant clos, sur `mca-354-recette-et-doc-gitops`, dans fast-1 : machine, SHA, état des deux clones. Rappel pour L08 : au prochain rallumage, `--governance-follow mca-fast-1` sur le slave (MCA-310, `plan.md` §0.6, point 1), et un Day-0 réinjectera toutes les images (manifeste changé). Le banc est celui de la machine notée dans cette entrée : la ligne « Banc réel » du §0 de `plan.md` d'MCA-354, qui dit Mac Studio 2, n'est plus à jour et n'est pas modifiée ici. Commit `MCA-354 : banc aligné après MCA-361, L08 possible`, push.
-  6. `git -C /Users/fire/code/projects/arm/gitops-test-fast-2 pull --ff-only`, pour que les deux clones soient au même commit. `git -C /Users/fire/code/projects/arm/gitops-test-fast-2 status --short` vide.
+  6. `git -C [ancien dossier] pull --ff-only`, pour que les deux clones soient au même commit. `git -C [ancien dossier] status --short` vide.
   7. `container system stop`. `container system status` : arrêté. Le banc revient à l'état trouvé : plateformes et moteur arrêtés.
 - **Sortie** : banc prêt pour L08, qui attend le lancement de l'utilisateur.
 

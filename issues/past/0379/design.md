@@ -97,4 +97,4 @@ Les développeurs et les applications livrées ne sont pas concernés. La neuvi�
 | Ce que l'on voit | Le dossier d'atelier passe sur la branche du ticket pendant la preuve, puis revient sur `main`. | Rien avant la fin d'MCA-62. | Rien dans l'atelier. |
 | Pour l'administrateur | De l'ordre d'une heure de machine, non mesurée. Aucun geste. | Date inconnue. | Une connexion manuelle à Woodpecker, ou une règle et du code à étendre. |
 
-*Banc retenu.* Sur MacStudio2, l'atelier installé est `/Users/fire/code/projects/arm/mca-studio2`, le cluster est `mca-studio2` et le contexte est `mca-studio2-context`. Le changement temporaire de cache fait partie du seul lot de preuve réelle, sur accord pour le SHA à éprouver. Le relevé initial et la remise en état figurent dans `plan.md` §6.
+*Banc retenu.* Sur MacStudio2, l'atelier installé est `[ancien dossier]`, le cluster est `mca-studio2` et le contexte est `mca-studio2-context`. Le changement temporaire de cache fait partie du seul lot de preuve réelle, sur accord pour le SHA à éprouver. Le relevé initial et la remise en état figurent dans `plan.md` §6.

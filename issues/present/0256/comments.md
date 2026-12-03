@@ -10,7 +10,7 @@ Regroupement appliqué à cette issue, sur `main` (règle du 07/11/2026, MCA-341
 ## 2026-12-03 08:52 — Codex
 L’utilisateur a retenu le rattachement ponctuel de `mca-cluster` au dossier principal `MCA/` dans sa réponse « 1. 1 ». Le rattachement doit conserver l’installation existante et ses données. Cette réponse arrête le choix du dossier de pilotage.
 
-Recherche en lecture seule sur MacStudio2, cluster `mca-cluster`, dépôt au commit `9a1ae83`. `kubectl` a lu la ConfigMap `mca-system/mca-installation` dans le contexte `mca-cluster-context`. La comparaison avec `.local/state/platform-installation.json` confirme sept champs non vides et identiques, dont l’identifiant d’installation. Les deux traces indiquent `/Users/fire/code/projects/arm/mca`. Le garde Day-0 compare ce chemin complet au dossier courant `/Users/fire/code/projects/me/MCA`, et l’adoption intégrée refuse une installation déjà rattachée ailleurs. Le relevé n’a modifié aucune des deux traces.
+Recherche en lecture seule sur MacStudio2, cluster `mca-cluster`, dépôt au commit `9a1ae83`. `kubectl` a lu la ConfigMap `mca-system/mca-installation` dans le contexte `mca-cluster-context`. La comparaison avec `.local/state/platform-installation.json` confirme sept champs non vides et identiques, dont l’identifiant d’installation. Les deux traces indiquent `[ancien dossier]`. Le garde Day-0 compare ce chemin complet au dossier courant `/Users/fire/code/projects/me/MCA`, et l’adoption intégrée refuse une installation déjà rattachée ailleurs. Le relevé n’a modifié aucune des deux traces.
 
 ## 2026-12-03 08:58 — utilisateur
 Accord d’exécution sur le plan de transfert présenté pour `mca-cluster`. Réponse citée mot pour mot « oui ».

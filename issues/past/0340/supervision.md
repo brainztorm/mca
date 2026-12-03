@@ -35,14 +35,14 @@ Après chaque lot vérifié, le superviseur ajoute au fil une entrée `## AAAA-M
 
 Prérequis, relevés par le superviseur avant de confier le lot :
 - `git ls-remote --heads http://forgejo.local/ci-admin/mca.git 'mca-340*'` → rien ;
-- `git -C /Users/fire/code/projects/arm/mca rev-parse refs/remotes/forgejostudio/mca-340-recette-vierge` → `6b4eb28e4c69eb3524f843aa08c50a681b51aa05` ;
+- `git -C [ancien dossier] rev-parse refs/remotes/forgejostudio/mca-340-recette-vierge` → `6b4eb28e4c69eb3524f843aa08c50a681b51aa05` ;
 - `/tmp/mca-340` et `/tmp/mca-340-fil` n'existent pas ;
 - aucun blocage noté au fil depuis l'entrée du 12/11/2026 à 09:42.
 
 ```text
 Tu es l'IA d'exécution d'MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien), lot 1 : mettre la branche mca-340-recette-vierge à jour avec main, hors plateforme. Le code du ticket est déjà écrit sur cette branche (08/11/2026) : tu n'écris aucun code, tu annules un doublon et tu fusionnes main dans la branche. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient. Tu réponds en français.
 
-Dossiers : /tmp/mca-340 (la branche) et /tmp/mca-340-fil (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seules exceptions, en lecture seule : l'identité git et la référence forgejostudio/mca-340-recette-vierge du dossier /Users/fire/code/projects/arm/mca (étapes 1 et 2). Tu ne changes jamais la branche de ce dossier et tu n'y écris rien : il sert à un autre ticket (MCA-350). Tu ne touches à aucun cluster.
+Dossiers : /tmp/mca-340 (la branche) et /tmp/mca-340-fil (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seules exceptions, en lecture seule : l'identité git et la référence forgejostudio/mca-340-recette-vierge du dossier [ancien dossier] (étapes 1 et 2). Tu ne changes jamais la branche de ce dossier et tu n'y écris rien : il sert à un autre ticket (MCA-350). Tu ne touches à aucun cluster.
 
 À lire d'abord, en entier, une fois /tmp/mca-340 cloné : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; puis, sur main (git show origin/main:CHEMIN) : issues/present/0340/issue.md, issues/present/0340/plan.md (§1 à §3) et la fin de issues/present/0340/comments.md (entrées du 12/11/2026).
 
@@ -54,13 +54,13 @@ Note tes relevés au fil de l'eau dans /tmp/mca-340-lot1-notes.txt.
 
 1. Le clone et l'identité.
    test ! -e /tmp/mca-340 && git clone -q http://forgejo.local/ci-admin/mca.git /tmp/mca-340 && cd /tmp/mca-340
-   git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)" ; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)"
+   git config user.name "$(git -C [ancien dossier] config user.name)" ; git config user.email "$(git -C [ancien dossier] config user.email)"
    git ls-remote --heads origin 'mca-340*'   → rien. Sinon, arrête-toi et dis-le.
 
 2. La branche, depuis la copie locale du dossier mca.
    GIT_SSH_COMMAND="ssh -o ConnectTimeout=8 -o BatchMode=yes" git ls-remote ssh://fire@macstudio1:2222/fire/mca.git refs/heads/mca-340-recette-vierge
    → soit une erreur de connexion (« Operation timed out » ou équivalent) : continue ; soit une ligne qui commence par 6b4eb28e4c69eb3524f843aa08c50a681b51aa05 : continue ; tout autre résultat (autre empreinte, ou rien alors que la forge répond) : arrête-toi et dis-le.
-   git fetch -q /Users/fire/code/projects/arm/mca refs/remotes/forgejostudio/mca-340-recette-vierge:refs/heads/mca-340-recette-vierge && git checkout -q mca-340-recette-vierge
+   git fetch -q [ancien dossier] refs/remotes/forgejostudio/mca-340-recette-vierge:refs/heads/mca-340-recette-vierge && git checkout -q mca-340-recette-vierge
    git rev-parse HEAD   → 6b4eb28e4c69eb3524f843aa08c50a681b51aa05. Sinon, arrête-toi.
    git rev-parse origin/main   → note cette valeur : c'est MAIN0, à citer au fil.
 
@@ -128,7 +128,7 @@ Note tes relevés au fil de l'eau dans /tmp/mca-340-lot1-notes.txt.
 
 Règles :
 - Un sujet = un commit, première ligne de 72 caractères au plus, poussé aussitôt ; les messages sont ceux de ce prompt.
-- Interdits : aucun git merge autre que celui de l'étape 4 ; aucune fusion vers main, aucun push de la branche vers main ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucune modification de code ni de document hors des résolutions de l'étape 5 ; aucune écriture ni changement de branche dans /Users/fire/code/projects/arm/mca ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu ; ne lance ni bin/check_all.sh ni aucune commande de plateforme.
+- Interdits : aucun git merge autre que celui de l'étape 4 ; aucune fusion vers main, aucun push de la branche vers main ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucune modification de code ni de document hors des résolutions de l'étape 5 ; aucune écriture ni changement de branche dans [ancien dossier] ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu ; ne lance ni bin/check_all.sh ni aucune commande de plateforme.
 - Règle d'arrêt : si la réalité contredit ces étapes (empreinte différente, conflit en plus ou en moins, test rouge deux fois), arrête-toi : git merge --abort ou git revert --abort si l'opération est en cours, rien n'est poussé sur la branche ; écris le constat au fil (étape 9) et pose la question au format de la skill user-arbitration, numérotée 1, 2, 3. Pas de correctif improvisé.
 
 Vérifiable à la fin : origin/mca-340-recette-vierge sur banc-local, deux commits après 6b4eb28 (doublon annulé, fusion de main) ; les tests de l'étape 7 verts ; une entrée au fil sur main ; git status --short et git log @{u}.. vides dans /tmp/mca-340 et /tmp/mca-340-fil.
@@ -150,7 +150,7 @@ Vérification du superviseur, dans `/tmp/mca-340-sup` (`git clone -q http://forg
 10. Dans le clone placé sur la branche (`git checkout -q --detach $B`) : les tests de l'étape 7 du prompt, mêmes résultats.
 11. Contrôle complet, seul sur le Mac (fin d'un lot compliqué, `AGENTS.md` §3), dans le clone placé sur `$B` :
     - `pgrep -fl 'check_all.sh|lancer_controles.py'` → rien ; sinon attendre qu'il finisse : un seul contrôle à la fois sur le Mac ;
-    - `mkdir -p .local && ln -s /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK` → `VENV_OK` (tests d'écran de la console : `all-commands.md`, lu par la console, a changé) ;
+    - `mkdir -p .local && ln -s [ancien dossier]/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK` → `VENV_OK` (tests d'écran de la console : `all-commands.md`, lu par la console, a changé) ;
     - `container system status | grep -q running && echo MOTEUR_OK` → `MOTEUR_OK` ;
     - `L=$(mktemp /tmp/check.XXXXXX); MCA_CHECK_PROCESSUS=6 MCA_TEST_CONTROLLER_IMAGE=docker.io/local/mca-controller:src-2b755b686f265d90 bin/check_all.sh > "$L" 2>&1; echo "EXIT=$?"; grep -E "ÉCHEC|VERTS|CIBLÉ|EN ÉCHEC|SAUTÉS|^Ran " "$L"` → `EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS`, deux lignes `Ran N tests` suivies d'`OK`, aucune ligne `SAUTÉS`. Un échec hors des 18 fichiers du contrôle 4 se rejoue seul sur la tête et sur `$MAIN0` (instables connus sur ce Mac : un test d'écran en `NoMatches('#activite')`, `test_confirmations_destruction.sh` sous charge, `test_gitops_yaml` sans l'image épinglée) ; trois contrôles complets au plus.
 12. `git branch -r --contains $B` → `origin/mca-340-recette-vierge` seulement ; `git log --format='%h %s' -3 origin/main -- bin code config` → aucun commit du lot 1.
@@ -175,7 +175,7 @@ Le lot 1 est exécuté et poussé (fil, entrée du 12/11/2026 à 09:59) : branch
 Les lots 2 à 4 ne commencent qu'après la fusion d'MCA-350 dans `main` (§4).
 
 ```text
-Tu supervises MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien) : tu vérifies le lot 1, déjà exécuté et poussé, tu lances le contrôle complet de fin de lot, puis tu coches sur main les quatre cases que ce lot prouve. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu n'écris aucun code et tu ne corriges rien. Tu ne fusionnes rien, tu ne touches à aucun cluster et tu ne lis aucun secret. Le dossier /Users/fire/code/projects/arm/mca se lit seulement (son identité git, et son .local/venv-console relié dans ton clone à l'étape 0) : tu n'y changes jamais de branche, il sert à MCA-350. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle. Tu réponds en français.
+Tu supervises MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien) : tu vérifies le lot 1, déjà exécuté et poussé, tu lances le contrôle complet de fin de lot, puis tu coches sur main les quatre cases que ce lot prouve. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu n'écris aucun code et tu ne corriges rien. Tu ne fusionnes rien, tu ne touches à aucun cluster et tu ne lis aucun secret. Le dossier [ancien dossier] se lit seulement (son identité git, et son .local/venv-console relié dans ton clone à l'étape 0) : tu n'y changes jamais de branche, il sert à MCA-350. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle. Tu réponds en français.
 
 Accord de l'utilisateur : « J'autorise la vérification du lot 1 d'MCA-340, le contrôle complet de fin de lot sur la branche mca-340-recette-vierge, puis, sur main, les quatre cases prouvées par ce lot, l'entrée de supervision au fil et son push. Aucune fusion. »
 
@@ -191,10 +191,10 @@ Décisions déjà prises, à ne pas reposer :
 
 Étape 0 : ton clone
 test ! -e /tmp/mca-340-sup && git clone -q http://forgejo.local/ci-admin/mca.git /tmp/mca-340-sup && cd /tmp/mca-340-sup
-git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)"; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)"
+git config user.name "$(git -C [ancien dossier] config user.name)"; git config user.email "$(git -C [ancien dossier] config user.email)"
 git rev-parse origin/mca-340-recette-vierge   → eca7f6cc016e136b2daddb8aff78c0f7abb05d60. Sinon, arrête-toi et rends compte : quelqu'un a poussé après le lot 1.
 git checkout -q --detach origin/mca-340-recette-vierge
-mkdir -p .local && ln -s /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK   → VENV_OK
+mkdir -p .local && ln -s [ancien dossier]/.local/venv-console .local/venv-console && test -x .local/venv-console/bin/python && echo VENV_OK   → VENV_OK
 git status --short   → vide (.local est ignoré par git)
 Les variables ne survivent pas d'une commande à l'autre : redonne en tête de chaque commande qui s'en sert B=origin/mca-340-recette-vierge ; MAIN0=2227dbe2c3650aa2de1862b0c51cbffdf75c2589 ; M=eca7f6cc016e136b2daddb8aff78c0f7abb05d60. Note tes relevés dans /tmp/mca-340-sup-notes.txt.
 
@@ -253,7 +253,7 @@ git push origin main ; puis git status --short et git log @{u}..   → vides.
 
 Règle d'arrêt : si un contrôle ne donne pas son résultat attendu (hors du cas des instables de l'étape 3), arrête-toi. Ne coche aucune case. Écris le constat au fil (étape 4, sans les cases), commite-le seul et pousse-le. Puis pose la question au format de la skill user-arbitration, numérotée 1, 2, 3. Pas de correctif improvisé.
 
-Interdits : aucun git merge, aucune fusion vers main ni vers une autre branche ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucun push sur la branche mca-340-recette-vierge ; aucune modification hors de issue.md et comments.md d'MCA-340 sur main ; aucune écriture ni changement de branche dans /Users/fire/code/projects/arm/mca ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu.
+Interdits : aucun git merge, aucune fusion vers main ni vers une autre branche ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucun push sur la branche mca-340-recette-vierge ; aucune modification hors de issue.md et comments.md d'MCA-340 sur main ; aucune écriture ni changement de branche dans [ancien dossier] ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu.
 
 Puis rends un compte rendu en français : chaque contrôle et son résultat, le commit, ce qui a été vérifié ou non, chaque fichier modifié et pourquoi, et que git status --short et git log @{u}.. sont vides. Ne commence pas le lot 2.
 ```
@@ -340,7 +340,7 @@ Prompt du lot 2 :
 ```text
 Tu es l'IA d'exécution d'MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien), lot 2 : mettre la branche mca-340-recette-vierge à jour avec main, qui contient maintenant MCA-350 (et MCA-370, MCA-371, MCA-372), hors plateforme. Tu n'écris aucun code : tu fusionnes main dans la branche et tu résous ses quatre conflits par le script fourni. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient. Tu réponds en français.
 
-Dossiers : /tmp/mca-340-lot2 (la branche) et /tmp/mca-340-lot2-fil (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seule exception, en lecture seule : l'identité git du dossier /Users/fire/code/projects/arm/mca (étape 1) ; tu n'y écris rien et tu n'y changes pas de branche. Tu ne touches à aucun cluster.
+Dossiers : /tmp/mca-340-lot2 (la branche) et /tmp/mca-340-lot2-fil (le fil du ticket, sur main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp. Seule exception, en lecture seule : l'identité git du dossier [ancien dossier] (étape 1) ; tu n'y écris rien et tu n'y changes pas de branche. Tu ne touches à aucun cluster.
 
 À lire d'abord, en entier, une fois /tmp/mca-340-lot2 cloné : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; puis, sur main (git show origin/main:CHEMIN) : issues/present/0340/plan.md (§4), issues/present/0340/supervision.md (§7) et la fin de issues/present/0340/comments.md (entrées du 12/11/2026).
 
@@ -352,7 +352,7 @@ Note tes relevés au fil de l'eau dans /tmp/mca-340-lot2-notes.txt.
 
 1. Le clone, l'identité et le point de départ.
    test ! -e /tmp/mca-340-lot2 && git clone -q http://forgejo.local/ci-admin/mca.git /tmp/mca-340-lot2 && cd /tmp/mca-340-lot2
-   git config user.name "$(git -C /Users/fire/code/projects/arm/mca config user.name)" ; git config user.email "$(git -C /Users/fire/code/projects/arm/mca config user.email)"
+   git config user.name "$(git -C [ancien dossier] config user.name)" ; git config user.email "$(git -C [ancien dossier] config user.email)"
    git checkout -q mca-340-recette-vierge && git rev-parse HEAD   → eca7f6cc016e136b2daddb8aff78c0f7abb05d60. Sinon, arrête-toi et dis-le.
    git rev-parse origin/main   → note cette valeur : c'est MAIN1, à citer au fil.
    git merge-base --is-ancestor b89a0d0 origin/main && echo CONTIENT_350   → CONTIENT_350. Sinon, arrête-toi.
@@ -416,7 +416,7 @@ Note tes relevés au fil de l'eau dans /tmp/mca-340-lot2-notes.txt.
 
 Règles :
 - Un sujet = un commit, première ligne de 72 caractères au plus, poussé aussitôt ; les messages sont ceux de ce prompt.
-- Interdits : aucun git merge autre que celui de l'étape 3 ; aucune fusion vers main, aucun push de la branche vers main ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucune modification de code ni de document hors du script de l'étape 4 ; aucune écriture ni changement de branche dans /Users/fire/code/projects/arm/mca ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu ; ne lance ni bin/check_all.sh ni aucune commande de plateforme.
+- Interdits : aucun git merge autre que celui de l'étape 3 ; aucune fusion vers main, aucun push de la branche vers main ; jamais --force, reset --hard, stash, réécriture d'historique ni suppression de branche ; aucune modification de code ni de document hors du script de l'étape 4 ; aucune écriture ni changement de branche dans [ancien dossier] ; aucun cluster, aucun kubectl, kiac ni sudo ; aucun secret lu ; ne lance ni bin/check_all.sh ni aucune commande de plateforme.
 - Règle d'arrêt : si la réalité contredit ces étapes (tête différente, empreinte différente, conflit en plus ou en moins, script en erreur, test rouge deux fois), arrête-toi : git merge --abort si la fusion est en cours, rien n'est poussé sur la branche ; écris le constat au fil (étape 8) et pose la question au format de la skill user-arbitration, numérotée 1, 2, 3. Pas de correctif improvisé.
 
 Vérifiable à la fin : origin/mca-340-recette-vierge sur banc-local, un commit de fusion de plus après eca7f6c, sans ligne « # » dans son message ; les tests de l'étape 6 verts ; une entrée au fil sur main ; git status --short et git log @{u}.. vides dans /tmp/mca-340-lot2 et /tmp/mca-340-lot2-fil.
@@ -438,11 +438,11 @@ Choix faits par la planification, relevés dans le code le 12/11/2026 :
 ```text
 Tu es l'IA d'exécution d'MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien), lots 3 et 4, les derniers. Partie A : les essais réels sur la plateforme de test mca-cluster de ce Mac. Partie B, si et seulement si toute la partie A est verte : fusion de la branche dans main, clôture du ticket, suppression de la branche. Le code est écrit, testé et validé : tu n'écris aucun code. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient. Tu réponds en français.
 
-Dossiers : /Users/fire/code/projects/arm/mca, propriétaire d'mca-cluster (les commandes de plateforme ne marchent que depuis lui) ; /tmp pour tes relevés et pour le clone du fil en cas d'arrêt. Aucun autre agent ne travaille dans ce dossier pendant ta session.
+Dossiers : [ancien dossier], propriétaire d'mca-cluster (les commandes de plateforme ne marchent que depuis lui) ; /tmp pour tes relevés et pour le clone du fil en cas d'arrêt. Aucun autre agent ne travaille dans ce dossier pendant ta session.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; .claude/skills/cluster-health/SKILL.md ; docs/manuals/administrator/controller-short-cycle.md ; dans le dossier, sur main : issues/present/0340/issue.md, plan.md (§5 et §6), supervision.md (§8) et la fin de comments.md (entrées du 12/11/2026).
 
-Accord de l'utilisateur : « J'autorise l'exécution des lots 3 et 4 du plan d'MCA-340, dans le dossier /Users/fire/code/projects/arm/mca : passer sur la branche mca-340-recette-vierge ; reconstruire l'image du contrôleur par bin/offline_images_download_script_kiac_mca.sh --only controller (ce qui modifie .local/offline-images/), puis la mettre en service sur mca-cluster par --reinstall-infra-repo (et --finalize s'il le demande) ; jouer sur mca-cluster les essais réels du plan : deux remises à zéro de la recette, ajout de demo-break, copies d'essai dans le volume d'état du contrôleur, retrait par --remove-project demo-break, vérifications « il ne reste rien » et --verify ; puis, si tout est vert, fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution des lots 3 et 4 du plan d'MCA-340, dans le dossier [ancien dossier] : passer sur la branche mca-340-recette-vierge ; reconstruire l'image du contrôleur par bin/offline_images_download_script_kiac_mca.sh --only controller (ce qui modifie .local/offline-images/), puis la mettre en service sur mca-cluster par --reinstall-infra-repo (et --finalize s'il le demande) ; jouer sur mca-cluster les essais réels du plan : deux remises à zéro de la recette, ajout de demo-break, copies d'essai dans le volume d'état du contrôleur, retrait par --remove-project demo-break, vérifications « il ne reste rien » et --verify ; puis, si tout est vert, fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Rien d'autre. »
 
 Décisions déjà prises, à ne pas reposer :
 - Le premier check-clean (inventaire avant, A3) peut dire NO-GO, code 1 : c'est un relevé de l'historique laissé par les campagnes précédentes, pas un échec.
@@ -457,7 +457,7 @@ Note tes relevés dans /tmp/mca-340-final-notes.txt. Chaque commande longue écr
 PARTIE A — essais réels (lot 3)
 
 A0. Départ, lecture seule.
-   cd /Users/fire/code/projects/arm/mca ; scutil --get LocalHostName   → FastBookPro
+   cd [ancien dossier] ; scutil --get LocalHostName   → FastBookPro
    git branch --show-current   → main ; git status --short et git log @{u}..   → vides ; grep -c '# --- recette:' config/projects.yaml   → 0
    Bloc « santé du cluster » de la skill cluster-health   → EN PAUSE, 2 nœuds Ready, aucun pod hors Running ou Completed, applications Synced Healthy, Forgejo HTTP 200, 100 Go libres ou plus
    kiac get clusters   → mca-cluster seul ; pgrep -il omlx   → note s'il tourne (il ne sert qu'à A10)
@@ -549,16 +549,16 @@ Le dernier prompt (§8) s'est arrêté en A4 sur le profil d'essai d'MCA-367 res
 ```text
 Tu es l'IA d'exécution d'MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien) : tu reprends les lots 3 et 4 après l'arrêt en A4. Tu mets d'abord de côté le profil d'essai d'MCA-367 resté dans le dossier, puis tu joues les étapes A3 à A10 et B1 à B6 du dernier prompt, telles quelles. Tu n'écris aucun code. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient. Tu réponds en français.
 
-Dossiers : /Users/fire/code/projects/arm/mca, propriétaire d'mca-cluster ; /tmp pour tes relevés. Aucun autre agent n'y travaille pendant ta session.
+Dossiers : [ancien dossier], propriétaire d'mca-cluster ; /tmp pour tes relevés. Aucun autre agent n'y travaille pendant ta session.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; .claude/skills/cluster-health/SKILL.md ; puis, sur main (le dossier est sur la branche : lis-les par git show banc-local/main:CHEMIN après git fetch -q banc-local) : issues/present/0340/design.md (§9), issues/present/0340/supervision.md (§8 et §9) et la fin de issues/present/0340/comments.md (entrées du 12/11/2026). Le prompt du §8 est ta référence pour les étapes A3 à A10 et B1 à B6, ses décisions déjà prises, ses interdits et sa règle d'arrêt : ils valent ici à l'identique.
 
-Accord de l'utilisateur : « J'autorise la reprise des lots 3 et 4 d'MCA-340 : mettre de côté le profil d'essai d'MCA-367 en renommant /Users/fire/code/projects/arm/mca/.local/fast.env en .local/fast.env.mca367, sans rien effacer ni lire des fichiers qu'il désigne ; puis, dans le dossier /Users/fire/code/projects/arm/mca, jouer sur mca-cluster les étapes A3 à A10 du prompt de supervision.md §8 (deux remises à zéro de la recette, ajout de demo-break, copies d'essai dans le volume d'état du contrôleur, retrait par --remove-project demo-break, vérifications « il ne reste rien » et --verify) ; puis, si tout est vert, les étapes B1 à B6 : fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Le profil reste de côté à la fin. Rien d'autre. »
+Accord de l'utilisateur : « J'autorise la reprise des lots 3 et 4 d'MCA-340 : mettre de côté le profil d'essai d'MCA-367 en renommant [ancien dossier]/.local/fast.env en .local/fast.env.mca367, sans rien effacer ni lire des fichiers qu'il désigne ; puis, dans le dossier [ancien dossier], jouer sur mca-cluster les étapes A3 à A10 du prompt de supervision.md §8 (deux remises à zéro de la recette, ajout de demo-break, copies d'essai dans le volume d'état du contrôleur, retrait par --remove-project demo-break, vérifications « il ne reste rien » et --verify) ; puis, si tout est vert, les étapes B1 à B6 : fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Le profil reste de côté à la fin. Rien d'autre. »
 
 Note tes relevés dans /tmp/mca-340-reprise-notes.txt ; chaque commande longue écrit son journal dans un fichier à toi (L=$(mktemp /tmp/mca-340-reprise.XXXXXX)).
 
 R0. Départ, lecture seule.
-   cd /Users/fire/code/projects/arm/mca ; scutil --get LocalHostName   → FastBookPro
+   cd [ancien dossier] ; scutil --get LocalHostName   → FastBookPro
    git branch --show-current   → mca-340-recette-vierge ; git rev-parse HEAD   → fa7dfd68ef4c7751bf1213c984eec5079a90000f ; git status --short et git log @{u}..   → vides
    Bloc « santé du cluster » de la skill cluster-health   → EN PAUSE, 2 nœuds Ready, aucun pod hors Running ou Completed, applications Synced Healthy, Forgejo HTTP 200
    kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache --request-timeout=60s -n mca-system exec deploy/mca-controller -c controller -- python3 -c "print(open('/app/mca_controller.py').read().count('def forget_code_copies'))"   → 1
@@ -587,11 +587,11 @@ La reprise du §9 s'est arrêtée en A8 (fil, entrée d'exécution de 12:07) : j
 ```text
 Tu es l'IA d'exécution d'MCA-340 (ajouter et retirer un projet : un retrait complet, qui ne laisse rien) : tu reprends les lots 3 et 4 après l'arrêt en A8. L'attente de A8 était fausse et elle est corrigée. Tu joues dans l'ordre A8 corrigé, A8 bis (une troisième remise à zéro), A9 et A10, puis B1 à B6 du dernier prompt. Tu n'écris aucun code. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient. Tu réponds en français.
 
-Dossiers : /Users/fire/code/projects/arm/mca, propriétaire d'mca-cluster ; /tmp pour tes relevés. Aucun autre agent n'y travaille pendant ta session.
+Dossiers : [ancien dossier], propriétaire d'mca-cluster ; /tmp pour tes relevés. Aucun autre agent n'y travaille pendant ta session.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; .claude/skills/cluster-health/SKILL.md. Puis, sur main (le dossier est sur la branche : lis-les par git show banc-local/main:CHEMIN après git fetch -q banc-local) : issues/present/0340/plan.md (§5), issues/present/0340/supervision.md (§8, §9 et §10) et la fin de issues/present/0340/comments.md (entrées du 12/11/2026). Le prompt du §8 est ta référence pour A9, A10 et B1 à B6, pour ses décisions déjà prises, ses interdits et sa règle d'arrêt : ils valent ici à l'identique, sauf ce que ce prompt change.
 
-Accord de l'utilisateur : « J'autorise la reprise des lots 3 et 4 d'MCA-340 après l'arrêt en A8, dans le dossier /Users/fire/code/projects/arm/mca et sur mca-cluster : l'inventaire après corrigé (check-clean, NO-GO attendu sur l'historique d'apps-gitops seulement) ; une troisième remise à zéro de la recette (CONFIRM_RECETTE=1 bin/reset_mca.sh acceptance, qui recrée apps-gitops à neuf), suivie de check-clean ; puis les étapes A9 et A10 (--verify) du prompt de supervision.md §8. Ensuite, si tout est vert, les étapes B1 à B6 : fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Le profil d'MCA-367 reste de côté. Rien d'autre. »
+Accord de l'utilisateur : « J'autorise la reprise des lots 3 et 4 d'MCA-340 après l'arrêt en A8, dans le dossier [ancien dossier] et sur mca-cluster : l'inventaire après corrigé (check-clean, NO-GO attendu sur l'historique d'apps-gitops seulement) ; une troisième remise à zéro de la recette (CONFIRM_RECETTE=1 bin/reset_mca.sh acceptance, qui recrée apps-gitops à neuf), suivie de check-clean ; puis les étapes A9 et A10 (--verify) du prompt de supervision.md §8. Ensuite, si tout est vert, les étapes B1 à B6 : fusionner mca-340-recette-vierge dans main, pousser main sur banc-local, cocher les cases, clore MCA-340 et supprimer sa branche, sur banc-local et dans le dossier. Le profil d'MCA-367 reste de côté. Rien d'autre. »
 
 Décisions déjà prises, à ne pas reposer :
 - Juste après l'ajout puis le retrait d'un projet de recette, check-clean dit NO-GO (code 1) sur l'historique d'apps-gitops : c'est voulu. Ce dépôt est partagé par tous les projets, et la règle R15 n'efface l'historique qu'à la remise à zéro de la recette. Ce NO-GO n'est pas un échec.
@@ -605,7 +605,7 @@ Relevé d'apps-gitops, en lecture seule, dans le pod de Forgejo (il sert en A8 e
    FP=$(k -n forgejo get pods -o name | grep -E '^pod/forgejo-' | head -1); k -n forgejo exec "$FP" -c forgejo -- sh -c 'G=/data/git/gitea-repositories/ci-admin/apps-gitops.git; git --git-dir=$G log main --format="%h %cI %s"; echo "fichiers: $(git --git-dir=$G ls-tree -r --name-only main | wc -l)"; echo "chemins demo-break: $(git --git-dir=$G ls-tree -r --name-only main | grep -c demo-break)"'
 
 R0. Départ, en lecture seule.
-   cd /Users/fire/code/projects/arm/mca ; scutil --get LocalHostName   → FastBookPro
+   cd [ancien dossier] ; scutil --get LocalHostName   → FastBookPro
    git branch --show-current   → mca-340-recette-vierge ; git rev-parse HEAD   → fa7dfd68ef4c7751bf1213c984eec5079a90000f ; git status --short et git log @{u}..   → vides ; grep -c '# --- recette:' config/projects.yaml   → 0
    test ! -e .local/fast.env && test -e .local/fast.env.mca367 && echo PROFIL_DE_COTE   → PROFIL_DE_COTE
    Bloc « santé du cluster » de la skill cluster-health   → EN PAUSE, 2 nœuds Ready, aucun pod hors Running ou Completed, applications Synced Healthy, Forgejo HTTP 200

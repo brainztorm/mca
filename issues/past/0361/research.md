@@ -4,7 +4,7 @@ Ce document établit les faits sur lesquels reposent `design.md`, `plan.md` et `
 
 ## 1. Cadre de la vérification
 
-- Machine : `MacStudio2` (`hostname -s`), dossier `/Users/fire/code/projects/arm/gitops-test-fast-1`, 32 cœurs, 486 Gio libres le 04/11/2026.
+- Machine : `MacStudio2` (`hostname -s`), dossier `[ancien dossier]`, 32 cœurs, 486 Gio libres le 04/11/2026.
 - Arbre lu : la fusion de `origin/354-bis-lot7` dans `mca-361-protections-banc`, préparée dans un clone jetable. Les numéros de ligne ci-dessous sont ceux de cet arbre. La fusion ne change ni le Day-0, ni `bin/acceptance_mca.sh`, ni `code/mca/tools/platform_folder.sh`, ni `code/mca/tools/lancer_controles.py`.
 - Sources extérieures lues : `server/model/repo.go` et `server/api/repo.go` de Woodpecker au tag `v3.17.0`.
 - Aucune plateforme démarrée, aucun cache touché, aucun secret lu. Le moteur `container` a été démarré pour le contrôle complet (§10), puis arrêté.

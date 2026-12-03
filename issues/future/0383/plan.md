@@ -159,13 +159,13 @@ Aucun autre fichier n’est modifié (en particulier `bin/platform_mca.sh` et `c
 
 Une fois le Lot 1 validé sur la branche `mca-383-teardown-ownership-inventory` :
 
-- Banc : `MacStudio2`, dossier `/Users/fire/code/projects/arm/mca` (cible `mca-cluster`, contexte résiduel `mca-cluster-context`, moteur `container` arrêté, coexistence avec `mca-studio2` dans `/Users/fire/code/projects/arm/mca-studio2`).
+- Banc : `MacStudio2`, dossier `/Users/fire/code/projects/me/MCA` (cible `mca-cluster`, contexte résiduel `mca-cluster-context`, moteur `container` arrêté, coexistence avec `mca-studio2` dans `[ancien dossier]`).
 - Vérification avant : relever les contextes `kubectl`, `/etc/hosts` (lignes `.local`), présence de `~/.omlx/api_key` (`test -s`, sans jamais lire le contenu) et état du reçu dans `../mca-studio2/`.
 - Essai réel : exécuter `bin/teardown_mca.sh --check`, puis (sur accord explicite) `bin/teardown_mca.sh --purge-images` (ou depuis la console) depuis la version corrigée.
 - Vérification après :
   - code retour `0` ;
   - `mca-cluster-context` retiré de `kubectl config get-contexts` ;
   - `mca-studio2-context`, les 4 lignes `.local` de `/etc/hosts`, `~/.omlx/api_key` et les images du moteur `container` sont intacts ;
-  - la console dans `/Users/fire/code/projects/arm/mca` affiche `aucun-cluster` ;
+  - la console dans `/Users/fire/code/projects/me/MCA` affiche `aucun-cluster` ;
   - moteur `container` remis dans son état initial (arrêté) en fin d’essai (`AGENTS.md` §2).
 - Avant clôture et fusion (après accord de l’utilisateur) : contrôle complet `bin/check_all.sh` sur le clone de vérification.

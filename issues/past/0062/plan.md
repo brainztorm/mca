@@ -16,7 +16,7 @@ Ce plan détaille l'exécution séquentielle et entièrement automatisée des de
 ### 0.2 Règles communes à tous les lots d'exécution (Lots A, B et C)
 
 1. **Zéro geste manuel demandé à l'utilisateur** : aucun clic manuel dans un navigateur, aucune saisie de mot de passe (`sudo` interdit), aucune création manuelle de jeton ni lecture/affichage de secret (`.local/secrets/`, `~/.omlx/api_key`, `~/.config/gh/`).
-2. **Isolation stricte des dossiers (`MCA-324`, `R14`)** : les agents d'exécution travaillent uniquement sous `/tmp` (`/tmp/mca-62-suivi` sur `main` pour le suivi, `/tmp/mca-62` sur `mca-62-phase2-ui` pour le code, `/tmp/mca-62-banc` au Lot C pour la plateforme `clone-mca62`). Ils ne modifient jamais `/Users/fire/code/projects/arm/mca`, `/Users/fire/code/projects/arm/mca-studio` ni `/Users/fire/code/projects/arm/mca-studio2`.
+2. **Isolation stricte des dossiers (`MCA-324`, `R14`)** : les agents d'exécution travaillent uniquement sous `/tmp` (`/tmp/mca-62-suivi` sur `main` pour le suivi, `/tmp/mca-62` sur `mca-62-phase2-ui` pour le code, `/tmp/mca-62-banc` au Lot C pour la plateforme `clone-mca62`). Ils ne modifient jamais `[ancien dossier]`, `[ancien dossier]` ni `[ancien dossier]`.
 3. **Les tests d'abord (`R9`)** : dans les Lots A et B, chaque nouveau test est écrit et **exécuté en échec attendu** avant l'écriture du code correspondant, puis ré-exécuté au vert après implémentation. Aucun test existant n'est supprimé ni assoupli.
 4. **Contrôles ciblés uniquement pendant les Lots A, B et C (`AGENTS.md` §3)** : `bin/check_all.sh` n'est lancé qu'une seule fois, au Lot D.
 5. **Arrêt propre en cas d'imprévu (§5)** : le superviseur reprend les accords du fil, corrige les écarts techniques et consigne les faits. Le §5 règle les blocages qui subsistent.
@@ -190,12 +190,12 @@ Dans `/tmp/mca-62` (`mca-62-phase2-ui`) :
 
 1. Pousser d’abord le projet, ses tests et son contrat, relever leur SHA et vérifier que le clone de banc est exactement à cette révision. Cloner la branche `mca-62-phase2-ui` dans `/tmp/mca-62-banc` et initialiser son identité isolée :
    ```bash
-   bin/mca-init-day0-kiac_mca.sh --init-clone clone-mca62 --cache-from /Users/fire/code/projects/arm/mca
+   bin/mca-init-day0-kiac_mca.sh --init-clone clone-mca62 --cache-from [ancien dossier]
    bin/offline_images_download_script_kiac_mca.sh
    bin/mca-init-day0-kiac_mca.sh
    bin/mca-init-day0-kiac_mca.sh --platforms-check
    ```
-   **Attendu** : `clone-mca62` installée et en `Pause`, `values-published.yaml` contient `images.uiRunner`, `--platforms-check` retourne `PLATEFORMES : GO (code 0)`, aucun fichier de `/Users/fire/code/projects/arm/mca*` ni `/etc/hosts` n'a été touché.
+   **Attendu** : `clone-mca62` installée et en `Pause`, `values-published.yaml` contient `images.uiRunner`, `--platforms-check` retourne `PLATEFORMES : GO (code 0)`, aucun fichier de `[ancien dossier]*` ni `/etc/hosts` n'a été touché.
 
 Vérifier la finalisation et une première PR exécutée par Woodpecker avant la campagne. Conformément à la décision 2.1, limiter l’activation autonome de Woodpecker à ce banc d’MCA-62. Vérifier son identité et son reçu de propriété, utiliser les identifiants de laboratoire et les routes isolées du clone, réutiliser un jeton valide et vérifier l’utilisateur Woodpecker. Tester le refus d’un autre nom, d’un reçu incohérent, d’un dossier étranger et d’une redirection vers une autre plateforme. L’IA reste réelle. Un GO de coexistence et une installation en Pause seuls ne prouvent pas la CI. Vérifier le suivi effectif par le slave et la disponibilité de l’image sur les deux rôles en appliquant puis retirant par PR GitOps le contrat de démonstration sur le master `clone-mca62` et son pair temporaire `test-gitops-1-clone-mca62` (accord du 19/11/2026). Le superviseur prépare et retire ce pair avec le kit de recette. Consigner les deux identités, les révisions appliquées et le retrait.
 

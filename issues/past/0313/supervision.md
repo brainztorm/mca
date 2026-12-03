@@ -40,9 +40,9 @@ Pour rejouer le contrôle complet dans ce clone (lots A et B), il faut, sinon de
 
 ```bash
 cd /tmp/mca313-supervision && mkdir -p .local/offline-images
-ln -sfn /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console
+ln -sfn [ancien dossier]/.local/venv-console .local/venv-console
 for F in versions.lock docker.io_local_mca-controller_v1.tar docker.io_local_mca-ci-tools_v1.tar docker.io_local_mca-repair-node_v1.tar; do
-  cp -p "/Users/fire/code/projects/arm/mca/.local/offline-images/$F" .local/offline-images/
+  cp -p "[ancien dossier]/.local/offline-images/$F" .local/offline-images/
 done
 L=$(mktemp /tmp/check.XXXXXX); bin/check_all.sh > "$L" 2>&1; echo "EXIT=$?"; grep -E "ÉCHEC|VERTS|CIBLÉ|EN ÉCHEC|^Ran |SAUT" "$L"
 ```
@@ -92,7 +92,7 @@ Chaque prompt commence par `git pull --ff-only` : l'agent suivant récupère ain
 ```text
 Tu es Claude Sonnet 5.5, IA d'exécution d'MCA-313 (installer et désinstaller MCA sur un Mac neuf). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow.
 
-Dossier : /Users/fire/code/projects/mca_test/mca, branche mca-313-setup. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans /Users/fire/code/projects/arm/mca ni dans arm/gitops-test-fast-1 ou -2.
+Dossier : /Users/fire/code/projects/mca_test/mca, branche mca-313-setup. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans [ancien dossier] ni dans [ancien dossier] ou -2.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0313/plan.md §0.2 puis §9 ter.0, §9 ter.1, §9 ter.2 et §9 ter.3. Là où le §9 ter contredit le §0.2, le §9 ter l'emporte (journal à soi pour le contrôle complet, interdits).
 
@@ -140,7 +140,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es Claude Sonnet 5.5, IA d'exécution d'MCA-313. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow.
 
-Dossier : /Users/fire/code/projects/mca_test/mca, branche mca-313-setup. Tu ne lis et n'écris que là et dans /tmp ; jamais dans arm/mca ni arm/gitops-test-fast-*. Commence par : git status --short (vide attendu) puis git pull --ff-only.
+Dossier : /Users/fire/code/projects/mca_test/mca, branche mca-313-setup. Tu ne lis et n'écris que là et dans /tmp ; jamais dans [ancien dossier] ni [ancien dossier]*. Commence par : git status --short (vide attendu) puis git pull --ff-only.
 
 À lire d'abord : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0313/plan.md §9 ter.0 et §9 ter.4 en entier, chaque point. Le §9 ter l'emporte sur le §0.2.
 
@@ -338,7 +338,7 @@ Déroulé :
 1. Désinstallation finale (§9 ter.7). La demande d'accord s'affiche à l'écran : préviens l'utilisateur. Ensuite, il lance :
    cd /Users/fire/code/projects/mca_test/mca && bin/mca-init-day0-kiac_mca.sh --update-hosts
    Fais les vérifications du §9 ter.6 point 4. Ne redemande pas la sauvegarde de la clé.
-2. Dis à l'utilisateur : la plateforme de la preuve est enlevée ; la sauvegarde ~/.omlx/api_key.sauvegarde-mca313 existe ; la réinstallation depuis arm/mca (MCA-328) attend son feu vert et n'est pas ce lot.
+2. Dis à l'utilisateur : la plateforme de la preuve est enlevée ; la sauvegarde ~/.omlx/api_key.sauvegarde-mca313 existe ; la réinstallation depuis [ancien dossier] (MCA-328) attend son feu vert et n'est pas ce lot.
 3. Clôture (§10) :
    - Coche les cases d'issue.md une à une, chacune avec sa preuve dans le fil, d'après la table du §9 ter.8.
    - La case « bin/check_all.sh vert » se prouve par le contrôle complet de la fusion du lot B (dernier commit qui touche du code). Ne relance pas de contrôle de code pour des commits de suivi (AGENTS.md §3).
@@ -397,7 +397,7 @@ Puis rends le compte rendu final : ce qui est prouvé, ce qui ne l'est pas, les 
 3. Si un contrôle du lot E échoue : ne pas déplacer l'issue ; entrée « écart constaté », question à l'utilisateur.
 4. Compte rendu à l'utilisateur : ce qui est prouvé, lot par lot ; ce qui ne l'est pas ; les commits ; et la commande de fusion à lui proposer, **sans la lancer** (règle absolue : aucune fusion sans son accord) :
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git fetch origin && git switch main && git pull --ff-only && git merge --no-ff origin/mca-313-setup
+   cd [ancien dossier] && git fetch origin && git switch main && git pull --ff-only && git merge --no-ff origin/mca-313-setup
    ```
    (`git merge` demande d'ailleurs son accord à l'écran, `.claude/settings.json`.)
 5. `rm -rf /tmp/mca313-supervision`.

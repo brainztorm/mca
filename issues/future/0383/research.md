@@ -4,11 +4,11 @@ Ce document consigne les faits constatés sur MacStudio2 et dans le code au comm
 
 ## 1. Relevé réel sur MacStudio2 (lecture seule)
 
-Relevé effectué le 2026-11-21 sur la machine `MacStudio2`, dans `/Users/fire/code/projects/arm/mca` (initialement au commit `3a315fea`, identique sur `platform_folder.sh` au commit `f0f9a277` d’`origin/main`) :
+Relevé effectué le 2026-11-21 sur la machine `MacStudio2`, dans `[ancien dossier]` (initialement au commit `3a315fea`, identique sur `platform_folder.sh` au commit `f0f9a277` d’`origin/main`) :
 
-- Identité du dossier `/Users/fire/code/projects/arm/mca` : pas de `.local/fast.env` → `CLUSTER_NAME=mca-cluster`, `KUBE_CONTEXT=mca-cluster-context`.
-- Reçu local : `.local/state/platform-installation.json` **absent** dans `/Users/fire/code/projects/arm/mca`.
-- Dossier voisin : `/Users/fire/code/projects/arm/mca-studio2` existe et contient `.local/fast.env` ainsi que `.local/state/platform-installation.json` (plateforme `mca-studio2`, installée lors d’MCA-376).
+- Identité du dossier `[ancien dossier]` : pas de `.local/fast.env` → `CLUSTER_NAME=mca-cluster`, `KUBE_CONTEXT=mca-cluster-context`.
+- Reçu local : `.local/state/platform-installation.json` **absent** dans `[ancien dossier]`.
+- Dossier voisin : `[ancien dossier]` existe et contient `.local/fast.env` ainsi que `.local/state/platform-installation.json` (plateforme `mca-studio2`, installée lors d’MCA-376).
 - Contextes Kubernetes (`kubectl config get-contexts`) : `mca-cluster-context`, `mca-fast-1-context`, `mca-fast-2-context`, `* mca-studio2-context` (plus `k3d-forgejo`, `kiac-openhands-local`).
 - Moteur Apple `container` : `container system status` → code `1` (`apiserver is not running and not registered with launchd`).
 - Inventaire `kiac` : `kiac get clusters` → code `1` (`Error: container ls -a --format json failed: exit status 1`, `XPC connection error: Connection invalid — Ensure container system service has been started with container system start`).
@@ -51,7 +51,7 @@ Dans `code/mca/tools/platform_folder.sh` (lignes 136–206), `platform_owner_che
 ### 2.4 Défauts connexes constatés
 1. **Reçu local jamais supprimé au teardown** : `bin/mca-init-day0-kiac_mca.sh` (ligne 5805) supprime `woodpecker-token.txt`, `sonar-token.txt`, `$MCA_ETAT_FICHIER` et `.local/test-tmp`, mais jamais `.local/state/platform-installation.json`. Un dossier désinstallé garde donc un reçu orphelin qui bloque `--init-clone` (ligne 83 du Day-0) et déclenche `cluster-disparu` dans le diagnostic.
 2. **Coexistence sur un même Mac (`platform_folder_mac_main`, lignes 3–14 de `platform_folder.sh`)** :
-   - Sur `MacStudio2`, `/Users/fire/code/projects/arm/mca` (`mca-cluster`, valeur par défaut de `config/mca.env`) et `/Users/fire/code/projects/arm/mca-studio2` (`mca-studio2`, inscrit dans `MCA_LAN_PLATFORMS`) sont tous deux reconnus comme plateforme principale du Mac (`MCA_FOLDER_HOSTS_FILE=""`), partageant `/etc/hosts`, le moteur `container` et potentiellement `~/.omlx/api_key`.
+   - Sur `MacStudio2`, `[ancien dossier]` (`mca-cluster`, valeur par défaut de `config/mca.env`) et `[ancien dossier]` (`mca-studio2`, inscrit dans `MCA_LAN_PLATFORMS`) sont tous deux reconnus comme plateforme principale du Mac (`MCA_FOLDER_HOSTS_FILE=""`), partageant `/etc/hosts`, le moteur `container` et potentiellement `~/.omlx/api_key`.
    - Nettoyer un contexte résiduel depuis `mca/` avec `bin/teardown_mca.sh --purge-images` (bouton « Désinstaller » de la console) sans tenir compte de `mca-studio2` supprimerait `/etc/hosts`, `~/.omlx/api_key` et les images de MCA du moteur `container` nécessaires à `mca-studio2`.
 3. **Déduplication manquante dans `platform_owner_other_folders` (lignes 105–116 de `platform_folder.sh`)** : un dossier listé dans `MCA_LAN_DIRS` et correspondant aussi au glob `../mca*` apparaît deux fois.
 

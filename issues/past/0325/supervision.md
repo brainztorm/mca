@@ -28,7 +28,7 @@ else
   export GIT_SSH_COMMAND='ssh -o BatchMode=yes'
 fi
 python3 -c 'import tomllib, sys; assert sys.version_info >= (3, 11)' || exit 1
-for MCA325_CAND in "$PWD/.local/venv-console" "$HOME/code/projects/arm/mca-studio/.local/venv-console" "$HOME/code/projects/arm/mca/.local/venv-console" "$HOME/code/projects/arm/mca-studio2/.local/venv-console"; do
+for MCA325_CAND in "$PWD/.local/venv-console" "[ancien dossier]/.local/venv-console" "[ancien dossier]/.local/venv-console" "[ancien dossier]/.local/venv-console"; do
   if [ -x "$MCA325_CAND/bin/python" ]; then
     export MCA_VENV_CONSOLE="$MCA325_CAND"
     break
@@ -77,7 +77,7 @@ Ce prompt reprend le lot B incomplet au WIP `0067dec75be97396c7f55b06ca53e8acb85
 ```text
 Tu es l'IA d'exécution d'MCA-325 (« Finitions de la console : sortie immédiate, accueil, avertissement, mots de passe »). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et ton compte rendu de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier exclusif : nouveau clone créé à l’Étape 0 sous /tmp/mca-325-reprise.XXXXXX, branche mca-325-finitions-console. Ne consulte pas /tmp/mca-325-exec, atelier du précédent exécuteur. Tu ne lis et n'écris que dans ton propre clone et tes fichiers jetables sous /tmp ; seule exception en lecture seule stricte (PYTHONDONTWRITEBYTECODE=1) : l'interpréteur Python/Textual d'un environnement .local/venv-console déjà présent sur ce Mac. Interdiction absolue de lire ou modifier tout autre fichier d'un atelier existant ($HOME/code/projects/arm/mca*, /tmp/mca-325-sup, /tmp/mca-373-*) ou tout secret (.local/secrets/, ~/.omlx/api_key, clés privées ~/.ssh/id_*), ou d'agir sur un vrai cluster, un vrai navigateur ou un SSH de plateforme MCA.
+Dossier exclusif : nouveau clone créé à l’Étape 0 sous /tmp/mca-325-reprise.XXXXXX, branche mca-325-finitions-console. Ne consulte pas /tmp/mca-325-exec, atelier du précédent exécuteur. Tu ne lis et n'écris que dans ton propre clone et tes fichiers jetables sous /tmp ; seule exception en lecture seule stricte (PYTHONDONTWRITEBYTECODE=1) : l'interpréteur Python/Textual d'un environnement .local/venv-console déjà présent sur ce Mac. Interdiction absolue de lire ou modifier tout autre fichier d'un atelier existant ([ancien dossier]*, /tmp/mca-325-sup, /tmp/mca-373-*) ou tout secret (.local/secrets/, ~/.omlx/api_key, clés privées ~/.ssh/id_*), ou d'agir sur un vrai cluster, un vrai navigateur ou un SSH de plateforme MCA.
 
 AUTORISATION EXPLICITE D'ACCÈS LOCAL HORS BAC À SABLE POUR GIT ET LE CONTRÔLE FINAL :
 - Les accès Git SSH vers la forge `origin` (`forgejostudio:fire/mca.git`, qui utilise automatiquement `~/.ssh/config` et `~/.ssh/known_hosts`) ainsi que l'appel local à `/opt/homebrew/bin/container` lors de l'unique `bin/check_all.sh` final sont EXPLICITEMENT AUTORISÉS, y compris hors bac à sable (escalade réseau/IPC local) dès que ton bac à sable bloque `mDNSResponder`, le socket TCP local `127.0.0.1:2222` ou le service XPC local `container`.
@@ -126,7 +126,7 @@ Reprise après arrêt du précédent exécuteur :
   for MCA325_DOC in issue design plan research supervision; do
     git show "origin/main:$MCA325_ISSUE/$MCA325_DOC.md" > "$MCA325_TMP/$MCA325_DOC.md" || exit 1
   done
-  for MCA325_CAND in "$PWD/.local/venv-console" "$HOME/code/projects/arm/mca-studio/.local/venv-console" "$HOME/code/projects/arm/mca/.local/venv-console" "$HOME/code/projects/arm/mca-studio2/.local/venv-console"; do
+  for MCA325_CAND in "$PWD/.local/venv-console" "[ancien dossier]/.local/venv-console" "[ancien dossier]/.local/venv-console" "[ancien dossier]/.local/venv-console"; do
     if [ -x "$MCA325_CAND/bin/python" ]; then
       export MCA_VENV_CONSOLE="$MCA325_CAND"
       break

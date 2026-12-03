@@ -4,7 +4,7 @@ Ce document confronte les propositions initiales au code de `main` à `ecf3285d`
 
 ## 1. Méthode et limites
 
-Revue de Codex (GPT-6), seul au premier plan, dans son propre clone neuf `/tmp/mca-373-revue.S2icL2`, créé depuis `ssh://fire@macstudio1:2222/fire/mca.git`. Aucun accès au dossier d'atelier `/Users/fire/code/projects/arm/mca`, à un autre clone, au remote `banc-local`, aux secrets ou au cluster. Aucun correctif applicatif exécuté. Les contrôles documentaires réellement exécutés sont consignés dans `comments.md` ; le contrôle complet est exclu de cette revue.
+Revue de Codex (GPT-6), seul au premier plan, dans son propre clone neuf `/tmp/mca-373-revue.S2icL2`, créé depuis `ssh://fire@macstudio1:2222/fire/mca.git`. Aucun accès au dossier d'atelier `[ancien dossier]`, à un autre clone, au remote `banc-local`, aux secrets ou au cluster. Aucun correctif applicatif exécuté. Les contrôles documentaires réellement exécutés sont consignés dans `comments.md` ; le contrôle complet est exclu de cette revue.
 
 Le journal `/tmp/check.SwxGQB`, la présence de cinq images sur FastBookPro et les artefacts ACP sont des observations rapportées dans l'entrée précédente du fil, pas des mesures refaites ici. Le symptôme `KeyError: 'nettoyage'` ne prouve pas à lui seul quel chemin temporel a été emprunté. Les causes possibles ci-dessous résultent de la lecture des chemins d'exécution ; leur reproduction déterministe appartient à l'implémentation future.
 
@@ -96,7 +96,7 @@ La stratégie révisée donne des contrats et matrices vérifiables, des chemins
 
 ## 9. Contre-vérification sur l'atelier FastBookPro (16/11/2026)
 
-Seconde vérification menée par Claude (Opus 5.5), au premier plan, dans le dossier d'atelier `/Users/fire/code/projects/arm/mca` ouvert par l'utilisateur pour cette tâche, `main` à `37b86aae` (code identique à `ecf3285d`). Lecture seule du code, du journal `/tmp/check.SwxGQB`, des sources Textual 8.2.8 installées dans `.local/venv-console` et des images locales ; aucun code modifié, aucun test lancé.
+Seconde vérification menée par Claude (Opus 5.5), au premier plan, dans le dossier d'atelier `[ancien dossier]` ouvert par l'utilisateur pour cette tâche, `main` à `37b86aae` (code identique à `ecf3285d`). Lecture seule du code, du journal `/tmp/check.SwxGQB`, des sources Textual 8.2.8 installées dans `.local/venv-console` et des images locales ; aucun code modifié, aucun test lancé.
 
 - **1A** : seul `skills/system/run-workflow/SKILL.md` est présent sur l'atelier ; `references/api.md` n'y figure pas. Le test qui couvre les deux reste utile, mais un seul artefact est observé. Le journal confirme les deux écarts (`skills/` hors racine, `SKILL.md` hors `.claude/skills/`).
 - **1B** : le flux de `hash_files` recalculé sur les quatre sources donne `2b6ef9b3885ad0e6`. `container image list --quiet` liste bien `src-2b6ef9b3885ad0e6`, trois autres `src-*` et `v1` ; l'étape « sources exactes » suffit à corriger l'échec de l'atelier. La ligne `LOCALIMAGE controller` de `.local/offline-images/versions.lock` vise la même image ; elle ne sélectionnerait jamais une image que les bases Git compatibles ne trouvent pas déjà, et n'existe pas dans un clone neuf : l'étape du verrou est retirée de la conception. Git d'Apple 2.54 accepte `--no-lazy-fetch`.

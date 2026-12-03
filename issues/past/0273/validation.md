@@ -11,7 +11,7 @@ sur le cluster et le magasin d'images, en séquence.
 
 | Élément | Valeur vérifiée le 03/11 à 23 h 36–42 |
 |---|---|
-| Dossier autorisé | `/Users/fire/code/projects/arm/mca` |
+| Dossier autorisé | `[ancien dossier]` |
 | Branche et source | `mca-273-reference-correctif`, `ea87813` ; code inchangé depuis `4f87d7b` |
 | Cluster / contexte | `mca-cluster` / `mca-cluster-context` |
 | Nœuds | `kiac-mca-cluster-control-plane`, `kiac-mca-cluster-worker-1`, Ready |

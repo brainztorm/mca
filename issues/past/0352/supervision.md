@@ -14,7 +14,7 @@ ici. Comme le plan, il n'est pas un feu vert (`AGENTS.md`, règles n° 1 à 3).
 - **La façon de confier** : comme pour MCA-351, l'utilisateur donne lui-même le prompt à une session Sonnet qu'il ouvre dans
   `/tmp/mca352-execution` (`cd /tmp/mca352-execution && claude --model sonnet`) ; aucune orchestration. Un sous-agent n'est lancé
   que sur sa demande explicite (`AGENTS.md`, règle n° 2).
-- **Le superviseur** est la session Opus de `/Users/fire/code/projects/arm/mca` : il prépare le clone (§1.3), fait les gestes de
+- **Le superviseur** est la session Opus de `[ancien dossier]` : il prépare le clone (§1.3), fait les gestes de
   suivi (§1.4), donne le prompt, vérifie le lot (§3), écrit son entrée dans le fil, rend compte. Il n'écrit pas de code, ne fusionne
   pas, ne lit aucun secret, et ne travaille jamais dans `/tmp/mca352-execution` pendant qu'un agent y travaille (MCA-324).
 
@@ -29,9 +29,9 @@ L'essai réel du lot lance `--verify`, qui démarre une plateforme arrêtée : l
 rm -rf /tmp/mca352-execution
 git clone -q forgejostudio:fire/mca.git /tmp/mca352-execution
 cd /tmp/mca352-execution && git switch -q mca-352-verdict-verify && git log -1 --oneline
-mkdir -p .local/offline-images && ln -sfn /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console
+mkdir -p .local/offline-images && ln -sfn [ancien dossier]/.local/venv-console .local/venv-console
 for F in versions.lock docker.io_local_mca-controller_v1.tar docker.io_local_mca-ci-tools_v1.tar docker.io_local_mca-repair-node_v1.tar docker.io_library_alpine_3.19.1.tar; do
-  cp -p "/Users/fire/code/projects/arm/mca/.local/offline-images/$F" .local/offline-images/
+  cp -p "[ancien dossier]/.local/offline-images/$F" .local/offline-images/
 done
 ```
 
@@ -75,7 +75,7 @@ le lot B d'MCA-351 n'est pas en cours ; `bin/platform_mca.sh status` → « EN P
 ```text
 Tu es Claude Sonnet 5.5, IA d'exécution d'MCA-352 (la fin de --verify ne dit pas clairement si la plateforme marche). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow.
 
-Dossier : /tmp/mca352-execution, branche mca-352-verdict-verify. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans /Users/fire/code/projects/arm/mca, ni dans arm/3/mca, ni dans mca_test. Seule exception : l'environnement de la console, relié par .local/venv-console, dont se servent les tests. Commence par : cd /tmp/mca352-execution && git status --short (vide attendu) puis git pull --ff-only, puis git rev-parse HEAD : note cette valeur, BASE. Chaque commande Bash est un nouveau shell : dans les commandes suivantes, remplace $BASE par la valeur notée.
+Dossier : /tmp/mca352-execution, branche mca-352-verdict-verify. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans [ancien dossier], ni dans [ancien dossier]/mca, ni dans mca_test. Seule exception : l'environnement de la console, relié par .local/venv-console, dont se servent les tests. Commence par : cd /tmp/mca352-execution && git status --short (vide attendu) puis git pull --ff-only, puis git rev-parse HEAD : note cette valeur, BASE. Chaque commande Bash est un nouveau shell : dans les commandes suivantes, remplace $BASE par la valeur notée.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; issues/present/0352/plan.md ; issues/present/0352/design.md (§2 à §5).
 
@@ -140,7 +140,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
    Contrôle des règles → « CONFORMES » après chacun ; tous poussés aussitôt.
 4. Compte rendu à l'utilisateur, puis fusion **proposée, jamais lancée** sans son accord explicite :
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git switch main && git pull --ff-only && git merge --no-ff mca-352-verdict-verify -m "MCA-352 : fusion de mca-352-verdict-verify dans main" && git push
+   cd [ancien dossier] && git switch main && git pull --ff-only && git merge --no-ff mca-352-verdict-verify -m "MCA-352 : fusion de mca-352-verdict-verify dans main" && git push
    ```
    La branche n'est supprimée qu'ensuite, sur son accord.
 5. Ménage : `rm -rf /tmp/mca352-execution /tmp/mca352-supervision /tmp/mca352-ancien /tmp/mca352-ancien-sup /tmp/mca352-verify.log`

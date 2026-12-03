@@ -18,7 +18,7 @@ La reprise précédente partait de c29ea79. L'utilisateur a autorisé « Corrige
 
 ## Dépôt et correctifs
 
-- Dossier : /Users/fire/code/projects/arm/mca, sur le Mac Studio. Suivi sur main ; retrouver le dernier commit MCA-10 par git log.
+- Dossier : /Users/fire/code/projects/me/MCA, sur le Mac Studio. Suivi sur main ; retrouver le dernier commit MCA-10 par git log.
 - Branche poussée `mca-10-recette-corrections`, **non fusionnée** : f09fbaf, isolation du réseau du bac de confirmations ; 1d30f31, diagnostic d'un pair LAN dont l'adresse appartient au Mac courant. Leur base est 0d76ef1 ; main a ensuite avancé pour le suivi.
 - Confirmations : 13 tests verts en 21,639 s, puis garde-fou de résolution du faux vérifié séparément. Assertions et lectures permises inchangées. Les deux échecs historiques restent dans main tant que la branche n'est pas fusionnée ; ils sont résolus sur la branche.
 - LAN : six échecs nouveaux reproduits sur l'ancien code ; 175 contrôles verts après correction, 47 tests de rendu verts, Bash/shellcheck verts, revue indépendante favorable. Diagnostic réel en lecture seule vérifié. Aucun changement de nom ni de cluster.
@@ -57,7 +57,7 @@ Les journaux sont sous `.local/state/bilan-20261113/`, non versionnés. results.
 
 ## Prompt prêt à transmettre
 
-Reprends MCA-10 dans /Users/fire/code/projects/arm/mca depuis le dernier commit de suivi sur main. Lis AGENTS.md, PROJECT_RULES.md, issues/future/0010/resume.md (et d'abord la dernière entrée de comments.md, point de reprise du 13/11 à 15 h 13), research.md, results.md et les dernières entrées de comments.md, puis les plans de recette utilisateur et agent. La pause est levée pour continuer la campagne applicable et le bilan MCA MCS / MCA GitOps.
+Reprends MCA-10 dans /Users/fire/code/projects/me/MCA depuis le dernier commit de suivi sur main. Lis AGENTS.md, PROJECT_RULES.md, issues/future/0010/resume.md (et d'abord la dernière entrée de comments.md, point de reprise du 13/11 à 15 h 13), research.md, results.md et les dernières entrées de comments.md, puis les plans de recette utilisateur et agent. La pause est levée pour continuer la campagne applicable et le bilan MCA MCS / MCA GitOps.
 
 Les corrections et adaptations nécessaires ainsi que les tâches annexes en parallèle sont déjà autorisées ; ne redemande pas ces accords. Tout échange ou geste utilisateur et toute mutation du cluster restent sur l'agent principal. Conserve les deux clusters et les acquis : Day-0, finalisation, Quick Start MCS/GitOps, 316 tests Textual. Ne réinstalle rien et ne rejoue pas ces passages sans besoin nouveau. Woodpecker : présence du fichier uniquement, jamais son contenu.
 

@@ -33,7 +33,7 @@ rendre la main à l'utilisateur avec une question numérotée. **Ne jamais affai
 
 ### 0.2 État de départ
 ```bash
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 git fetch --all --prune
 git switch mca-319-console-tickets   # la branche de l'issue existe déjà sur origin (créée le 31/10/2026)
 git status --short            # doit être vide

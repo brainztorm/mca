@@ -22,7 +22,7 @@ Constat : l'issue n'était pas prête pour un agent d'exécution. Elle ne conten
 
 Travail enregistré avant la pause demandée : research.md (faits relevés dans le code, lecteurs du verdict, commande à conseiller, bancs de tests existants) et design.md (ce que verra l'utilisateur, cas sans conseil, signal par fichier témoin entre le script de test et le lanceur, tests prévus, documents à mettre à jour). Travail fait seul, au premier plan, sans agent délégué. Aucun code, script, configuration ni cache modifié ; aucun test de code lancé.
 
-Banc du relevé : MacStudio1, dossier /Users/fire/code/projects/arm/mca, main à 2cd7b322, lecture seule. Le cache d'images de ce dossier est conforme pour les trois images locales attendues (controller, ci-tools, repair-node : étiquette de l'archive égale au verrou) ; le conseil ne peut donc pas y être observé sur le vrai cache, et la preuve de bout en bout est prévue dans un clone jetable avec un dossier de cache vide.
+Banc du relevé : MacStudio1, dossier [ancien dossier], main à 2cd7b322, lecture seule. Le cache d'images de ce dossier est conforme pour les trois images locales attendues (controller, ci-tools, repair-node : étiquette de l'archive égale au verrou) ; le conseil ne peut donc pas y être observé sur le vrai cache, et la preuve de bout en bout est prévue dans un clone jetable avec un dossier de cache vide.
 
 Arbitrage : aucun n'est nécessaire pour réaliser l'« Attendu ». Deux perfectionnements hors plan sont notés dans design.md §6, à la seule décision de l'utilisateur : afficher aussi le conseil en mode ciblé, et le rendre visible dans le filtre des journaux d'AGENTS.md §3.
 
@@ -50,7 +50,7 @@ Constat signalé, hors périmètre : le contrôle de fraîcheur ne vérifie pas 
 
 Aucune décision de l'utilisateur n'est nécessaire : le périmètre est celui de l'« Attendu », et les extensions possibles sont notées hors périmètre (`specification.md` §8), conformément à « faire simple ». L'issue reste dans future, sans étiquette question : la suite, la conception de l'implémentation, revient à l'agent que lancera l'utilisateur.
 
-Banc du relevé : MacStudio1 (scutil --get LocalHostName), dossier /Users/fire/code/projects/arm/mca, main à b9d07e54, lecture seule.
+Banc du relevé : MacStudio1 (scutil --get LocalHostName), dossier [ancien dossier], main à b9d07e54, lecture seule.
 
 Contrôles de cette écriture documentaire : python3 code/mca/tools/check_project_rules.py → RÈGLES DU PROJET : CONFORMES ; git diff --check → aucune remarque. Aucun test de code.
 
@@ -204,7 +204,7 @@ En lancement autonome avec le cache refusé, `MCA_CHECK_CACHE_REFUSE` désignant
 
 ## 2026-11-18 21:42 — Codex (GPT-6, supervision)
 
-Lot B conforme, preuve P3. Banc de validation hors cluster sur MacStudio1, dans `/Users/fire/code/projects/arm/mca`, au commit `2364ba71ab89fa9547387d5a6aacae56a676f6eb`. Accord de l’utilisateur « J’autorise la bascule temporaire de mon atelier /Users/fire/code/projects/arm/mca sur ce SHA, un contrôle complet bin/check_all.sh avec un fichier d’état jetable, puis le retour au SHA de main relevé juste avant la bascule. »
+Lot B conforme, preuve P3. Banc de validation hors cluster sur MacStudio1, dans `[ancien dossier]`, au commit `2364ba71ab89fa9547387d5a6aacae56a676f6eb`. Accord de l’utilisateur « J’autorise la bascule temporaire de mon atelier [ancien dossier] sur ce SHA, un contrôle complet bin/check_all.sh avec un fichier d’état jetable, puis le retour au SHA de main relevé juste avant la bascule. »
 
 Avant la bascule, `git status --porcelain` est vide et `git ls-remote --heads origin main mca-375-conseil-images` confirme `main` à `5cdbe0466e176bb36c343a1e4a550afe82019fca` et la branche au commit validé au lot A. Depuis la divergence `f4121fdb`, `git log` et `git diff` ne montrent aucun changement de `main` hors de `issues/`. `pgrep` ne trouve aucun autre contrôle. `container system status` indique `running` et le cache d’images est présent.
 

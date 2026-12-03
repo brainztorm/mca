@@ -32,7 +32,7 @@ fusionnée et promue ; ne pas relancer ce prompt. La fusion distincte du dépôt
 été autorisée par « 9.1 » et réalisée à `7ac0e01` ; voir §5 et `design.md` §16.
 
 ```text
-Reprends MCA-242 seul, sans sous-agent, dans /Users/fire/code/projects/arm/mca.
+Reprends MCA-242 seul, sans sous-agent, dans [ancien dossier].
 Lis AGENTS.md et PROJECT_RULES.md, puis sur main : issues/present/0242/issue.md,
 comments.md (dernières entrées), design.md §13, plan.md §6.5 et ce prompt.
 
@@ -239,7 +239,7 @@ Elles figurent dans chaque prompt ; les répéter ici sert au superviseur.
 ```text
 Tu es l'IA d'exécution d'MCA-242 (robustesse du contrôleur), lot A. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossiers : /tmp/mca-242 (code, branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (fil de l'issue, branche main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp ; jamais dans /Users/fire/code/projects/arm/mca. Commence par :
+Dossiers : /tmp/mca-242 (code, branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (fil de l'issue, branche main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp ; jamais dans [ancien dossier]. Commence par :
 rm -rf /tmp/mca-242 /tmp/mca-242-fil
 git clone -q http://forgejo.local/ci-admin/mca.git /tmp/mca-242
 cd /tmp/mca-242 && git switch -c mca-242-robustesse-controleur && git push -u origin mca-242-robustesse-controleur
@@ -372,7 +372,7 @@ Puis arrête-toi et rends un compte rendu en français (commits, vérifié ou no
 ```text
 Tu es l'IA d'exécution d'MCA-242 (robustesse du contrôleur). Cette session fait le lot B, puis le lot C, l'un après l'autre. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossiers : /tmp/mca-242 (branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp : ni /Users/fire/code/projects/arm/mca ni aucun autre, même en lecture. Commence par : cd /tmp/mca-242 && git status --short (vide) && git pull --ff-only && git log -1 --format=%h (6bc0ab7 attendu) ; cd /tmp/mca-242-fil && git pull --ff-only.
+Dossiers : /tmp/mca-242 (branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp : ni [ancien dossier] ni aucun autre, même en lecture. Commence par : cd /tmp/mca-242 && git status --short (vide) && git pull --ff-only && git log -1 --format=%h (6bc0ab7 attendu) ; cd /tmp/mca-242-fil && git pull --ff-only.
 
 À lire d'abord, en entier : /tmp/mca-242/AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0242/design.md §2 et §4 ; plan.md §0, §2 (avec §2.1) et §3 ; le fil, depuis l'entrée de supervision du lot A. Décision MCA-332 : une PR escaladée garde l'état affiché « escalated » pendant sa revérification.
 
@@ -501,7 +501,7 @@ puis lot E) et relit la sortie du contrôle (`/tmp/mca242-check-final.txt`).
 ```text
 Tu es l'IA d'exécution d'MCA-242 (robustesse du contrôleur). Cette session fait le lot D, puis le lot E, l'un après l'autre. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossiers : /tmp/mca-242 (branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp : ni /Users/fire/code/projects/arm/mca ni aucun autre, même en lecture. Seule exception : le lien vers l'environnement de la console, que le contrôle complet exécute pour les tests d'écran ; rien d'autre n'est lu ni écrit là-bas. Commence par : cd /tmp/mca-242 && git status --short (vide) && git pull --ff-only && git log -1 --format=%h (2765efd attendu) && mkdir -p .local && ln -sfn /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console && git status --short (toujours vide : .local/ est ignoré) ; cd /tmp/mca-242-fil && git pull --ff-only.
+Dossiers : /tmp/mca-242 (branche mca-242-robustesse-controleur) et /tmp/mca-242-fil (main). Tu ne lis et n'écris que dans ces deux dossiers et dans /tmp : ni [ancien dossier] ni aucun autre, même en lecture. Seule exception : le lien vers l'environnement de la console, que le contrôle complet exécute pour les tests d'écran ; rien d'autre n'est lu ni écrit là-bas. Commence par : cd /tmp/mca-242 && git status --short (vide) && git pull --ff-only && git log -1 --format=%h (2765efd attendu) && mkdir -p .local && ln -sfn [ancien dossier]/.local/venv-console .local/venv-console && git status --short (toujours vide : .local/ est ignoré) ; cd /tmp/mca-242-fil && git pull --ff-only.
 
 À lire d'abord, en entier : /tmp/mca-242/AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0242/design.md §2 ; plan.md §0, §4 et §5 ; le fil, depuis l'entrée de supervision des lots B et C. Le plan et le fil se lisent dans /tmp/mca-242-fil (main) : le plan.md de la branche est ancien, celui de main a un ajout au §4.1 et un test n° 7 au §4.3.
 
@@ -565,7 +565,7 @@ Tu reprends MCA-242, lots D puis E. Tu travailles seul, au premier plan, sans so
 
 1. Périmètre et lectures
 
-Dossiers autorisés : /tmp/mca-242 (code, branche mca-242-robustesse-controleur), /tmp/mca-242-fil (suivi, main), et tes propres fichiers temporaires neufs. Aucun autre dossier d'agent. Aucun accès au dossier /Users/fire/code/projects/arm/mca, même pour comparer. Seule exception déjà prévue pour les tests d'écran : vérifier et utiliser le lien .local/venv-console existant vers /Users/fire/code/projects/arm/mca/.local/venv-console, uniquement pour l'interpréteur et ses dépendances ; aucune écriture à cette cible, aucune comparaison, aucune autre lecture là-bas. Ne crée ni ne remplace de lien.
+Dossiers autorisés : /tmp/mca-242 (code, branche mca-242-robustesse-controleur), /tmp/mca-242-fil (suivi, main), et tes propres fichiers temporaires neufs. Aucun autre dossier d'agent. Aucun accès au dossier [ancien dossier], même pour comparer. Seule exception déjà prévue pour les tests d'écran : vérifier et utiliser le lien .local/venv-console existant vers [ancien dossier]/.local/venv-console, uniquement pour l'interpréteur et ses dépendances ; aucune écriture à cette cible, aucune comparaison, aucune autre lecture là-bas. Ne crée ni ne remplace de lien.
 
 Lis /tmp/mca-242/AGENTS.md et PROJECT_RULES.md §4, les règles checks-and-tests et docs-read-by-code, les skills issue-workflow, commit-and-push et doc-check. Après actualisation du clone de suivi, lis dans /tmp/mca-242-fil/issues/present/0242 : design.md §2 et §5, plan.md §0, §4 et §5, cette section de supervision.md, puis le fil depuis la supervision des lots B et C jusqu'à la dernière entrée. Les documents de l'issue dans la branche de code sont anciens : ne les utilise pas comme plan et ne les y modifie pas.
 
@@ -604,7 +604,7 @@ test -L /tmp/mca-242/.local/venv-console
 readlink /tmp/mca-242/.local/venv-console
 test -x /tmp/mca-242/.local/venv-console/bin/python
 
-Attendu : tous les outils présents ; image docker.io/local/mca-controller:src-8f2b3a28121d1633 présente (la liste peut l'abréger en local/mca-controller:src-8f2b3a28121d1633) ; cible du lien exactement /Users/fire/code/projects/arm/mca/.local/venv-console ; Python exécutable. Aucun téléchargement ni installation. Si un prérequis manque, consigner le blocage et conserver le travail.
+Attendu : tous les outils présents ; image docker.io/local/mca-controller:src-8f2b3a28121d1633 présente (la liste peut l'abréger en local/mca-controller:src-8f2b3a28121d1633) ; cible du lien exactement [ancien dossier]/.local/venv-console ; Python exécutable. Aucun téléchargement ni installation. Si un prérequis manque, consigner le blocage et conserver le travail.
 
 Après ce préflight :
 mkdir -p /tmp/mca-242/.local/state
@@ -693,7 +693,7 @@ ces lectures de la reprise encore non exécutée. Ce prompt remplace les deux la
 historiques ; son accord devient effectif quand l'utilisateur le transmet pour exécution.
 
 ```text
-Tu es l'exécuteur d'MCA-242 (robustesse du contrôleur). Travaille seul au premier plan, sans sous-agent ni workflow, dans /Users/fire/code/projects/arm/mca. Signe le fil et tes commits de ton vrai nom et de ton vrai modèle. Exécute le lot F « reprise automatique après Lodash », jusqu'au résultat vérifiable ou à un nouveau blocage.
+Tu es l'exécuteur d'MCA-242 (robustesse du contrôleur). Travaille seul au premier plan, sans sous-agent ni workflow, dans [ancien dossier]. Signe le fil et tes commits de ton vrai nom et de ton vrai modèle. Exécute le lot F « reprise automatique après Lodash », jusqu'au résultat vérifiable ou à un nouveau blocage.
 
 À lire sur main avant toute bascule : AGENTS.md ; PROJECT_RULES.md §4 ; skills cluster-health, issue-workflow, commit-and-push et doc-check ; issues/present/0242/plan.md §0.3, §0.5, §6.1, §6.2 et §6.4 ; design.md §10 ; comments.md depuis la validation du 12/11/2026 à 18:16. Le §6.4 remplace les prérequis et le F0 du §6.3, déjà exécuté. Ne rejoue pas les anciens prompts ni le pilote local du prédécesseur. Conserve ces consignes et le SHA de main dans ton dossier de preuve neuf .local/state/mca242-proof.XXXXXX avant de changer de branche.
 
@@ -736,7 +736,7 @@ l'accord propre à cette extension en transmettant le prompt suivant pour exécu
 ```text
 Tu es l'IA d'exécution d'MCA-242 (robustesse du contrôleur). Exécute le lot F « sécurité puis preuve », préparation F0 comprise, seul au premier plan, sans sous-agent ni workflow. Signe le fil et tes commits de ton vrai nom et de ton vrai modèle.
 
-Dossier ouvert : /Users/fire/code/projects/arm/mca. Preuves et clones de la démo dans ton dossier neuf .local/state/mca242-proof.XXXXXX ; tes autres dossiers temporaires seulement dans /tmp. N'utilise aucun dossier d'un autre agent. Pour tout kubectl : --context mca-cluster-context --cache-dir /tmp/mca-kubecache, avec un délai de requête borné.
+Dossier ouvert : [ancien dossier]. Preuves et clones de la démo dans ton dossier neuf .local/state/mca242-proof.XXXXXX ; tes autres dossiers temporaires seulement dans /tmp. N'utilise aucun dossier d'un autre agent. Pour tout kubectl : --context mca-cluster-context --cache-dir /tmp/mca-kubecache, avec un délai de requête borné.
 
 À lire sur main avant toute bascule : AGENTS.md ; PROJECT_RULES.md §4 ; skills cluster-health, issue-workflow, commit-and-push et doc-check ; issues/present/0242/plan.md §0.3, §0.5 et §6 en entier, notamment §6.3 ; design.md §8 ; comments.md depuis la validation du 12/11/2026 à 18:16. Conserve ces documents de main et son SHA dans ton dossier de preuve : ceux de la branche de code sont anciens. Le plan doit contenir « Préparation de sécurité avant la preuve » et la cible Express 4.22.3 ; sinon arrête avant mutation. Le prompt historique F « option 5.3 » est remplacé par celui-ci, pas cumulé avec lui.
 
@@ -792,7 +792,7 @@ de signature au fil ; contre-vérification réelle du contrôleur et du contrat 
 La préparation suivante n'a pas rejoué la santé du banc : toutes ses conditions, l'état d'MCA-350
 et les empreintes se revérifient au lancement. La preuve reste à faire, aucune case nouvelle n'est cochée.
 
-**Prompt proposé**, dans une session ouverte par l'utilisateur dans `/Users/fire/code/projects/arm/mca`.
+**Prompt proposé**, dans une session ouverte par l'utilisateur dans `[ancien dossier]`.
 Son paragraphe « J'autorise » est un texte de lancement à approuver, jamais un accord déduit de
 la lecture de ce fichier ni de la seule demande de reprendre la supervision. Le prompt précédent
 reste dans le commit `dcf6873` ; ne pas cumuler ses autorisations de reconstruction avec cette reprise.
@@ -800,7 +800,7 @@ reste dans le commit `dcf6873` ; ne pas cumuler ses autorisations de reconstruct
 ```text
 Tu es l'IA d'exécution d'MCA-242 (robustesse du contrôleur), lot F : reprise de la preuve réelle selon l'option 5.3. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossier : /Users/fire/code/projects/arm/mca (celui de la plateforme mca-cluster), et tes propres dossiers temporaires dans /tmp. Aucun accès aux clones des précédents agents. Cluster : toujours kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache. Commence par : git status --short (vide) ; git branch --show-current (main) ; git log @{u}.. --oneline (vide) ; df -h / (au moins 100 Go libres). Puis git fetch banc-local et git pull --ff-only banc-local main. Ne touche à aucun travail imprévu.
+Dossier : [ancien dossier] (celui de la plateforme mca-cluster), et tes propres dossiers temporaires dans /tmp. Aucun accès aux clones des précédents agents. Cluster : toujours kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache. Commence par : git status --short (vide) ; git branch --show-current (main) ; git log @{u}.. --oneline (vide) ; df -h / (au moins 100 Go libres). Puis git fetch banc-local et git pull --ff-only banc-local main. Ne touche à aucun travail imprévu.
 
 À lire d'abord : AGENTS.md ; PROJECT_RULES.md §4 ; les skills cluster-health, issue-workflow et commit-and-push ; issues/present/0242/plan.md §0.3, §0.5 et §6 ; issues/present/0242/design.md §6 ; le fil depuis le compte rendu D + E du 12/11 à 17:54, y compris l'arrêt F, sa supervision et la préparation de reprise. Le suivi fait foi sur main, pas sur la branche de code : conserve les documents de main et son SHA dans ton dossier de preuve avant le changement de branche. Le plan à suivre doit annoncer « Plan de reprise préparé » au §6, avec une PR mca242-bootstrap ; sinon arrête-toi avant toute mutation.
 
@@ -841,7 +841,7 @@ Puis arrête-toi et rends un compte rendu en français : ce qui a été prouvé,
    relevés du blocage puis de la promotion `done`, hashes du code servi et contrat identique ; `--verify` final code 0,
    ou 3 uniquement pour oMLX, journal complet sans autre échec ni contrôle sauté. Aucun résultat d'IA n'est déduit de ce cas 3.
 5. `bin/platform_mca.sh status` (depuis `mca`, en lecture) → l'état de départ noté au fil.
-6. `git -C /Users/fire/code/projects/arm/mca branch --show-current` → `main` ; `git -C /Users/fire/code/projects/arm/mca status --short` → vide.
+6. `git -C [ancien dossier] branch --show-current` → `main` ; `git -C [ancien dossier] status --short` → vide.
 7. GET des seules branches créées → 404, aucune PR de démonstration de cette session encore ouverte ; éventuels écarts de
    nettoyage explicitement traités avant de valider le lot. Une lecture actuelle ne remplace pas les relevés pendant la panne.
 

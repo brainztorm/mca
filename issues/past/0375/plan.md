@@ -32,7 +32,7 @@ Dans tous les autres cas, rien ne change. La liste complète des cas est dans `s
 
 - `bin/offline_images_download_script_kiac_mca.sh`, `bin/check_all.sh`, `AGENTS.md`.
 - Les sources des images : tout `code/images/`, `code/mca_core.py`, `code/mca_controller.py`, `code/mca/workers/`. Les toucher rendrait périmé le cache de l'atelier et ferait échouer la validation finale.
-- Le cache d'images d'un dossier d'atelier (`/Users/fire/code/projects/arm/mca/.local/offline-images/`) : ni créé, ni modifié, ni supprimé. Le lot A ne va jamais dans le dossier d'atelier.
+- Le cache d'images d'un dossier d'atelier (`[ancien dossier]/.local/offline-images/`) : ni créé, ni modifié, ni supprimé. Le lot A ne va jamais dans le dossier d'atelier.
 - Aucun test existant n'est modifié, assoupli ni supprimé. Aucune directive `# shellcheck disable=` n'est ajoutée.
 
 ### 0.4 Deux lots
@@ -699,12 +699,12 @@ Le lot A s'arrête ici. Les cases d'« Attendu » ne se cochent pas au lot A.
 
 ## 13. Lot B — la validation finale, par le superviseur
 
-Le lot B ne commence que si la vérification du lot A est entièrement conforme (`supervision.md` §4) et si l'utilisateur a autorisé, pour ce lot, la bascule temporaire de son dossier d'atelier (`supervision.md` §1.2). Il se fait sur MacStudio1, dans `/Users/fire/code/projects/arm/mca`, dont le cache d'images est conforme (`research.md` §6) : c'est la preuve P3.
+Le lot B ne commence que si la vérification du lot A est entièrement conforme (`supervision.md` §4) et si l'utilisateur a autorisé, pour ce lot, la bascule temporaire de son dossier d'atelier (`supervision.md` §1.2). Il se fait sur MacStudio1, dans `[ancien dossier]`, dont le cache d'images est conforme (`research.md` §6) : c'est la preuve P3.
 
 ### 13.1 Prérequis
 
 ```bash
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 scutil --get LocalHostName
 git branch --show-current; git status --porcelain | wc -l
 pgrep -fl 'check_all.sh|lancer_controles.py'
@@ -724,7 +724,7 @@ Attendu : `MacStudio1` ; `main` et `0` ; aucune ligne de `pgrep` ; `status runni
 ### 13.2 Le contrôle complet sur le commit livré, puis le retour sur `main`
 
 ```bash
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 export PATH=/opt/homebrew/bin:$PATH PYTHONDONTWRITEBYTECODE=1
 unset MCA_TEST_CONTROLLER_IMAGE MCA_VENV_CONSOLE MCA_CHECK_PROCESSUS MCA_CHECK_CACHE_REFUSE
 SHA_INIT="$(git rev-parse HEAD)"; SHA_LIVRE="$(git rev-parse origin/mca-375-conseil-images)"
@@ -749,7 +749,7 @@ Attendu : `atelier revenu sur main`, rien pour `git status --short` ; `EXIT=0` ;
 Après un lot B conforme : l'entrée de supervision au fil (machine, dossier, commit livré, commande, `EXIT`, lignes `Ran`, dernière ligne, nombre de conseils), puis les cinq cases d'« Attendu » cochées, chacune étant prouvée par les lots A et B (`specification.md` §10) :
 
 ```bash
-cd /Users/fire/code/projects/arm/mca && git pull -q --ff-only
+cd [ancien dossier] && git pull -q --ff-only
 sed -i '' 's/^- \[ \] /- [x] /' issues/present/0375/issue.md
 grep -c '^- \[x\] ' issues/present/0375/issue.md; grep -c '^- \[ \] ' issues/present/0375/issue.md
 ```

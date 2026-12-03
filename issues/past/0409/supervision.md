@@ -14,14 +14,14 @@ Ce document permet à un agent de supervision de faire exécuter, lot par lot (*
 
 - **Accord explicite d'exécution du plan v2 (et d'orchestration si mode superviseur)** (`AGENTS.md` §1, règles n° 1 et n° 2), écrit dans le message de lancement (§1.2).
 - **Accord explicite d'installation de `golangci-lint` sur `MacStudio2`** (`brew install golangci-lint`, DD1 / B1) : sans lui, les lots L4b, L6 et L7c ne peuvent pas passer.
-- **Ouverture explicite du dossier cible `/Users/fire/code/projects/arm/mca`** (`AGENTS.md` §1 : lecture/écriture hors `mca/` uniquement sur autorisation explicite).
+- **Ouverture explicite du dossier cible `[ancien dossier]`** (`AGENTS.md` §1 : lecture/écriture hors `mca/` uniquement sur autorisation explicite).
 - **Dépôt GitHub privé vide `https://github.com/brainztorm/mca`** (sans README ni licence) : nécessaire au plus tard avant le lot **L8** (aucun `git push` vers GitHub pendant L1–L7c selon la décision **15.1**).
-- **Intangibilité de MCA** : `/Users/fire/code/projects/arm/mca`, `https://github.com/brainztorm/mca` et le cluster `mca-cluster` ne sont **jamais modifiés** par les lots L1 à L8 (relevés strictement en lecture seule ; jamais de `--verify` sur MCA).
+- **Intangibilité de MCA** : `[ancien dossier]`, `https://github.com/brainztorm/mca` et le cluster `mca-cluster` ne sont **jamais modifiés** par les lots L1 à L8 (relevés strictement en lecture seule ; jamais de `--verify` sur MCA).
 
 ### 1.2 Message de lancement du superviseur (à coller tel quel pour lancer le mode supervisé)
 
 ```text
-Tu es le superviseur de la séparation du projet MCA (plan v2 MCA-408, suivi MCA-409). J'autorise l'exécution du plan v2 et l'orchestration pour cette tâche : tu vérifies d'abord les prérequis L0 (j'autorise l'installation de `golangci-lint` sur MacStudio2 via `brew install golangci-lint` si absent), puis tu confies les lots L1, L2, L3a, L3b, L4a, L4b, L5, L6, L7a, L7b et L7c décrits dans le supervision.md v2 d'MCA-408, un par un dans l'ordre, à des agents d'exécution (en me demandant d'ouvrir une session pour le lot L7b qui exige mes gestes, et en t'arrêtant avant le lot L8 de publication GitHub). J'ouvre explicitement le dossier /Users/fire/code/projects/arm/mca pour cette tâche. Lis d'abord AGENTS.md, PROJECT_RULES.md §4, puis design.md, plan.md et supervision.md d'MCA-408 en entier. Tu ne codes rien, tu ne corriges rien, tu ne pousses rien sur GitHub sans mon accord explicite (chantier 100 % local jusqu'à L8, décision 15.1) ; tu vérifies chaque lot dans ton propre clone jetable /tmp/mca-supervision avant de confier le suivant. À chaque écart qui engage un choix nouveau, tu t'arrêtes et tu me poses la question au format d'arbitrage.
+Tu es le superviseur de la séparation du projet MCA (plan v2 MCA-408, suivi MCA-409). J'autorise l'exécution du plan v2 et l'orchestration pour cette tâche : tu vérifies d'abord les prérequis L0 (j'autorise l'installation de `golangci-lint` sur MacStudio2 via `brew install golangci-lint` si absent), puis tu confies les lots L1, L2, L3a, L3b, L4a, L4b, L5, L6, L7a, L7b et L7c décrits dans le supervision.md v2 d'MCA-408, un par un dans l'ordre, à des agents d'exécution (en me demandant d'ouvrir une session pour le lot L7b qui exige mes gestes, et en t'arrêtant avant le lot L8 de publication GitHub). J'ouvre explicitement le dossier [ancien dossier] pour cette tâche. Lis d'abord AGENTS.md, PROJECT_RULES.md §4, puis design.md, plan.md et supervision.md d'MCA-408 en entier. Tu ne codes rien, tu ne corriges rien, tu ne pousses rien sur GitHub sans mon accord explicite (chantier 100 % local jusqu'à L8, décision 15.1) ; tu vérifies chaque lot dans ton propre clone jetable /tmp/mca-supervision avant de confier le suivant. À chaque écart qui engage un choix nouveau, tu t'arrêtes et tu me poses la question au format d'arbitrage.
 ```
 
 *(Si vous préférez piloter directement un agent d'exécution sans superviseur, utilisez directement le prompt du Lot L1 au §4 ci-dessous après avoir installé `golangci-lint`.)*
@@ -29,21 +29,21 @@ Tu es le superviseur de la séparation du projet MCA (plan v2 MCA-408, suivi MCA
 ### 1.3 Ce que le superviseur fait et ne fait pas
 
 - **Fait** : vérifier les prérequis L0 et les prérequis de chaque lot ; confier **un seul lot à la fois** (§2) ; rejouer lui-même toutes les commandes de vérification (§4) dans son clone jetable local `/tmp/mca-supervision` ; écrire l'entrée de supervision dans `issues/present/0409/comments.md` (§3, uniquement après la fin de session de l'exécuteur) ; rendre compte à l'utilisateur ; à la fin de L7c, demander l'accord explicite pour le lot **L8** (historique Git neuf + publication sur `https://github.com/brainztorm/mca`).
-- **Ne fait pas** : écrire du code, corriger un test, éditer `/Users/fire/code/projects/arm/mca` pendant qu'un agent d'exécution y travaille (MCA-324), ajouter un remote `origin` avant L8, pousser l'historique de MCA vers GitHub, toucher à `mca-cluster` (jamais `--verify` sur MCA), lancer `container system stop`/`restart`, lire un secret, ni croire un compte rendu sans l'avoir vérifié par commande.
+- **Ne fait pas** : écrire du code, corriger un test, éditer `[ancien dossier]` pendant qu'un agent d'exécution y travaille (MCA-324), ajouter un remote `origin` avant L8, pousser l'historique de MCA vers GitHub, toucher à `mca-cluster` (jamais `--verify` sur MCA), lancer `container system stop`/`restart`, lire un secret, ni croire un compte rendu sans l'avoir vérifié par commande.
 
 ### 1.4 Le dossier de travail du superviseur (chantier local, décision 15.1)
 
-Aucun remote GitHub n'existe pendant les lots L1 à L7c (décision **15.1**). Après chaque lot terminé par l'exécuteur, le superviseur vérifie **toujours** le résultat depuis son propre clone jetable local `/tmp/mca-supervision` (jamais directement dans `/Users/fire/code/projects/arm/mca` pendant le contrôle) :
+Aucun remote GitHub n'existe pendant les lots L1 à L7c (décision **15.1**). Après chaque lot terminé par l'exécuteur, le superviseur vérifie **toujours** le résultat depuis son propre clone jetable local `/tmp/mca-supervision` (jamais directement dans `[ancien dossier]` pendant le contrôle) :
 
 ```bash
 rm -rf /tmp/mca-supervision
-git clone -q --no-hardlinks /Users/fire/code/projects/arm/mca /tmp/mca-supervision
+git clone -q --no-hardlinks [ancien dossier] /tmp/mca-supervision
 git -C /tmp/mca-supervision switch -q mca-409-separation
 git -C /tmp/mca-supervision log -1 --oneline
-ln -sfn /Users/fire/code/projects/arm/mca/.local/go-cache /tmp/mca-supervision/.local/go-cache
+ln -sfn [ancien dossier]/.local/go-cache /tmp/mca-supervision/.local/go-cache
 ```
 
-Une fois la vérification passée, et seulement parce que la session de l'agent d'exécution est terminée, le superviseur ajoute son entrée de supervision dans `/Users/fire/code/projects/arm/mca/issues/present/0409/comments.md`, la commite sur `mca-409-separation` (`MCA-409 : supervision du lot Lx, vérifié`), puis supprime `/tmp/mca-supervision` à la toute fin du chantier.
+Une fois la vérification passée, et seulement parce que la session de l'agent d'exécution est terminée, le superviseur ajoute son entrée de supervision dans `[ancien dossier]/issues/present/0409/comments.md`, la commite sur `mca-409-separation` (`MCA-409 : supervision du lot Lx, vérifié`), puis supprime `/tmp/mca-supervision` à la toute fin du chantier.
 
 ---
 
@@ -68,7 +68,7 @@ Une fois la vérification passée, et seulement parce que la session de l'agent 
 
 ## 3. Entrée de supervision dans le fil de `MCA-409`, après chaque lot vérifié
 
-`MCA-409` existe dès la fin du lot L1 (DD6) : aucune note de supervision ne reste seulement dans `/tmp`. Après chaque lot vérifié, le superviseur ajoute une entrée dans `/Users/fire/code/projects/arm/mca/issues/present/0409/comments.md` :
+`MCA-409` existe dès la fin du lot L1 (DD6) : aucune note de supervision ne reste seulement dans `/tmp`. Après chaque lot vérifié, le superviseur ajoute une entrée dans `[ancien dossier]/issues/present/0409/comments.md` :
 - titre : `## AAAA-MM-JJ HH:MM — <nom du superviseur> (<modèle>, supervision)` ;
 - un paragraphe = une seule ligne ; chaque contrôle en `commande → résultat` (sans secret) ; verdict « vérifié » ou écart constaté ;
 - commit local `MCA-409 : supervision du lot Lx, vérifié` (≤ 72 car.) sur `mca-409-separation`.
@@ -81,49 +81,49 @@ Une fois la vérification passée, et seulement parce que la session de l'agent 
 
 **Prérequis vérifiés par le superviseur (L0)** :
 - `which golangci-lint` → présent (installé via `brew install golangci-lint` sur accord utilisateur) et version relevée dans le compte rendu.
-- `test ! -e /Users/fire/code/projects/arm/mca && echo ABSENT` → `ABSENT`.
-- `git -C /Users/fire/code/projects/arm/mca status --short` → vide ; `git -C /Users/fire/code/projects/arm/mca log @{u}..` → vide.
-- Contrôle du stock de tickets de MCA : `ls /Users/fire/code/projects/arm/mca/issues/present | wc -l` = `4`, `future` = `32`, `past` = `372`, plus grand numéro = `408`. Si un ticket a changé de destination ou si `0409` existe, arrêt et arbitrage.
+- `test ! -e [ancien dossier] && echo ABSENT` → `ABSENT`.
+- `git -C [ancien dossier] status --short` → vide ; `git -C [ancien dossier] log @{u}..` → vide.
+- Contrôle du stock de tickets de MCA : `ls [ancien dossier]/issues/present | wc -l` = `4`, `future` = `32`, `past` = `372`, plus grand numéro = `408`. Si un ticket a changé de destination ou si `0409` existe, arrêt et arbitrage.
 
 **Prompt**
 
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L1 : clonage local, coupure d'origine, MCA-409, cache Go et purge initiale). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier cible à créer : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation. Tu lis /Users/fire/code/projects/arm/mca uniquement en lecture (pour lire le plan d'MCA-408 et cloner) et tu n'écris QUE dans /Users/fire/code/projects/arm/mca et /tmp. Tu ne modifies RIEN dans /Users/fire/code/projects/arm/mca et tu ne pousses RIEN sur GitHub (chantier 100 % local jusqu'au lot L8, décision 15.1).
+Dossier cible à créer : [ancien dossier], branche locale mca-409-separation. Tu lis [ancien dossier] uniquement en lecture (pour lire le plan d'MCA-408 et cloner) et tu n'écris QUE dans [ancien dossier] et /tmp. Tu ne modifies RIEN dans [ancien dossier] et tu ne pousses RIEN sur GitHub (chantier 100 % local jusqu'au lot L8, décision 15.1).
 
-À lire d'abord, en entier : /Users/fire/code/projects/arm/mca/AGENTS.md ; /Users/fire/code/projects/arm/mca/PROJECT_RULES.md §4 ; le plan.md v2 d'MCA-408 (§1, §2, §3.0 et §3.1).
+À lire d'abord, en entier : [ancien dossier]/AGENTS.md ; [ancien dossier]/PROJECT_RULES.md §4 ; le plan.md v2 d'MCA-408 (§1, §2, §3.0 et §3.1).
 
-Accord de l'utilisateur : « J'autorise l'exécution du lot L1 du plan v2 d'MCA-408 (clonage local dans /Users/fire/code/projects/arm/mca, suppression du remote origin, branche mca-409-separation, création de MCA-409 avec plan.md et supervision.md v2, copie APFS du cache Go, purge Python/Bash/Ruby/legacy/.zed/Couche 3/paquets gelés/fastenv, renommage go.mod et code/cmd/mca-*), et rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution du lot L1 du plan v2 d'MCA-408 (clonage local dans [ancien dossier], suppression du remote origin, branche mca-409-separation, création de MCA-409 avec plan.md et supervision.md v2, copie APFS du cache Go, purge Python/Bash/Ruby/legacy/.zed/Couche 3/paquets gelés/fastenv, renommage go.mod et code/cmd/mca-*), et rien d'autre. »
 
 Règles :
-- Premier geste impératif après `git clone /Users/fire/code/projects/arm/mca /Users/fire/code/projects/arm/mca` : exécuter `git -C /Users/fire/code/projects/arm/mca remote remove origin` et vérifier que `git -C /Users/fire/code/projects/arm/mca remote -v` est strictement vide. Ne crée aucun remote et ne lance aucun `git push`.
+- Premier geste impératif après `git clone [ancien dossier] [ancien dossier]` : exécuter `git -C [ancien dossier] remote remove origin` et vérifier que `git -C [ancien dossier] remote -v` est strictement vide. Ne crée aucun remote et ne lance aucun `git push`.
 - Crée la branche locale `mca-409-separation`. Tous tes commits vont uniquement sur `mca-409-separation`, jamais sur `main`.
-- Premier commit sur `mca-409-separation` : créer `issues/present/0409/issue.md`, `comments.md` (notant le commit source de MCA et les décomptes vérifiés 4 / 32 / 372), et copier `plan.md` et `supervision.md` v2 depuis `/Users/fire/code/projects/arm/mca/issues/future/0408/`.
-- Copie le cache Go par clone APFS (`mkdir -p .local && cp -cR /Users/fire/code/projects/arm/mca/.local/go-cache .local/go-cache`), sans aucun téléchargement réseau.
+- Premier commit sur `mca-409-separation` : créer `issues/present/0409/issue.md`, `comments.md` (notant le commit source de MCA et les décomptes vérifiés 4 / 32 / 372), et copier `plan.md` et `supervision.md` v2 depuis `[ancien dossier]/issues/future/0408/`.
+- Copie le cache Go par clone APFS (`mkdir -p .local && cp -cR [ancien dossier]/.local/go-cache .local/go-cache`), sans aucun téléchargement réseau.
 - Avant de supprimer `code/mca/`, déplace `code/mca/console/commandes.toml` vers `code/internal/console/commands.toml`.
 - Applique exactement la liste de suppressions et renommages du §3.1 de `plan.md` v2 (y compris `legacy/`, `.zed/`, `.shellcheckrc`, `bin/`, `code/internal/platform/fastenv`, `code/images/mca-browser-check.js` -> `code/images/mca-browser-check.js`, `code/go.mod`, imports et les 14 dossiers `code/cmd/mca-*`).
-- Un sujet = un commit `MCA-409 : …` de 72 caractères au plus (avec mention `WIP, non validé` sur le dernier commit car la compilation globale s'achève au lot L4b). À la fin comme à tout arrêt : `git status --short` vide dans `/Users/fire/code/projects/arm/mca`.
+- Un sujet = un commit `MCA-409 : …` de 72 caractères au plus (avec mention `WIP, non validé` sur le dernier commit car la compilation globale s'achève au lot L4b). À la fin comme à tout arrêt : `git status --short` vide dans `[ancien dossier]`.
 - Ne lance aucun test global Go à ce lot, ne touche à aucun cluster, ne lis aucun secret, ne fais aucune fusion.
 - Écris une entrée finale dans `issues/present/0409/comments.md` (`## <date '+%Y-%m-%d %H:%M'> — <ton nom> (<ton modèle>, exécution)`, un paragraphe par ligne, commande -> résultat) et commite-la sur `mca-409-separation`.
 - Si la réalité contredit le plan, suspends le geste concerné et consigne le comportement observé, sa preuve et l'instruction en cause dans `issues/present/0409/comments.md`.
 
 Vérifiable à la fin :
-- `git -C /Users/fire/code/projects/arm/mca remote -v` est vide.
-- `git -C /Users/fire/code/projects/arm/mca branch --show-current` = `mca-409-separation`.
-- `git -C /Users/fire/code/projects/arm/mca status --short` est vide.
-- `test -f /Users/fire/code/projects/arm/mca/issues/present/0409/plan.md && test -f /Users/fire/code/projects/arm/mca/code/internal/console/commands.toml && test -d /Users/fire/code/projects/arm/mca/.local/go-cache` réussit.
-- `git -C /Users/fire/code/projects/arm/mca ls-files '*.py' '*.sh' '*.rb'` est vide.
-- `test ! -e /Users/fire/code/projects/arm/mca/bin && test ! -e /Users/fire/code/projects/arm/mca/legacy && test ! -e /Users/fire/code/projects/arm/mca/.zed && test ! -e /Users/fire/code/projects/arm/mca/code/internal/platform/fastenv` réussit.
-- `head -n 1 /Users/fire/code/projects/arm/mca/code/go.mod` = `module github.com/brainztorm/mca/code`.
-- `ls /Users/fire/code/projects/arm/mca/code/cmd` liste exactement les 14 dossiers `mca-*` (avant création de `mca-ci-step` en L2).
-- `git -C /Users/fire/code/projects/arm/mca status --short` est vide.
+- `git -C [ancien dossier] remote -v` est vide.
+- `git -C [ancien dossier] branch --show-current` = `mca-409-separation`.
+- `git -C [ancien dossier] status --short` est vide.
+- `test -f [ancien dossier]/issues/present/0409/plan.md && test -f [ancien dossier]/code/internal/console/commands.toml && test -d [ancien dossier]/.local/go-cache` réussit.
+- `git -C [ancien dossier] ls-files '*.py' '*.sh' '*.rb'` est vide.
+- `test ! -e [ancien dossier]/bin && test ! -e [ancien dossier]/legacy && test ! -e [ancien dossier]/.zed && test ! -e [ancien dossier]/code/internal/platform/fastenv` réussit.
+- `head -n 1 [ancien dossier]/code/go.mod` = `module github.com/brainztorm/mca/code`.
+- `ls [ancien dossier]/code/cmd` liste exactement les 14 dossiers `mca-*` (avant création de `mca-ci-step` en L2).
+- `git -C [ancien dossier] status --short` est vide.
 
 Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été vérifié ou non, chaque groupe de fichiers modifiés et pourquoi. Ne commence pas le lot L2.
 ```
 
 **Vérification du superviseur** (dans `/tmp/mca-supervision`) :
-1. `git -C /Users/fire/code/projects/arm/mca remote -v` → vide ; `git -C /Users/fire/code/projects/arm/mca status --short` → vide ; `git -C /Users/fire/code/projects/arm/mca status --short` → vide.
+1. `git -C [ancien dossier] remote -v` → vide ; `git -C [ancien dossier] status --short` → vide ; `git -C [ancien dossier] status --short` → vide.
 2. Cloner localement dans `/tmp/mca-supervision` (§1.4) et vérifier :
    - `git -C /tmp/mca-supervision ls-files '*.py' '*.sh' '*.rb'` → vide.
    - `test ! -e /tmp/mca-supervision/bin && test ! -e /tmp/mca-supervision/legacy && test ! -e /tmp/mca-supervision/.zed && test ! -e /tmp/mca-supervision/code/internal/platform/fastenv && echo OK` → `OK`.
@@ -142,14 +142,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L2 : mca-ci-step, pipelines CI 100 % Go, renommage du cœur MCA et retrait de DemoHold). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1 et §3.2).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L2 du plan v2 d'MCA-408 (création de mca-ci-step et de son Dockerfile selon le contrat E1 + netpol-probe B2, suppression de prelude.go, réécriture de pipelines.go, renommage mca du cœur et des Dockerfiles associés, retrait de DemoHold en gardant la Pause, avec leurs tests), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Implémente exactement les 12 sous-commandes de `mca-ci-step` décrites au §3.2 de `plan.md` (y compris les règles exactes de reprises/timeouts E1, `infra-check` utilisant `mca/services` et `services.*`, `apps-gitops-validate` dans `ci-tools`, et `netpol-probe` B2).
 - Conserve `wget` dans `code/cmd/mca-controller/Dockerfile` (requis par les commandes C-124 conservées selon la question 9). N'inclus ni `bash`, ni `curl`, ni `jq` dans `code/cmd/mca-ci-step/Dockerfile`.
 - Retire complètement `POST /api/admin/demo-hold`, `DemoHold` et ses branches du contrôleur (B9) en conservant intacte la Pause (`platform_pause`).
@@ -181,14 +181,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L3a : plateforme mono-plateforme day0/ops/hostsfile). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1.2, §1.3 et §3.3).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L3a du plan v2 d'MCA-408 (épuration Couche 3, --init-clone/fastenv, mode EN TEST et mode accéléré dans day0/ops/hostsfile ; conversion de RenderNetpolTestJob sur mca-ci-step netpol-probe ; remplacement des 308 mentions bin/*.sh selon §1.3 ; options CLI en anglais ; renommage mca et *.mca.local ; avec leurs tests), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Conserve les commandes `sh -c` déjà tranchées par MCA-389 (C-124 `execControllerSh`/`postControllerJSON`/`queryControllerOperations` et `nsenter ... sh -c` de `install_cluster_net.go`, renommées en `mca` et `forgejo.mca.local`, question 9).
 - Dans `day0/render.go`, supprime la branche Python `waitLine` et convertis `RenderNetpolTestJob` sur `command: ["/usr/local/bin/mca-ci-step", "netpol-probe"]` dans `local/mca-ci-tools` (B2).
 - Retire `DemoHold` de `day0/verify.go`, retire mode « EN TEST » et mode accéléré de `ops/`, mais conserve intacte la Pause (`platform_pause`).
@@ -220,14 +220,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L3b : manifestes GitOps, config, demo-app, mca-build, mca-tools et sous-commande projects incluant test-pr). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1.2, §1.4 et §3.4).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L3b du plan v2 d'MCA-408 (manifestes code/gitops/ avec chart mca/services, config/ dont Brewfile avec go et golangci-lint, renommage code/demo-app/, mca-build, mca-tools, et paquet internal/platform/projects avec status, remove-declared et test-pr selon 13.2, avec leurs tests), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Relève la version installée via `golangci-lint --version` pour la déclarer dans `config/Brewfile` (DD1).
 - Renomme `code/gitops/infra-gitops/mca/governance` en `code/gitops/infra-gitops/mca/services` (DD9), supprime `lan.yaml`, `witness.yaml`, `ConfigMap renovate-osv-script` et `apply_gate.py`, et convertis nativement `renovate.yaml` et `quality-gate.yaml` en Go.
 - Renomme toutes les mentions `.mca`/`mca` dans `code/demo-app/` (`.gitignore`, `.dockerignore`, `playwright.config.js`, `contract.yaml`, `package.json`, `app.js`, E4).
@@ -259,14 +259,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L4a : scission de la console Go V1). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1.2, §1.3 et §3.5).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L4a du plan v2 d'MCA-408 (scission de la console Go V1 avec relocalisation des 39 symboles partagés, retrait des 7 fichiers page Tests/LAN et de ScreenChoisirMaster, réécriture de commands.toml 100 % Go, options anglaises et préfixe MCA-n, avec ses tests), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Extrais d'abord dans `code/internal/console/helpers.go` et `code/internal/console/types.go` tous les symboles listés au §3.5 de `plan.md` utilisés par `plateforme.go`, `execution.go`, `tui.go`, `chapitres.go`, `fil.go`, `cli.go`, puis supprime les 7 fichiers orphelins (`deroule.go`, `moteur.go`, `navigateurs.go`, `scenario.go`, `conditions.go`, `releve.go`, `lan_parity.go`), `ScreenChoisirMaster` et les identifiants/fonctions LAN.
 - Supprime toute correspondance `bin/*.sh` et `python3` dans `execution.go` et `catalogue.go` ; réécris `code/internal/console/commands.toml` pour les seules commandes Go MCA (incluant `mca-platform projects test-pr`).
 - Passe les options CLI en anglais uniquement (`--verify`, `--root`, DD4) et l'affichage des tickets au préfixe unique `MCA-n` (décision 10.3).
@@ -294,14 +294,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L4b : mca-check 100 % Go, check-project-rules MCA, suppression des exclusions .golangci.yml et vert complet sur tout code/). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1.2 et §3.6).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L4b du plan v2 d'MCA-408 (suppression de yaml-relay et FrozenGoPackages dans mca-check, lock.go autonome, adaptation de checkprojectrules au préfixe unique MCA-n et au garde-fou anti-.py/.sh/.rb, suppression de toutes les exclusions de code/.golangci.yml et mise au vert de go vet, go test -race et golangci-lint sur tout code/), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Supprime `code/internal/check/yamlrelay.go` et ses tests (B7), supprime `FrozenGoPackages` et `isFrozenGoPackage`, et remplace `lancercontroles` par `code/internal/check/lock.go` (`syscall.Flock`).
 - Adapte `code/internal/tools/checkprojectrules/` selon §3.6.2 de `plan.md` : racine fermée MCA sans `bin/`, `.shellcheckrc` ni `.zed/` ; préfixe unique `MCA-n` et branches `mca-<n>-<sujet>` (interdiction de `\bMCA-\d+\b` dans `issues/` et le contenu vivant) ; échec sur tout fichier suivi `.py`, `.sh` ou `.rb` ; option anglaise `--root`.
 - Supprime TOUTES les exclusions de chemins de `code/.golangci.yml` et corrige toute dette de lint révélée dans les fichiers dégelés.
@@ -330,7 +330,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L5 : tri complet des tickets issues/, préfixe unique MCA-n partout et création de MCA-410). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§1.1 et §3.7).
 
@@ -349,9 +349,9 @@ Règles :
 - Un sujet = un commit `MCA-409 : …` ≤ 72 caractères ; `git status --short` vide ; notes temporaires dans `.local/state/mca409-L5-notes.txt` ; entrée finale dans `issues/present/0409/comments.md`.
 
 Vérifiable à la fin (dans code/ avec GOMODCACHE=.../.local/go-cache GOPROXY=off) :
-- `go run ./cmd/mca-tools check-project-rules --root /Users/fire/code/projects/arm/mca` -> `RÈGLES DU PROJET : CONFORMES`.
-- `grep -rnE '\bMCA-[0-9]+\b' /Users/fire/code/projects/arm/mca/issues/` -> vide.
-- Décomptes : `ls /Users/fire/code/projects/arm/mca/issues/present | wc -l` = `2` (`0123`, `0409`), `ls /Users/fire/code/projects/arm/mca/issues/future | wc -l` = `21` (20 conservés + `0410`), `ls /Users/fire/code/projects/arm/mca/issues/past | wc -l` = `343`.
+- `go run ./cmd/mca-tools check-project-rules --root [ancien dossier]` -> `RÈGLES DU PROJET : CONFORMES`.
+- `grep -rnE '\bMCA-[0-9]+\b' [ancien dossier]/issues/` -> vide.
+- Décomptes : `ls [ancien dossier]/issues/present | wc -l` = `2` (`0123`, `0409`), `ls [ancien dossier]/issues/future | wc -l` = `21` (20 conservés + `0410`), `ls [ancien dossier]/issues/past | wc -l` = `343`.
 
 Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été vérifié ou non, chaque groupe de tickets modifiés et pourquoi. Ne commence pas le lot L6.
 ```
@@ -369,14 +369,14 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L6 : documentation vivante, règles et skills). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 et §8 ; issues/present/0409/plan.md (§1.2, §1.3 et §3.8).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L6 du plan v2 d'MCA-408 (suppression des docs Couche 3/recettes Python/plan-checks-*, réécriture de README.md, AGENTS.md, PROJECT_RULES.md, .claude/** et docs/** en MCA 100 % Go, alignement exact de all-commands.md et controller.md, et contrôle mca-check --all vert), et rien d'autre. »
 
 Règles :
-- Travaille hors ligne avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off`.
+- Travaille hors ligne avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off`.
 - Applique exactement le §3.8 de `plan.md` :
   - Supprimer `docs/architecture/gitops.md`, `docs/manuals/administrator/governance-sync.md`, `docs/quickstart/gitops-lan-rapide.md`, `docs/testing/acceptance/`, `docs/manuals/commands/go-version.md`, `docs/skills/plan-checks-before.md`, `docs/skills/plan-checks-after.md`.
   - Maintenir `AGENTS.md` strictement sous 200 lignes et sous 15 Ko.
@@ -387,7 +387,7 @@ Règles :
 
 Vérifiable à la fin (dans code/ avec GOMODCACHE=.../.local/go-cache GOPROXY=off) :
 - `L=$(mktemp /tmp/mca-check.XXXXXX); go run ./cmd/mca-check --all > "$L" 2>&1; echo "EXIT=$?"; grep -E "ÉCHEC|VERTS|EN ÉCHEC" "$L"` -> `EXIT=0` et `TOUS LES CONTRÔLES SONT VERTS`.
-- `wc -l /Users/fire/code/projects/arm/mca/AGENTS.md` (< 200) et `wc -c /Users/fire/code/projects/arm/mca/AGENTS.md` (< 15360).
+- `wc -l [ancien dossier]/AGENTS.md` (< 200) et `wc -c [ancien dossier]/AGENTS.md` (< 15360).
 - Audit `grep -rnE 'mca|MCA|forgejo\.local|woodpecker\.local|sonarqube\.local|argocd\.local|MCA_LAN_|bin/[a-z0-9_-]+\.sh|\bMCA-[0-9]+\b' README.md AGENTS.md PROJECT_RULES.md docs/ .claude/ config/ code/` -> 0 occurrence non justifiée (seule la phrase de `PROJECT_RULES.md` renvoyant au dépôt `brainztorm/mca` ou la ligne Homebrew de `teardown_kept.go` est permise).
 
 Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été vérifié ou non, chaque fichier modifié et pourquoi. Ne commence pas le lot L7a.
@@ -406,17 +406,17 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L7a : compilation hors ligne, construction des 7 images Go linux/arm64 et cache offline-images, sans cluster). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push). Tu ne modifies RIEN dans /Users/fire/code/projects/arm/mca et tu ne touches à AUCUN cluster ni à `container system stop/restart`.
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push). Tu ne modifies RIEN dans [ancien dossier] et tu ne touches à AUCUN cluster ni à `container system stop/restart`.
 
 À lire d'abord, en entier : AGENTS.md ; issues/present/0409/plan.md (§1.4 et §3.9).
 
-Accord de l'utilisateur : « J'autorise l'exécution du lot L7a du plan v2 d'MCA-408 (compilation croisée hors ligne des 15 binaires × 3 cibles, construction des 7 images Go linux/arm64, setup --check et offline-images + --check dans /Users/fire/code/projects/arm/mca, sans créer ni toucher aucun cluster), et rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution du lot L7a du plan v2 d'MCA-408 (compilation croisée hors ligne des 15 binaires × 3 cibles, construction des 7 images Go linux/arm64, setup --check et offline-images + --check dans [ancien dossier], sans créer ni toucher aucun cluster), et rien d'autre. »
 
 Règles :
 - Distingue explicitement les 3 contrôles demandés au §3.9 de `plan.md` :
-  1. Compilation croisée hors ligne (`GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off go run ./cmd/mca-build` puis `-verify`) : 15 binaires × 3 cibles (`darwin-arm64`, `linux-arm64`, `linux-amd64`), en précisant dans le compte rendu que le binaire `linux-amd64` vérifie la compilation croisée mais pas le démarrage d'une plateforme Linux AMD64.
+  1. Compilation croisée hors ligne (`GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off go run ./cmd/mca-build` puis `-verify`) : 15 binaires × 3 cibles (`darwin-arm64`, `linux-arm64`, `linux-amd64`), en précisant dans le compte rendu que le binaire `linux-amd64` vérifie la compilation croisée mais pas le démarrage d'une plateforme Linux AMD64.
   2. Construction des 7 images Go `linux/arm64` (`go run ./cmd/mca-build -images-only` puis `-verify`), en consignant si le cache de build était chaud ou froid (prérequis réseau `apt-get`/`pip`/`npm` sur cache froid).
-  3. `export PATH="/Users/fire/code/projects/arm/mca/.local/bin/mca/darwin-arm64:$PATH"`, `mca-platform setup --check`, `mca-platform offline-images` puis `mca-platform offline-images --check`.
+  3. `export PATH="[ancien dossier]/.local/bin/mca/darwin-arm64:$PATH"`, `mca-platform setup --check`, `mca-platform offline-images` puis `mca-platform offline-images --check`.
 - Ne crée aucun cluster, ne touche pas à `mca-cluster`, ne lis aucun secret.
 - Consigne les 3 relevés (machine `scutil --get LocalHostName`, commit exact, commande -> résultat) dans `issues/present/0409/comments.md` et commite-la sur `mca-409-separation`. `git status --short` doit être vide.
 
@@ -424,13 +424,13 @@ Vérifiable à la fin :
 - `go run ./cmd/mca-build -verify` -> EXIT=0 (15 binaires × 3 cibles + 7 images Go vérifiés).
 - `mca-platform setup --check` -> EXIT=0.
 - `mca-platform offline-images --check` -> EXIT=0.
-- `git -C /Users/fire/code/projects/arm/mca status --short` -> vide.
-- `git -C /Users/fire/code/projects/arm/mca status --short` -> vide.
+- `git -C [ancien dossier] status --short` -> vide.
+- `git -C [ancien dossier] status --short` -> vide.
 
 Puis arrête-toi et rends un compte rendu en français avec les 3 résultats séparés. Ne commence pas le lot L7b.
 ```
 
-**Vérification du superviseur** : vérifier dans `/Users/fire/code/projects/arm/mca` (en lecture seule, après fin de session) que `MANIFEST.sha256`, les 7 `*-image.ref` et le cache `.local/offline-images/` sont présents et que `mca-build -verify` et `offline-images --check` rendent `EXIT=0`.
+**Vérification du superviseur** : vérifier dans `[ancien dossier]` (en lecture seule, après fin de session) que `MANIFEST.sha256`, les 7 `*-image.ref` et le cache `.local/offline-images/` sont présents et que `mca-build -verify` et `offline-images --check` rendent `EXIT=0`.
 
 ---
 
@@ -443,7 +443,7 @@ Puis arrête-toi et rends un compte rendu en français avec les 3 résultats sé
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L7b : installation du cluster neuf mca-cluster, finalisation, vérification et preuve en lecture seule qu'MCA reste intact). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push).
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push).
 
 À lire d'abord, en entier : AGENTS.md ; .claude/skills/cluster-health/SKILL.md ; issues/present/0409/plan.md (§3.10).
 
@@ -451,14 +451,14 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot L7b du plan v2 d'MCA
 
 Interdits absolus :
 - Ne lance JAMAIS `day0 --verify` sur MCA (qui fait `kubectl delete`/`apply`).
-- Ne touche JAMAIS à `/Users/fire/code/projects/arm/mca` ni à `mca-cluster`.
+- Ne touche JAMAIS à `[ancien dossier]` ni à `mca-cluster`.
 - Ne lance JAMAIS `container system stop` ni `restart`.
 - Ne lance JAMAIS `sudo` toi-même : donne la commande exacte à l'utilisateur.
 - Ne lis JAMAIS un secret (`.local/secrets/`, `~/.omlx/api_key`).
 
 Étapes exactes :
-1. Préflight : vérifier `df -g /` (≥ 100 Gio libres, sinon arrêt) et consigner les relevés EN LECTURE SEULE de MCA avant installation : `kubectl config current-context`, `grep -E 'forgejo|woodpecker|sonarqube|argocd' /etc/hosts`, `git -C /Users/fire/code/projects/arm/mca status --short`, et état de `mca-cluster` en lecture seule (arrêté ou pods `mca-system`).
-2. `export PATH="/Users/fire/code/projects/arm/mca/.local/bin/mca/darwin-arm64:$PATH"` puis `mca-platform day0` (si `/etc/hosts` doit être mis à jour, donne la commande `sudo` exacte à l'utilisateur et attends son retour).
+1. Préflight : vérifier `df -g /` (≥ 100 Gio libres, sinon arrêt) et consigner les relevés EN LECTURE SEULE de MCA avant installation : `kubectl config current-context`, `grep -E 'forgejo|woodpecker|sonarqube|argocd' /etc/hosts`, `git -C [ancien dossier] status --short`, et état de `mca-cluster` en lecture seule (arrêté ou pods `mca-system`).
+2. `export PATH="[ancien dossier]/.local/bin/mca/darwin-arm64:$PATH"` puis `mca-platform day0` (si `/etc/hosts` doit être mis à jour, donne la commande `sudo` exacte à l'utilisateur et attends son retour).
 3. `mca-platform day0 --finalize` (si le jeton Woodpecker est requis, guide l'utilisateur exactement : `http://forgejo.mca.local`, compte `ci-admin`, mot de passe lu par l'utilisateur lui-même dans `.local/secrets/` de MCA, puis `http://woodpecker.mca.local/user/cli-and-api`, jeton copié dans le presse-papier).
 4. `mca-platform day0 --verify` -> EXIT=0 (vérifie notamment le test d'isolation Go `mca-ci-step netpol-probe`).
 5. `mca-console --verify` -> EXIT=0.
@@ -481,14 +481,14 @@ Puis arrête-toi et rends un compte rendu en français. Ne commence pas le lot L
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L7c : preuve MCO/MCS réelle sur demo-app via Renovate puis mca-platform projects test-pr, et contrôle final mca-check --all). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche locale mca-409-separation (aucun remote, aucun git push).
+Dossier : [ancien dossier], branche locale mca-409-separation (aucun remote, aucun git push).
 
 À lire d'abord, en entier : AGENTS.md ; issues/present/0409/plan.md (§3.11).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L7c du plan v2 d'MCA-408 (observation de l'assainissement Renovate sur demo-app, déclenchement automatique via mca-platform projects test-pr demo-app --yes, suivi de la réparation IA, validation, fusion et promotion en prod, et contrôle final mca-check --all), et rien d'autre. »
 
 Règles :
-- `export PATH="/Users/fire/code/projects/arm/mca/.local/bin/mca/darwin-arm64:$PATH"`.
+- `export PATH="[ancien dossier]/.local/bin/mca/darwin-arm64:$PATH"`.
 - Ne lis aucun secret, ne touche pas à `mca-cluster`, ne fais aucune fusion Git ni aucun `git push`.
 - Étape 1 : observe l'assainissement de `main` de `ci-admin/demo-app` par les PR de sécurité Renovate (pipeline `mca-ci-step`, fusion fast-forward, promotion en `demo-app-prod`) jusqu'à ce que `main` soit sain.
 - Étape 2 : lance `mca-platform projects test-pr demo-app --yes --json` (vérifie qu'aucun secret n'est affiché), puis suis la PR de régression jusqu'à la réparation IA (`mca-worker-repair`), la validation complète (`mca-ci-step`, porte Sonar `MCA`, Kaniko, préproduction, preuves), la fusion fast-forward et la promotion du même digest `sha256:` dans `demo-app-prod`.
@@ -498,7 +498,7 @@ Règles :
 Puis arrête-toi et rends un compte rendu complet en français. Ne lance PAS le lot L8 : il exige l'accord explicite final de l'utilisateur.
 ```
 
-**Vérification du superviseur** : vérifier dans `mca-cluster` (lecture seule) le digest déployé de `demo-app-prod`, rejouer `mca-check --all` dans `/tmp/mca-supervision` → `EXIT=0`, vérifier `git -C /Users/fire/code/projects/arm/mca status --short` vide, puis rendre compte à l'utilisateur pour solliciter son accord explicite sur le lot **L8**.
+**Vérification du superviseur** : vérifier dans `mca-cluster` (lecture seule) le digest déployé de `demo-app-prod`, rejouer `mca-check --all` dans `/tmp/mca-supervision` → `EXIT=0`, vérifier `git -C [ancien dossier] status --short` vide, puis rendre compte à l'utilisateur pour solliciter son accord explicite sur le lot **L8**.
 
 ---
 
@@ -511,14 +511,14 @@ Puis arrête-toi et rends un compte rendu complet en français. Ne lance PAS le 
 ```text
 Tu es l'IA d'exécution de la séparation MCA (plan v2 MCA-408, suivi MCA-409, lot L8 : clôture de MCA-409, création de l'historique Git neuf MCA 100 % Go et publication sur https://github.com/brainztorm/mca). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes relevés de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Dossier : /Users/fire/code/projects/arm/mca. Tu ne modifies RIEN dans /Users/fire/code/projects/arm/mca.
+Dossier : [ancien dossier]. Tu ne modifies RIEN dans [ancien dossier].
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; issues/present/0409/plan.md (§3.12).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L8 du plan v2 d'MCA-408 (clôture de MCA-409, création de l'historique Git neuf en un unique commit initial MCA 100 % Go sur main, suppression des branches locales de chantier, rattachement de origin vers https://github.com/brainztorm/mca.git et poussée initiale sur origin/main), et rien d'autre. »
 
 Étapes exactes :
-1. Clôturer `MCA-409` : cocher toutes les cases d'« Attendu » dans `issues/present/0409/issue.md`, retirer l'étiquette `in progress`, déplacer `issues/present/0409/` vers `issues/past/0409/` et vérifier `go run ./cmd/mca-tools check-project-rules --root /Users/fire/code/projects/arm/mca` -> `RÈGLES DU PROJET : CONFORMES`.
+1. Clôturer `MCA-409` : cocher toutes les cases d'« Attendu » dans `issues/present/0409/issue.md`, retirer l'étiquette `in progress`, déplacer `issues/present/0409/` vers `issues/past/0409/` et vérifier `go run ./cmd/mca-tools check-project-rules --root [ancien dossier]` -> `RÈGLES DU PROJET : CONFORMES`.
 2. Vérifier que le dossier de travail est propre puis créer la branche orpheline `main-mca` portant exactement cet arbre validé :
    - `git checkout --orphan main-mca`
    - `git add -A`
@@ -541,5 +541,5 @@ Puis arrête-toi et rends le compte rendu final en français.
 ## 5. Fin et clôture
 
 1. Supprimer le clone jetable du superviseur : `rm -rf /tmp/mca-supervision`.
-2. Vérifier une dernière fois que `/Users/fire/code/projects/arm/mca` a `git status --short` et `git log @{u}..` vides.
+2. Vérifier une dernière fois que `[ancien dossier]` a `git status --short` et `git log @{u}..` vides.
 3. Si l'utilisateur le demande, clôturer ensuite **MCA-408** côté MCA (`main` de `brainztorm/mca`) en consignant le lien vers `https://github.com/brainztorm/mca`, en retirant l'étiquette `question` et en déplaçant `0408/` dans `past/` (commit dédié au déplacement seul, `PROJECT_RULES.md` §4.1).

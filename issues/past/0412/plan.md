@@ -87,7 +87,7 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
     kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache --request-timeout=15s -n forgejo exec forgejo-0 -- sh -c 'test -d /data/git/gitea-repositories/ci-admin/mca.git && git -C /data/git/gitea-repositories/ci-admin/mca.git log --all --format="%an %ae %cn %ce" | grep -i -c -E "gil[b]ert" || echo "DEPOT_ABSENT"'
     ```
   - `.local/backups/` : absent du dossier `MCA/` au 2026-12-03 ; vérifier seulement `test -d .local/backups && echo PRESENT || echo ABSENT` (modification interdite par `AGENTS.md` §2) ;
-  - l'ancien dossier `/Users/fire/code/projects/arm/mca` : hors périmètre (`AGENTS.md` §1), seulement signalé sans y accéder.
+  - l'ancien dossier `[ancien dossier]` : hors périmètre (`AGENTS.md` §1), seulement signalé sans y accéder.
 - Les commits antérieurs restent servis par GitHub à qui connaît leur empreinte complète, jusqu'à leur nettoyage ; une demande au support GitHub (`https://support.github.com`, « Remove cached views / sensitive data ») les purge. Signalé à l'utilisateur, jamais fait par l'agent.
 - Ces constats vont dans le fil ; chaque copie trouvée devient une question numérotée à l'utilisateur. Le lot ne les corrige pas.
 

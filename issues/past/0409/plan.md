@@ -4,7 +4,7 @@ Ce document est la **version 2 exécutable** des spécifications de création du
 
 > **État de cette version (v2)** : **prête pour exécution** après accord explicite de l'utilisateur (tous les arbitrages 1 à 16 sont clos ; aucune ambiguïté laissée à l'agent d'exécution).
 
-> **Garde-fou absolu (`AGENTS.md` règles n° 1 à n° 3)** : ce plan reste une spécification tant que l'utilisateur n'a pas donné son accord explicite d'exécution et validé les prérequis L0. Le dépôt MCA (`/Users/fire/code/projects/arm/mca`, `https://github.com/brainztorm/mca`) et le cluster `mca-cluster` ne sont **jamais modifiés** par cette exécution.
+> **Garde-fou absolu (`AGENTS.md` règles n° 1 à n° 3)** : ce plan reste une spécification tant que l'utilisateur n'a pas donné son accord explicite d'exécution et validé les prérequis L0. Le dépôt MCA (`[ancien dossier]`, `https://github.com/brainztorm/mca`) et le cluster `mca-cluster` ne sont **jamais modifiés** par cette exécution.
 
 ---
 
@@ -19,7 +19,7 @@ Ce document est la **version 2 exécutable** des spécifications de création du
 | **3.1 + B3 + B9 + DD3** | Console Go V1 sans page Tests ni mécanique de démonstration | Conserver `mca-console` (Accueil, Commandes, Manuel, Tickets), `demo-app` et `mca-check` ; supprimer la page Tests, les recettes Python/Bash, les 8 paquets gelés, le banc Python↔Go, la retenue de démonstration (`POST /api/admin/demo-hold`, `DemoHold`), le mode « EN TEST » et le mode accéléré (`pace`), **tout en conservant la Pause** (`platform_pause`). |
 | **4.1 + 10.3 + 12.1 + 14.2 + 16.2 + DD4** | Suivi `issues/` trié, préfixe unique `MCA-n`, `issues/past/` conservé et réécrit | Retirer 15 tickets ouverts hors périmètre (13 Couche 3/recette + `0402` par 12.1 + `0237` par DD4), fusionner `0123`+`0406` en Go, conserver 21 tickets ouverts MCO/MCS et 343 tickets fermés dans `issues/past/` (29 fiches MCA GitOps/doublons retirées, 2 relations formelles `0361`/`0366` converties en mention texte), remplacer **`MCA-n` → `MCA-n`** dans tous les tickets (`present/`, `future/`, `past/`), créer **`MCA-409`** (lot L1, DD6) et **`MCA-410`** (preuve réelle UI navigateur + IA, 14.2). |
 | **5.1 + 7.1 + 8.1 + E4 + E5 + DD8** | Renommage complet `mca`/`MCA`, `*.mca.local`, retrait `legacy/` et `.zed/` | Renommer tout le code, les manifestes, `code/demo-app/` (`.gitignore`, `.dockerignore`, `playwright.config.js`, `contract.yaml`, `package.json`, `app.js`), la documentation vivante, les règles, les skills et les 308 messages `bin/*.sh` (B8) ; retirer `legacy/` (8.1) et `.zed/` (DD8) ; options CLI en anglais uniquement (DD4). |
-| **6.1 + 11.1 + 15.1** | Chantier local, puis historique Git neuf sur `brainztorm/mca` | Lots **L1 à L7c** exécutés **100 % en local** dans `/Users/fire/code/projects/arm/mca` sur la branche `mca-409-separation` (remote `origin` supprimé dès L1 : zéro push vers MCA et zéro historique MCA sur GitHub ; tickets et règles sur cette branche selon 11.1). Au lot **L8** après accord explicite : branche orpheline `main`, commit racine unique `MCA-409 : initialiser le projet MCA en Go`, puis publication sur `https://github.com/brainztorm/mca`. |
+| **6.1 + 11.1 + 15.1** | Chantier local, puis historique Git neuf sur `brainztorm/mca` | Lots **L1 à L7c** exécutés **100 % en local** dans `[ancien dossier]` sur la branche `mca-409-separation` (remote `origin` supprimé dès L1 : zéro push vers MCA et zéro historique MCA sur GitHub ; tickets et règles sur cette branche selon 11.1). Au lot **L8** après accord explicite : branche orpheline `main`, commit racine unique `MCA-409 : initialiser le projet MCA en Go`, puis publication sur `https://github.com/brainztorm/mca`. |
 | **12.1** | Une seule plateforme MCA par Mac | Retirer `--init-clone`, le paquet `code/internal/platform/fastenv/`, les appels `loadFastEnv` / `.local/fast.env` et le ticket `0402` du suivi MCA (la cohabitation MCA + MCA sur le même Mac est garantie par 5.1 + 7.1). |
 | **13.2** | Commande Go automatique de PR de régression (`test-pr`) | Ajouter `mca-platform projects test-pr <projet> [--yes] [--json]` dans `code/internal/platform/projects/` pour déclencher automatiquement et sans afficher aucun secret la PR de régression de preuve/non-régression de la réparation IA sur un projet déclaré. |
 | **14.2** | Qualification chaîne standard + ticket `MCA-410` | Qualifier la chaîne standard livrée par défaut de `demo-app` (bloc `ui` commenté) et créer `MCA-410` dans `issues/future/0410/` de MCA pour la preuve réelle Playwright + inspection IA. |
@@ -29,7 +29,7 @@ Ce document est la **version 2 exécutable** des spécifications de création du
 
 | Élément | Valeur MCA (intacte dans `mca/`) | Valeur cible MCA (dans `mca/`) |
 |---|---|---|
-| Dossier local | `/Users/fire/code/projects/arm/mca` | `/Users/fire/code/projects/arm/mca` |
+| Dossier local | `[ancien dossier]` | `[ancien dossier]` |
 | Dépôt distant final (`origin`, lot L8) | `https://github.com/brainztorm/mca.git` | `https://github.com/brainztorm/mca.git` *(aucun remote pendant L1–L7c)* |
 | Branche de chantier local (L1–L7c) | *(aucune modification dans MCA)* | `mca-409-separation` (locale uniquement), puis branche orpheline `main` au lot L8 |
 | Module Go (`code/go.mod`) | `github.com/brainztorm/mca/code` | `github.com/brainztorm/mca/code` |
@@ -96,18 +96,18 @@ Les **8 images locales** (`linux/arm64` construites sur MacStudio2 ; 7 Go + 1 ou
 
 ## 2. Vue d'ensemble des 11 lots d'exécution (L1–L7c) + prérequis (L0) et publication (L8)
 
-Tous les lots **L1 à L7c** s'exécutent **strictement dans l'ordre**, un lot à la fois, **en local** dans `/Users/fire/code/projects/arm/mca` sur la branche `mca-409-separation` (aucun remote `origin` avant L8). Chaque lot est vérifié par le superviseur dans `/tmp/mca-supervision` avant de confier le suivant.
+Tous les lots **L1 à L7c** s'exécutent **strictement dans l'ordre**, un lot à la fois, **en local** dans `[ancien dossier]` sur la branche `mca-409-separation` (aucun remote `origin` avant L8). Chaque lot est vérifié par le superviseur dans `/tmp/mca-supervision` avant de confier le suivant.
 
 | Lot | Objet principal | Gestes utilisateur | Critère de sortie objectif |
 |---|---|---|---|
-| **L0** | Prérequis sur `MacStudio2` : installation de `golangci-lint` (accord DD1), ouverture du dossier `/Users/fire/code/projects/arm/mca`, création du dépôt privé vide `https://github.com/brainztorm/mca` (requis au plus tard avant L8), vérification du stock MCA | Accords + création dépôt privé vide | `which golangci-lint` présent, `test ! -e /Users/fire/code/projects/arm/mca`, stock MCA relevé |
+| **L0** | Prérequis sur `MacStudio2` : installation de `golangci-lint` (accord DD1), ouverture du dossier `[ancien dossier]`, création du dépôt privé vide `https://github.com/brainztorm/mca` (requis au plus tard avant L8), vérification du stock MCA | Accords + création dépôt privé vide | `which golangci-lint` présent, `test ! -e [ancien dossier]`, stock MCA relevé |
 | **L1** | Clonage local de MCA, suppression immédiate de `origin` (15.1), branche `mca-409-separation`, création `MCA-409` avec `plan.md` + `supervision.md` v2 (DD6), copie APFS `.local/go-cache` (DD2), purge Python/Bash/Ruby/`legacy/`/`.zed/`/Couche 3/paquets gelés/`fastenv`, renommage `go.mod` et `code/cmd/mca-*` | Aucun *(si L0 validé)* | `git remote -v` vide, branche `mca-409-separation`, `MCA-409` présent, 0 `.py`/`.sh`/`.rb` suivi, 0 `bin/`/`legacy/`/`.zed/`/`fastenv/` |
 | **L2** | `mca-ci-step` (contrat E1 complet + `netpol-probe` B2) et `Dockerfile`, suppression `prelude.go`, réécriture `pipelines.go`, renommage `mca` du cœur, retrait `DemoHold` (B9, Pause conservée) | Aucun | Paquets cœur + `internal/cistep` + `cmd/mca-ci-step` passent `go vet` et `go test -race` |
 | **L3a** | Plateforme `day0` et `ops` : retrait Couche 3, `--init-clone`/`fastenv` (12.1), mode « EN TEST » et mode accéléré (B9) ; `RenderNetpolTestJob` sur `mca-ci-step netpol-probe` (B2) ; conversion des 308 mentions `bin/*.sh` (B8) ; options CLI anglaises (DD4) ; C-124 `sh -c` MCA-389 conservé (question 9) | Aucun | `internal/platform/day0/...`, `internal/platform/ops/...`, `internal/platform/hostsfile/...` passent `go vet` et `go test -race` |
 | **L3b** | Manifestes `code/gitops/` (`mca/services` DD9, suppression `renovate-osv-script` et `apply_gate.py`, `*.mca.local`), `config/` (`mca.env`, `Brewfile` avec `go` + `golangci-lint`), `code/demo-app/` (E4), `mca-build`, `mca-tools`, et `code/internal/platform/projects/` (`status`, `remove-declared`, **`test-pr`** 13.2) | Aucun | `cmd/mca-platform`, `cmd/mca-build`, `cmd/mca-tools`, `internal/platform/projects` passent `go vet` et `go test -race` ; `helm template` vert sur `infra-gitops` |
 | **L4a** | Scission complète de `mca-console` (B3) : relocalisation explicite des 39 symboles partagés, retrait des 7 fichiers page Tests/LAN et de `ScreenChoisirMaster`, réécriture `code/internal/console/commands.toml` 100 % Go, options anglaises | Aucun | `internal/console/...` et `cmd/mca-console` passent `go vet` et `go test -race` ; zéro mention `bin/*.sh` |
 | **L4b** | `mca-check` 100 % Go (retrait `yaml-relay` B7 et `FrozenGoPackages`), `check-project-rules` adapté MCA (préfixe unique `MCA-n` 10.3, racine fermée sans `bin/`/`.shellcheckrc`/`.zed/`, interdiction `.py`/`.sh`/`.rb` suivis), suppression de **toutes** les exclusions de `code/.golangci.yml` | Aucun | `go vet ./...`, `go test -race -count=1 ./...` et `golangci-lint run ./...` **100 % verts** sur tout `code/` |
-| **L5** | Tri des tickets (`issues/`) selon 4.1 + 10.3 + 12.1 + 14.2 + 16.2 + DD4 : 15 ouverts retirés (`0402` et `0237` inclus), fusion `0123`+`0406` en Go, 29 fermés retirés + 2 relations converties (`0361`, `0366`), remplacement `MCA-n` → `MCA-n` dans tous les tickets (`present/`, `future/`, `past/`), création de `MCA-410` (preuve UI 14.2) | Aucun | `mca-tools check-project-rules --root /Users/fire/code/projects/arm/mca` → `RÈGLES DU PROJET : CONFORMES` |
+| **L5** | Tri des tickets (`issues/`) selon 4.1 + 10.3 + 12.1 + 14.2 + 16.2 + DD4 : 15 ouverts retirés (`0402` et `0237` inclus), fusion `0123`+`0406` en Go, 29 fermés retirés + 2 relations converties (`0361`, `0366`), remplacement `MCA-n` → `MCA-n` dans tous les tickets (`present/`, `future/`, `past/`), création de `MCA-410` (preuve UI 14.2) | Aucun | `mca-tools check-project-rules --root [ancien dossier]` → `RÈGLES DU PROJET : CONFORMES` |
 | **L6** | Renommage complet de la documentation vivante, règles et skills (`README.md`, `AGENTS.md` < 200 lignes / < 15 Ko, `PROJECT_RULES.md`, `docs/**`, `.claude/**`), alignement `all-commands.md` et `controller.md`, audit `grep` résiduel | Aucun | `mca-check --all` → `TOUS LES CONTRÔLES SONT VERTS` ; audit `grep` résiduel propre |
 | **L7a** | Fabrication sans cluster (Codex 2) : (1) compilation croisée hors ligne (`GOPROXY=off`, 15 binaires × 3 cibles), (2) construction des 7 images Go `linux/arm64` (prérequis réseau annoncé), (3) `mca-platform setup --check` et `mca-platform offline-images` + `--check` | Aucun | `MANIFEST.sha256` vérifié, 7 `*-image.ref` + `local/sonar-scanner-cli` vérifiés, `setup --check` GO |
 | **L7b** | Préflight disque (≥ 100 Gio libres), relevés **en lecture seule** de MCA avant (Codex 1), installation cluster neuf `mca-cluster` (`mca-platform day0`, `/etc/hosts` `*.mca.local`, `--finalize`, `--verify` EXIT=0), relevés en lecture seule de MCA après, `mca-console --verify` EXIT=0 | Mot de passe Mac (`/etc/hosts`), jeton Woodpecker (`--finalize`) | `day0 --verify` EXIT=0, `mca-console --verify` EXIT=0, MCA intact en lecture seule |
@@ -121,23 +121,23 @@ Tous les lots **L1 à L7c** s'exécutent **strictement dans l'ordre**, un lot à
 ### 3.0 Lot L0 — Prérequis avant tout lancement
 
 1. **Accord utilisateur sur l'installation de `golangci-lint` (`MacStudio2`)** (B1 / DD1) : exécuter `brew install golangci-lint` puis relever `golangci-lint --version` (version reportée dans `config/Brewfile` au lot L3b).
-2. **Dossier cible et dépôt GitHub** : l'utilisateur autorise explicitement les opérations dans `/Users/fire/code/projects/arm/mca` (actuellement inexistant : `test ! -e /Users/fire/code/projects/arm/mca`) et crée le dépôt privé **vide** `https://github.com/brainztorm/mca` (sans README ni licence, nécessaire au plus tard avant L8).
-3. **Contrôle du stock de tickets de MCA** (B4 / DD10 / Codex 3) : avant L1, relever `git -C /Users/fire/code/projects/arm/mca rev-parse --short HEAD`, le plus grand numéro dans `issues/` (référence : `408`) et les décomptes (`present/` = 4, `future/` = 32, `past/` = 372). Tout commit purement éditorial sur MCA-408 est consigné sans bloquer ; si un ticket a été ajouté, déplacé ou changé de destination, ou si le numéro 409 est occupé, suspendre et soumettre le delta à l'utilisateur.
+2. **Dossier cible et dépôt GitHub** : l'utilisateur autorise explicitement les opérations dans `[ancien dossier]` (actuellement inexistant : `test ! -e [ancien dossier]`) et crée le dépôt privé **vide** `https://github.com/brainztorm/mca` (sans README ni licence, nécessaire au plus tard avant L8).
+3. **Contrôle du stock de tickets de MCA** (B4 / DD10 / Codex 3) : avant L1, relever `git -C [ancien dossier] rev-parse --short HEAD`, le plus grand numéro dans `issues/` (référence : `408`) et les décomptes (`present/` = 4, `future/` = 32, `past/` = 372). Tout commit purement éditorial sur MCA-408 est consigné sans bloquer ; si un ticket a été ajouté, déplacé ou changé de destination, ou si le numéro 409 est occupé, suspendre et soumettre le delta à l'utilisateur.
 
 ---
 
 ### 3.1 Lot L1 — Clonage local, coupure d'origine, `MCA-409`, cache Go et purge initiale
 
 1. **Cloner localement et supprimer immédiatement `origin` (décision 15.1)** :
-   - `git clone /Users/fire/code/projects/arm/mca /Users/fire/code/projects/arm/mca`
-   - `git -C /Users/fire/code/projects/arm/mca remote remove origin`
-   - Vérifier `git -C /Users/fire/code/projects/arm/mca remote -v` → **vide** (aucune poussée possible vers `brainztorm/mca`, et aucun historique MCA ne sera jamais poussé sur `brainztorm/mca`).
-   - `git -C /Users/fire/code/projects/arm/mca switch -c mca-409-separation`
+   - `git clone [ancien dossier] [ancien dossier]`
+   - `git -C [ancien dossier] remote remove origin`
+   - Vérifier `git -C [ancien dossier] remote -v` → **vide** (aucune poussée possible vers `brainztorm/mca`, et aucun historique MCA ne sera jamais poussé sur `brainztorm/mca`).
+   - `git -C [ancien dossier] switch -c mca-409-separation`
 2. **Créer le ticket fondateur `MCA-409` dès le premier commit (DD6, sur la branche selon 11.1)** :
    - Créer `issues/present/0409/issue.md` (`title: Initialiser et qualifier le projet MCA en Go mono-plateforme`, `labels: [enhancement, in progress]`, cases d'acceptation couvrant L1 à L8), `comments.md` (première entrée notant le commit source de MCA et le contrôle du stock de tickets), et y copier `plan.md` v2 et `supervision.md` v2 depuis MCA-408 afin que MCA se suffise à lui-même et qu'aucun relevé utile à une reprise ne vive uniquement dans `/tmp` (MCA-361).
 3. **Préparer le cache modules Go hors ligne par clone APFS (DD2)** :
-   - `mkdir -p /Users/fire/code/projects/arm/mca/.local`
-   - `cp -cR /Users/fire/code/projects/arm/mca/.local/go-cache /Users/fire/code/projects/arm/mca/.local/go-cache`
+   - `mkdir -p [ancien dossier]/.local`
+   - `cp -cR [ancien dossier]/.local/go-cache [ancien dossier]/.local/go-cache`
    - *(Note : si un nettoyage du cache est nécessaire un jour, faire `chmod -R u+w .local/go-cache` avant `rm -rf`.)*
 4. **Purger l'ensemble du code Python, Bash, Ruby, `legacy/`, `.zed/`, `fastenv` et Couche 3 (`git rm -rf`)** :
    - Déplacer d'abord `code/mca/console/commandes.toml` vers `code/internal/console/commands.toml` (réécrit au lot L4a).
@@ -287,7 +287,7 @@ ENTRYPOINT ["/usr/local/bin/mca-ci-step"]
    - Supprimer **toutes** les exclusions de chemins (les 8 paquets gelés supprimés et les 7 fichiers console).
    - Corriger toute dette de lint révélée dans les fichiers dégelés (`chapitres.go`, `identifiants.go`, etc.).
 4. **Validation globale du code Go** :
-   - Dans `/Users/fire/code/projects/arm/mca/code` avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off` :
+   - Dans `[ancien dossier]/code` avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off` :
      - `go vet ./...` → `EXIT=0`
      - `go test -race -count=1 ./...` → `EXIT=0`
      - `golangci-lint run ./...` → `EXIT=0` (0 avertissement)
@@ -315,7 +315,7 @@ ENTRYPOINT ["/usr/local/bin/mca-ci-step"]
    - `title: Prouver en réel les contrôles d'interface navigateur et inspection IA sur MCA`
    - `labels: [enhancement]`
    - Contexte et cases d'« Attendu » : activer temporairement le bloc `ui` (`fixed` Playwright + `ai` parcours) de `demo-app` via `infra-gitops` sur `mca-cluster`, lancer une PR, observer sur une même préproduction l'exécution verte de `playwright-fixed` et le verdict de `ui-agent-request` (`mca-worker-ui`), consigner les preuves réelles (SHA, PR, pipeline, digest, verdicts), puis rétablir le contrat livré par défaut.
-7. Vérifier : `go run ./cmd/mca-tools check-project-rules --root /Users/fire/code/projects/arm/mca` → `RÈGLES DU PROJET : CONFORMES` et `grep -rnE '\bMCA-[0-9]+\b' issues/` → **0 occurrence**.
+7. Vérifier : `go run ./cmd/mca-tools check-project-rules --root [ancien dossier]` → `RÈGLES DU PROJET : CONFORMES` et `grep -rnE '\bMCA-[0-9]+\b' issues/` → **0 occurrence**.
 
 ---
 
@@ -344,7 +344,7 @@ ENTRYPOINT ["/usr/local/bin/mca-ci-step"]
 
 Conformément à la correction Codex 2, trois contrôles distincts sont consignés séparément dans `MCA-409` :
 1. **Compilation croisée hors ligne (`GOPROXY=off`)** :
-   - Dans `/Users/fire/code/projects/arm/mca/code` avec `GOMODCACHE=/Users/fire/code/projects/arm/mca/.local/go-cache GOPROXY=off` :
+   - Dans `[ancien dossier]/code` avec `GOMODCACHE=[ancien dossier]/.local/go-cache GOPROXY=off` :
      - `go run ./cmd/mca-build`
      - `go run ./cmd/mca-build -verify`
    - Attendu : `15` binaires × `3` cibles (`darwin-arm64`, `linux-arm64`, `linux-amd64`) vérifiés dans `.local/bin/mca/MANIFEST.sha256`. *(Le compte rendu précise que la présence du binaire `linux-amd64` vérifie la compilation croisée, pas le démarrage d'une plateforme Linux AMD64.)*
@@ -353,7 +353,7 @@ Conformément à la correction Codex 2, trois contrôles distincts sont consign�
    - `go run ./cmd/mca-build -verify`
    - Attendu : `7` fichiers `*-image.ref` (`controller`, `restore`, `renovate`, `sonar-gate`, `ci-tools`, `repair-node`, `ui-runner`) présents dans `container image ls` sous `local/mca-*`.
 3. **Prérequis hôte et cache d'images MCA** :
-   - `export PATH="/Users/fire/code/projects/arm/mca/.local/bin/mca/darwin-arm64:$PATH"`
+   - `export PATH="[ancien dossier]/.local/bin/mca/darwin-arm64:$PATH"`
    - `mca-platform setup --check` → GO (sans exiger `python` ni `shellcheck`).
    - `mca-platform offline-images` puis `mca-platform offline-images --check` (construit aussi `local/sonar-scanner-cli` et vérifie le cache OCI complet).
 
@@ -361,13 +361,13 @@ Conformément à la correction Codex 2, trois contrôles distincts sont consign�
 
 ### 3.10 Lot L7b — Installation du cluster neuf `mca-cluster` et cohabitation en lecture seule avec MCA *(session utilisateur)*
 
-> **Interdit absolu (`AGENTS.md` §2 + correction Codex 1)** : ne **jamais** exécuter `day0 --verify` sur MCA (qui fait `kubectl delete`/`apply`), ne **jamais** modifier `/Users/fire/code/projects/arm/mca`, ne **jamais** exécuter `container system stop` ni `restart`.
+> **Interdit absolu (`AGENTS.md` §2 + correction Codex 1)** : ne **jamais** exécuter `day0 --verify` sur MCA (qui fait `kubectl delete`/`apply`), ne **jamais** modifier `[ancien dossier]`, ne **jamais** exécuter `container system stop` ni `restart`.
 
 1. **Préflight disque et relevé en lecture seule de MCA AVANT installation** :
    - `df -g /` → exiger **au moins 100 Gio libres** (sinon arrêt immédiat, DD12).
-   - Relevé MCA en lecture seule : `kubectl config current-context`, `grep -E 'forgejo|woodpecker|sonarqube|argocd' /etc/hosts`, `git -C /Users/fire/code/projects/arm/mca status --short`, et si `mca-cluster` tourne : `kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache get nodes,pods -n mca-system` (si arrêté, relever qu'il est arrêté).
+   - Relevé MCA en lecture seule : `kubectl config current-context`, `grep -E 'forgejo|woodpecker|sonarqube|argocd' /etc/hosts`, `git -C [ancien dossier] status --short`, et si `mca-cluster` tourne : `kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache get nodes,pods -n mca-system` (si arrêté, relever qu'il est arrêté).
 2. **Installation et finalisation de `mca-cluster`** :
-   - `export PATH="/Users/fire/code/projects/arm/mca/.local/bin/mca/darwin-arm64:$PATH"`
+   - `export PATH="[ancien dossier]/.local/bin/mca/darwin-arm64:$PATH"`
    - `mca-platform day0` (donner à l'utilisateur la commande `sudo` exacte pour `/etc/hosts` avec `forgejo.mca.local`, `woodpecker.mca.local`, `sonarqube.mca.local`, `argocd.mca.local`).
    - `mca-platform day0 --finalize` (gestes utilisateur guidés si jeton Woodpecker requis : connexion `ci-admin` sur `http://forgejo.mca.local`, OAuth2 sur `http://woodpecker.mca.local/user/cli-and-api`, mot de passe lu par l'utilisateur lui-même dans `.local/secrets/` de MCA, jeton copié dans le presse-papier).
    - `mca-platform day0 --verify` → **`EXIT=0`** (y compris le nouveau test d'isolation Go `mca-ci-step netpol-probe`).
@@ -399,8 +399,8 @@ Conformément à la correction Codex 2, trois contrôles distincts sont consign�
 
 > **Règle absolue** : ce lot ne s'exécute qu'**après** validation complète de L7c et **accord explicite** de l'utilisateur pour publier sur `https://github.com/brainztorm/mca`.
 
-1. **Clôturer `MCA-409`** dans `mca` : cocher toutes les cases d'« Attendu », retirer l'étiquette `in progress`, déplacer `issues/present/0409/` vers `issues/past/0409/` (dans son propre commit local avant écrasement d'historique, ou directement dans l'état final validé) et vérifier `mca-tools check-project-rules --root /Users/fire/code/projects/arm/mca` → `CONFORMES`.
-2. **Construire un historique Git neuf MCA 100 % Go (décision 15.1)** dans `/Users/fire/code/projects/arm/mca` :
+1. **Clôturer `MCA-409`** dans `mca` : cocher toutes les cases d'« Attendu », retirer l'étiquette `in progress`, déplacer `issues/present/0409/` vers `issues/past/0409/` (dans son propre commit local avant écrasement d'historique, ou directement dans l'état final validé) et vérifier `mca-tools check-project-rules --root [ancien dossier]` → `CONFORMES`.
+2. **Construire un historique Git neuf MCA 100 % Go (décision 15.1)** dans `[ancien dossier]` :
    - Créer une branche orpheline `main-mca` (`git checkout --orphan main-mca`) contenant exactement l'arbre final validé (vérifié identique au `HEAD` qualifié de `mca-409-separation`).
    - Créer l'unique commit racine : `git commit -m "MCA-409 : initialiser le projet MCA en Go"`.
    - Supprimer les branches locales de chantier (`git branch -D main mca-409-separation` puis `git branch -m main-mca main`) et purger les objets non référencés (`git gc --prune=now`).
@@ -412,4 +412,4 @@ Conformément à la correction Codex 2, trois contrôles distincts sont consign�
      ```bash
      GIT_TERMINAL_PROMPT=0 git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!/opt/homebrew/bin/gh auth git-credential' push -u origin main
      ```
-4. **Résultat garanti** : `https://github.com/brainztorm/mca` apparaît sur GitHub comme un projet créé dès le premier commit en **MCA** et en **Go**, sans aucun historique Python/Bash de MCA ; `/Users/fire/code/projects/arm/mca` et `https://github.com/brainztorm/mca` restent 100 % intacts.
+4. **Résultat garanti** : `https://github.com/brainztorm/mca` apparaît sur GitHub comme un projet créé dès le premier commit en **MCA** et en **Go**, sans aucun historique Python/Bash de MCA ; `[ancien dossier]` et `https://github.com/brainztorm/mca` restent 100 % intacts.

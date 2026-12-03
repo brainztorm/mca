@@ -17,7 +17,7 @@ Estimation donnée à l'utilisateur : facile, environ une demi-journée d'agent.
 
 ## 2026-11-25 11:49 — utilisateur et Claude (Opus 5.5, supervision), décisions et conception
 
-Réponses de l'utilisateur aux deux premières questions du superviseur précédent, mot pour mot : « 1. 2 » et « 2. 1 ». 1.2 : durcir aussi `run_repair.py`, `tools/lancer_controles.py` et `console/execution.py`, où un vrai refus passe inaperçu. 2.1 : aligner l'image et lancer `--verify` sur macstudio3, option posée « si une plateforme y est installée ». La troisième question (dossier d'écriture) est restée sans réponse : le travail se fait dans un clone neuf de `/tmp`, `arm/mca` étant sur la branche d'MCA-402 avec un autre agent (Codex) ouvert dedans.
+Réponses de l'utilisateur aux deux premières questions du superviseur précédent, mot pour mot : « 1. 2 » et « 2. 1 ». 1.2 : durcir aussi `run_repair.py`, `tools/lancer_controles.py` et `console/execution.py`, où un vrai refus passe inaperçu. 2.1 : aligner l'image et lancer `--verify` sur macstudio3, option posée « si une plateforme y est installée ». La troisième question (dossier d'écriture) est restée sans réponse : le travail se fait dans un clone neuf de `/tmp`, `[ancien dossier]` étant sur la branche d'MCA-402 avec un autre agent (Codex) ouvert dedans.
 
 `design.md`, `plan.md` et `supervision.md` sont écrits. Rien n'est implémenté : le code attend le feu vert explicite de l'utilisateur (règle n° 1). L'« Attendu » est complété par la réponse 1.2 et par l'image `repair-node`, qui contient aussi `run_repair.py`. Étiquette `in progress` posée.
 
@@ -174,7 +174,7 @@ Cases cochées : groupe fini (§7.2 et §7.3 de `supervision.md`, lot 1), autres
 
 Accord de l'utilisateur sur la session ouverte, mot pour mot : « OUI », après un premier envoi dont le champ d'accord était resté vide (`<à écrire par moi ; laissé vide : ne lance rien>`), pour exécuter le lot 5 depuis `/tmp/mca-403-lot5` sur `main` à `38f28442`.
 
-Vérifications préalables sur `macstudio3` (contexte cible `mca-studio3-context`, non créé à ce stade), à `38f28442` : `scutil --get LocalHostName` → `macstudio3` et `scutil --get ComputerName` → `macstudio3` ; `df -h /System/Volumes/Data | tail -1` → `492Gi` libres (≥ 100 Go) ; `container system start && container run --rm alpine:3.19.1 nc -z -w 4 1.1.1.1 443; RC=$?; echo "NC_EXIT=$RC"; container system stop` → `NC_EXIT=0`, service `container` remis à l'arrêt (`apiserver is not running and not registered with launchd`) ; `bin/platform_mca.sh diagnose` depuis `/tmp/mca-403-lot5` → verdict `PANNE` (`moteur-arrete`, `autre-plateforme-sur-ce-mac`, `machines-arretees`, `jeton-woodpecker-absent`, `omlx-ecoute-locale`). Aucune création de `/Users/fire/code/projects/arm/mca-studio3` ni action sur `mca-studio`.
+Vérifications préalables sur `macstudio3` (contexte cible `mca-studio3-context`, non créé à ce stade), à `38f28442` : `scutil --get LocalHostName` → `macstudio3` et `scutil --get ComputerName` → `macstudio3` ; `df -h /System/Volumes/Data | tail -1` → `492Gi` libres (≥ 100 Go) ; `container system start && container run --rm alpine:3.19.1 nc -z -w 4 1.1.1.1 443; RC=$?; echo "NC_EXIT=$RC"; container system stop` → `NC_EXIT=0`, service `container` remis à l'arrêt (`apiserver is not running and not registered with launchd`) ; `bin/platform_mca.sh diagnose` depuis `/tmp/mca-403-lot5` → verdict `PANNE` (`moteur-arrete`, `autre-plateforme-sur-ce-mac`, `machines-arretees`, `jeton-woodpecker-absent`, `omlx-ecoute-locale`). Aucune création de `[ancien dossier]` ni action sur `mca-studio`.
 
 Arrêt avant les points 3 à 5 de `plan.md` §8 : `scutil --get LocalHostName` rend `macstudio3` au lieu de `MacStudio3` (geste `sudo` attendu au point 1 de `plan.md` §8). Tests de code non lancés (suivi seul ; contrôle des règles du projet exécuté).
 
@@ -182,9 +182,9 @@ Arrêt avant les points 3 à 5 de `plan.md` §8 : `scutil --get LocalHostName` r
 
 Reprise sur `MacStudio3` (`scutil --get LocalHostName` → `MacStudio3`, `scutil --get ComputerName` → `MacStudio3`, `492Gi` libres), après confirmation de l'utilisateur (« Le nom du Mac est corrigé. Vérifie-le, puis reprends le lot 5 (plan.md §8, points 3 à 5). Mon accord « OUI » tient toujours. »).
 
-Point 3 de `plan.md` §8 fait : clone neuf de `main` à `a077babd` dans `/Users/fire/code/projects/arm/mca-studio3`, puis `/Users/fire/code/projects/arm/mca-studio3/bin/mca-init-day0-kiac_mca.sh --init-clone mca-studio3 --cache-from /Users/fire/code/projects/arm/mca` → code 0, identité `mca-studio3` (contexte `mca-studio3-context`) écrite dans `.local/fast.env`, clé oMLX copiée vers `.local/omlx.key` sans lecture, cache d'images cloné par APFS.
+Point 3 de `plan.md` §8 fait : clone neuf de `main` à `a077babd` dans `[ancien dossier]`, puis `[ancien dossier]/bin/mca-init-day0-kiac_mca.sh --init-clone mca-studio3 --cache-from [ancien dossier]` → code 0, identité `mca-studio3` (contexte `mca-studio3-context`) écrite dans `.local/fast.env`, clé oMLX copiée vers `.local/omlx.key` sans lecture, cache d'images cloné par APFS.
 
-Point 4 bloqué à l'essai à blanc : `/Users/fire/code/projects/arm/mca-studio3/bin/setup_mca.sh --check` → code 1, `NO-GO : pas d'accès à : github.com (téléchargements de l'installation)`. Relevé réseau sur `MacStudio3` : `en1` actif en IPv6 + `clat46` avec résolveur `fe80::441:a5ff:fe8d:6b64%en1` ; `curl -vI -m 15 https://github.com` et `curl -6 -I -m 10 https://github.com` → `curl: (28) Resolving timed out` (`github=000`), alors que `curl -I -m 10 https://raw.githubusercontent.com` → `301`. Copie `mca-studio` non touchée ; `bin/setup_mca.sh` non lancé. Tests de code non lancés (suivi seul ; contrôle des règles du projet exécuté).
+Point 4 bloqué à l'essai à blanc : `[ancien dossier]/bin/setup_mca.sh --check` → code 1, `NO-GO : pas d'accès à : github.com (téléchargements de l'installation)`. Relevé réseau sur `MacStudio3` : `en1` actif en IPv6 + `clat46` avec résolveur `fe80::441:a5ff:fe8d:6b64%en1` ; `curl -vI -m 15 https://github.com` et `curl -6 -I -m 10 https://github.com` → `curl: (28) Resolving timed out` (`github=000`), alors que `curl -I -m 10 https://raw.githubusercontent.com` → `301`. Copie `mca-studio` non touchée ; `bin/setup_mca.sh` non lancé. Tests de code non lancés (suivi seul ; contrôle des règles du projet exécuté).
 
 ## 2026-11-25 16:24 — Claude (Opus 5.5, supervision), poussée vers FastBookPro
 
@@ -192,7 +192,7 @@ Demande de l'utilisateur, mot pour mot : « il faut pousser sur forgejo fastbook
 
 Constats en lecture seule, depuis `MacStudio3`. `fastbookpro.local` ne se résout pas ; FastBookPro répond par Tailscale (SSH, clé d'hôte connue). Il fait tourner un Forgejo autonome (port SSH 2222, dépôt `fire/mca`, distant `forgejo-legacy`). `main` y est à `f2332210` (18/11/2026, MCA-62), sans aucun ancêtre commun avec notre `main` : y pousser `main` demanderait `--force`, interdit, et effacerait l'ancien historique. De plus, la clé d'hôte présentée à MacStudio3 (RSA `SHA256:Le4tO3X50JFepNXzhtaj5cuXPCUmDVGtmR2uRcCQgCc`) n'est ni celle que MacStudio3 connaît pour `fastbookpro.local`, ni celle que FastBookPro connaît pour `[localhost]:2222` : avertissement non contourné. `forgejostudio`, sur MacStudio3, désigne `localhost:2222` (réglage hérité de MacStudio1).
 
-GitHub ayant répondu entre-temps, le commit `82004489` de la session du lot 5 a été lu dans `/tmp/mca-403-lot5` sans y écrire, puis poussé sur `origin` en avance rapide (un seul fichier, ce fil) : `git ls-remote` donne `main` à `82004489`. `github.com` reste instable : des commandes expirent encore. Autre constat : `/Users/fire/code/projects/arm/mca` de FastBookPro a un commit local non poussé, `fb2f6260` (24/11/2026), non touché. Question posée à l'utilisateur : pousser sur une branche à part de ce Forgejo, ou s'en tenir à GitHub. Tests non lancés (suivi seul).
+GitHub ayant répondu entre-temps, le commit `82004489` de la session du lot 5 a été lu dans `/tmp/mca-403-lot5` sans y écrire, puis poussé sur `origin` en avance rapide (un seul fichier, ce fil) : `git ls-remote` donne `main` à `82004489`. `github.com` reste instable : des commandes expirent encore. Autre constat : `[ancien dossier]` de FastBookPro a un commit local non poussé, `fb2f6260` (24/11/2026), non touché. Question posée à l'utilisateur : pousser sur une branche à part de ce Forgejo, ou s'en tenir à GitHub. Tests non lancés (suivi seul).
 
 ## 2026-11-25 16:27 — Claude (Opus 5.5, supervision), décision sur la poussée
 
@@ -214,7 +214,7 @@ Demande de l'utilisateur, mot pour mot : « ok consolide les repo forgejo de fas
 
 Comparaison de toutes les branches et de l'étiquette de `fire/mca` avec toutes les branches de GitHub, dans un dépôt nu jetable sous `/tmp` : deux commits seulement n'étaient pas sur GitHub. `a4ade13b` (branche `mca-403-suivi`, l'entrée de 17:24 ci-dessus) est reporté sur `main` par `git cherry-pick -x`, sans conflit : `6a91dd9d`. `f2332210` (`main` du Forgejo, 18/11/2026, MCA-62, sans ancêtre commun avec notre `main`) n'est pas reporté : six passages témoins de ses trois fichiers se retrouvent sur GitHub, dans MCA-62 et `business-rules.md`. Les autres branches du Forgejo sont entièrement contenues dans l'historique de GitHub.
 
-Rien d'écrit ni de supprimé sur le Forgejo : `mca-403-suivi` y reste à `a4ade13b`. Seul `fire/mca` a été comparé : la liste des dépôts de ce Forgejo demande une connexion. Constat signalé à l'utilisateur : le dossier `/Users/fire/code/projects/arm/mca` de FastBookPro a sur `main` deux commits absents des deux forges, `fb2f6260` (`docs/architecture/controller.md`) et `950a0fcc` (fil d'MCA-369), non touchés. Tests non lancés (suivi seul).
+Rien d'écrit ni de supprimé sur le Forgejo : `mca-403-suivi` y reste à `a4ade13b`. Seul `fire/mca` a été comparé : la liste des dépôts de ce Forgejo demande une connexion. Constat signalé à l'utilisateur : le dossier `[ancien dossier]` de FastBookPro a sur `main` deux commits absents des deux forges, `fb2f6260` (`docs/architecture/controller.md`) et `950a0fcc` (fil d'MCA-369), non touchés. Tests non lancés (suivi seul).
 
 ## 2026-11-25 19:37 — Claude (Opus 5.5), GitHub et Forgejo de FastBookPro au même niveau
 
@@ -228,7 +228,7 @@ Contrôles : `python3 code/mca/tools/check_project_rules.py` → `CONFORMES` ; `
 
 ## 2026-11-25 19:49 — Claude (Opus 5.5), dossier de FastBookPro aligné
 
-Demandes de l'utilisateur, mot pour mot : « met a jour tout comme les 2 repos que je t'ia demadné de mettre a jour. et tape les commande git toi meme », puis « et si il y a des commit plus recent sur fasstbookpro evidemnt tu les inegre ». Elles ouvrent le dossier `/Users/fire/code/projects/arm/mca` de FastBookPro pour cette tâche.
+Demandes de l'utilisateur, mot pour mot : « met a jour tout comme les 2 repos que je t'ia demadné de mettre a jour. et tape les commande git toi meme », puis « et si il y a des commit plus recent sur fasstbookpro evidemnt tu les inegre ». Elles ouvrent le dossier `[ancien dossier]` de FastBookPro pour cette tâche.
 
 Fait par SSH, dossier propre et sur `main` : GitHub refuse l'accès en SSH non interactif (identifiants illisibles), donc récupération depuis le Forgejo local, au même commit que GitHub. `main` passe de `950a0fcc` à `d2db01da` en avance rapide ; `mca-214-controleur-doc`, `mca-389-tube-migration` et `forgejo-legacy-main` avancent aussi. Sur MacStudio2, même avance pour `mca-310-spec`, `mca-328-cluster-de-test-partage`, `mca-389-tube-migration` et `forgejo-legacy-main`.
 
@@ -242,7 +242,7 @@ Constats sur `MacStudio2`, aucun contexte kubectl visé (aucune plateforme), `ma
 - `curl` vers `https://github.com` → `200` ; service `container` déjà démarré (`container system status` → `running`) ; `container run --rm alpine:3.19.1 nc -z -w 4 1.1.1.1 443` → `0` (conteneur jetable, retiré par `--rm`) ;
 - `df -h /Users/fire` → `244Gi` libres ; processus oMLX présent (service non sondé) ;
 - `kiac get clusters` → aucune plateforme ;
-- `/Users/fire/code/projects/arm/mca-studio3` absent : le clone et l'`--init-clone` du 25/11 sont sur MacStudio3 ;
+- `[ancien dossier]` absent : le clone et l'`--init-clone` du 25/11 sont sur MacStudio3 ;
 - `mca-studio2` porte déjà l'identité `mca-studio2`, que la table donne à MacStudio2 ; arbre propre, sur `mca-395-banc-studios` à `e92f806c`, identique à GitHub ; aucun processus `claude` ou `codex` n’y a son dossier courant.
 
 Instructions en cause : `plan.md` §8 et `supervision.md` §6 (MacStudio3, `mca-studio3`, dossier `mca-studio3`), et les dossiers ouverts par la demande (`mca-studio3`, `/tmp`, `mca` en lecture). Aucun n'autorise d'écrire dans un dossier utilisable sur MacStudio2. La plateforme se déduit de la table (`mca-studio2`) ; le dossier ne se déduit pas : question 3 (`design.md` §9). Lot 5 non commencé : ni `--init-clone`, ni `setup_mca.sh`, ni `--verify`. Tests de code non lancés (suivi seul).
@@ -282,7 +282,7 @@ Gestes remis à l'utilisateur, à lancer dans son terminal :
 
 ```bash
 (
-cd /Users/fire/code/projects/arm/mca-studio2 || exit 1
+cd [ancien dossier] || exit 1
 [ "$(scutil --get LocalHostName)" = MacStudio2 ] || { echo "PAS MacStudio2 : arrêt"; exit 1; }
 L="$(kiac get clusters)" || { echo "kiac muet : arrêt"; exit 1; }
 printf '%s\n' "$L" | awk '$1=="mca-studio2"{f=1} END{exit !f}' && { echo "le cluster existe : arrêt"; exit 1; }
@@ -314,7 +314,7 @@ Machine `MacStudio2`, contexte visé `mca-studio2-context` (pas encore créé), 
 - `bin/platform_mca.sh diagnose` → code 1, `PANNE` : `autre-plateforme-sur-ce-mac`, `machines-arretees` ; `cluster-disparu` n'apparaît plus. En attente aussi : images `repair-node` et `ui-runner` décalées dans le cache, `omlx-ecoute-locale` (aucune VM : à revérifier après l'installation), jeton Woodpecker absent. Journal `/tmp/mca403-diag.9RtleQ`. Les solutions qui visent les autres plateformes ne sont pas suivies.
 - `bin/setup_mca.sh --check` → code 0, `GO`, 6 étapes à faire. Journal `/tmp/mca403-setupcheck.oinJ6w`.
 
-`bin/setup_mca.sh` n'est pas lancé par l'agent : sa session n'a pas de terminal, et le mot de passe du Mac comme le jeton Woodpecker reviennent à l'utilisateur. Commande remise à l'utilisateur : `cd /Users/fire/code/projects/arm/mca-studio2 && bin/setup_mca.sh`. Un terminal inactif est ouvert dans `mca-studio2/bin` : l'utilisateur est prévenu de ne rien lancer d'autre depuis ce dossier pendant le lot. `mca-studio2` reste sur `main` pendant l'installation ; son retour sur `mca-395-banc-studios` (`e92f806c`) reste à faire. Tests de code non lancés (suivi seul).
+`bin/setup_mca.sh` n'est pas lancé par l'agent : sa session n'a pas de terminal, et le mot de passe du Mac comme le jeton Woodpecker reviennent à l'utilisateur. Commande remise à l'utilisateur : `cd [ancien dossier] && bin/setup_mca.sh`. Un terminal inactif est ouvert dans `mca-studio2/bin` : l'utilisateur est prévenu de ne rien lancer d'autre depuis ce dossier pendant le lot. `mca-studio2` reste sur `main` pendant l'installation ; son retour sur `mca-395-banc-studios` (`e92f806c`) reste à faire. Tests de code non lancés (suivi seul).
 
 ## 2026-11-25 22:23 — utilisateur et Claude (Sonnet 5.5, exécution lot 5), lot 5 vérifié et clôture
 

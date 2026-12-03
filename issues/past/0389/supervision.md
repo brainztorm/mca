@@ -46,7 +46,7 @@ Accords de l’utilisateur, à citer mot pour mot au fil et à transmettre à l�
 - « le prochain couple superviseur/executeur qui sera un model Gemini 4 NEON uniquement ( pas de sous-agent autre que Gemini 4 NEON ) ».
 - Orchestration OK : tu confies chaque lot à un seul sous-agent exécuteur Gemini 4 Neon (même modèle que toi), un seul à la fois, dans le dossier principal ; aucun autre modèle, aucun autre agent, aucun workflow, aucun arbre de travail, aucune nouvelle branche.
 
-Dossier principal (code, kit, journaux) : /Users/fire/code/projects/arm/mca, branche mca-389-tube-migration. Tu n’y écris rien ; tu y lis seulement les journaux .local/state/mca389-reception-<SHA>/. Tes clones : /tmp/mca-389-neon-sup-main (main, suivi) et /tmp/mca-389-neon-sup-code (mca-389-tube-migration, relecture et rejeu), clonés depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant chaque vérification.
+Dossier principal (code, kit, journaux) : [ancien dossier], branche mca-389-tube-migration. Tu n’y écris rien ; tu y lis seulement les journaux .local/state/mca389-reception-<SHA>/. Tes clones : /tmp/mca-389-neon-sup-main (main, suivi) et /tmp/mca-389-neon-sup-code (mca-389-tube-migration, relecture et rejeu), clonés depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant chaque vérification.
 
 À lire d’abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; skills .claude/skills/ user-arbitration, supervision-plan, orchestration-ok, cluster-health et commit-and-push ; sur main, issues/present/0389/supervision.md, section « Clôture d’MCA-389 » avec sa sous-section « Reprise du 30 novembre 2026 au soir » (prompt de l’exécuteur), les interdits, les blocs F1 à F4 et leurs « Vérification du superviseur » ; plan.md, section « Clôture » ; table-parite.md §1.7 ; design.md, questions 41 à 45 et leurs décisions ; parite-hors-lot.md ; comments.md depuis l’entrée « 2026-11-30 16:49 ».
 
@@ -76,7 +76,7 @@ Lot confié : <LOT>, et lui seul. Tête attendue de mca-389-tube-migration : <T�
 
 Accords de l’utilisateur, à citer mot pour mot au fil : « J’autorise l’exécution de la clôture d’MCA-389, lots F1 à F4 de plan.md et supervision.md (section « Clôture »), avec mes décisions 41.1, 42.1, 43.1 et 44.1 et la règle de complétude (table-parite.md §1.7). Tu es l’unique exécuteur : tu écris le code et les tests toi-même, au premier plan, sans sous-agent, sans workflow, sans orchestration. Reprends au premier sous-lot qui n’a pas sa réception dans comments.md. Enchaîne les lots, vérifie chacun avec les contrôles de sa section avant le suivant, et arrête-toi à la fin de F4, avant toute fusion. » Question 45 : « 45. 3 ». Organisation : « le prochain couple superviseur/executeur qui sera un model Gemini 4 NEON uniquement ( pas de sous-agent autre que Gemini 4 NEON ) ».
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-389-tube-migration, arbre propre (après git pull --ff-only : git status --short vide, git rev-parse HEAD = tête attendue). Suivi : ton propre clone de main, /tmp/mca-389-neon-exec-main, cloné depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant chaque écriture du fil. Tu ne lis et n’écris que dans ces dossiers et dans /tmp.
+Dossier : [ancien dossier], branche mca-389-tube-migration, arbre propre (après git pull --ff-only : git status --short vide, git rev-parse HEAD = tête attendue). Suivi : ton propre clone de main, /tmp/mca-389-neon-exec-main, cloné depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant chaque écriture du fil. Tu ne lis et n’écris que dans ces dossiers et dans /tmp.
 
 À lire d’abord : AGENTS.md ; PROJECT_RULES.md §4 ; sur main, issues/present/0389/supervision.md, section « Clôture d’MCA-389 » : « Interdits de tous les lots », sous-section « Reprise du 30 novembre 2026 au soir » et bloc de prompt de ton lot, qui est ta consigne détaillée (F1-5 et F1-6 : bloc F1 et tableau « Sous-lots de F1 ») ; plan.md, section « Clôture » ; table-parite.md §1.7 ; design.md, questions 41 à 45 et leurs décisions ; parite-hors-lot.md ; comments.md depuis l’entrée « 2026-11-30 16:49 ». Cette reprise prévaut sur « En exécution enchaînée » : un lot, puis arrêt.
 
@@ -118,7 +118,7 @@ J’autorise l’exécution de la clôture d’MCA-389, lots F1 à F4 de plan.md
 ```
 
 - **Superviseur.** Il vérifie chaque lot depuis son propre clone `/tmp`, jamais depuis le dossier d’un autre agent, écrit son constat au fil sur `main` et arbitre selon `user-arbitration` ce qui n’est pas déjà décidé. Il ne code pas, ne fusionne pas sans accord, ne lit aucun secret et ne croit aucun compte rendu sans le vérifier.
-- **Dossiers.** Code, kit et preuves : `/Users/fire/code/projects/arm/mca`, branche `mca-389-tube-migration`, kit `.local/bin/mca-go/`, journaux `.local/state/mca389-reception-<SHA complet>/`. Suivi : clone personnel de `main` dans `/tmp`. Chaque journal commence par le SHA complet, `pwd`, la date UTC et `MacStudio1 / mca-cluster-context`. Un journal qui lance un programme Go ajoute son chemin absolu et `go version -m` (`vcs.revision`, `vcs.modified`).
+- **Dossiers.** Code, kit et preuves : `[ancien dossier]`, branche `mca-389-tube-migration`, kit `.local/bin/mca-go/`, journaux `.local/state/mca389-reception-<SHA complet>/`. Suivi : clone personnel de `main` dans `/tmp`. Chaque journal commence par le SHA complet, `pwd`, la date UTC et `MacStudio1 / mca-cluster-context`. Un journal qui lance un programme Go ajoute son chemin absolu et `go version -m` (`vcs.revision`, `vcs.modified`).
 - **Interdits de tous les lots.** Ne pas modifier `bin/`, `code/mca/`, `code/mca_controller.py`, `code/mca_core.py`, `code/forgejo_restore.py`, `config/`, `code/gitops/`, `docs/` ni `legacy/` sur la branche. Ne pas importer de paquet gelé ; aucun `map[string]any` ni `map[string]interface{}` dans le domaine ; aucun `//nolint`. Ne lancer ni `container system stop` ni `container system restart`, ni `kiac delete`, ni `bin/reset_mca.sh platform|all`. Ne supprimer aucun PVC, ne fusionner rien, ne lire aucun secret. Toute modification temporaire du cluster est annulée et notée au fil.
 
 | Lot | Objet (`plan.md`, « Clôture ») | Gestes de l’utilisateur | Durée indicative | Façon de confier |
@@ -182,7 +182,7 @@ Vérification du superviseur : la liste « non relu » est vide ou justifie chaq
 ```text
 Tu es l’IA d’exécution d’MCA-389 (tube migration), lot F1 de la clôture, un sous-lot à la fois (tableau « Sous-lots de F1 » de supervision.md) : correctifs Go avant la fabrication finale. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-389-tube-migration, arbre propre. Tête attendue : 0d6d5c5095229fdf04a8c73799b6eb98975d76a6 au premier sous-lot, puis la tête notée au fil par le sous-lot précédent. Suivi : ton propre clone de main dans /tmp. Tu ne lis et n’écris que dans ces dossiers et dans /tmp. Ne reconstruis pas le kit .local/bin/mca-go/ : c’est le lot F2.
+Dossier : [ancien dossier], branche mca-389-tube-migration, arbre propre. Tête attendue : 0d6d5c5095229fdf04a8c73799b6eb98975d76a6 au premier sous-lot, puis la tête notée au fil par le sous-lot précédent. Suivi : ton propre clone de main dans /tmp. Tu ne lis et n’écris que dans ces dossiers et dans /tmp. Ne reconstruis pas le kit .local/bin/mca-go/ : c’est le lot F2.
 
 À lire d’abord : AGENTS.md ; PROJECT_RULES.md §4 ; sur main, issues/present/0389/plan.md section « Clôture », supervision.md section « Clôture » (interdits), table-parite.md §1 (dont la règle de complétude §1.7) et ligne V08, design.md questions 41 à 44 et leurs décisions, parite-hors-lot.md s’il existe.
 
@@ -238,12 +238,12 @@ F2 ne commence qu’après les six sous-lots reçus et la liste « non relu » d
 
 ### F2 — Fabrication finale unique, contrats sur le kit et contrôle Go isolé
 
-**Prérequis.** F1 reçu ; `git -C /Users/fire/code/projects/arm/mca status --short` vide ; `git -C /Users/fire/code/projects/arm/mca rev-parse HEAD` → `<SHA_FINAL>` après `git pull --ff-only`.
+**Prérequis.** F1 reçu ; `git -C [ancien dossier] status --short` vide ; `git -C [ancien dossier] rev-parse HEAD` → `<SHA_FINAL>` après `git pull --ff-only`.
 
 ```text
 Tu es l’IA d’exécution d’MCA-389, lot F2 de la clôture : fabrication finale unique et contrôles automatiques sur le kit distribué. Tu travailles seul, au premier plan.
 
-Dossier : /Users/fire/code/projects/arm/mca, branche mca-389-tube-migration à <SHA_FINAL>, arbre propre. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main (interdits compris).
+Dossier : [ancien dossier], branche mca-389-tube-migration à <SHA_FINAL>, arbre propre. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main (interdits compris).
 
 Accord de l’utilisateur : « <citation exacte> ».
 
@@ -273,7 +273,7 @@ Vérification du superviseur :
 ```text
 Tu es l’IA d’exécution d’MCA-389, lot F3 de la clôture : preuves réelles des seuls parcours modifiés depuis leur dernière preuve (MCA-350), avec le kit distribué. Tu travailles seul, au premier plan.
 
-Dossier : /Users/fire/code/projects/arm/mca à <SHA_FINAL>. Cluster : mca-cluster, kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache. Programme Go : /Users/fire/code/projects/arm/mca/.local/bin/mca-go/darwin-arm64/mca-platform. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main.
+Dossier : [ancien dossier] à <SHA_FINAL>. Cluster : mca-cluster, kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache. Programme Go : [ancien dossier]/.local/bin/mca-go/darwin-arm64/mca-platform. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main.
 
 Accord de l’utilisateur : « <citation exacte> ». Il couvre les vérifications, l’essai à blanc Renovate et leurs remises en état.
 
@@ -281,7 +281,7 @@ Avant tout geste, vérifie que git diff --stat 0d6d5c50 <SHA_FINAL> -- code/ ne 
 1. Vérification sur le même état, V01 à V09 et F1. Reprends les cinq empreintes de verify-same-state.log de la réception 0d6d5c50 : ConfigMaps mca-projects, mca-validated-projects et renovate-config, CronJob renovate, Deployment mca-controller. Relève-les, lance mca-platform day0 --verify, relève-les de nouveau, lance bin/mca-init-day0-kiac_mca.sh --verify, puis relève-les une dernière fois. Journaux : verify-go.log, verify-bash.log, verify-same-state.log (empreintes égales, aucun pod de sonde restant). Attendu : même verdict et même code de sortie. Chaque ligne du Bash (réussite, réserve, avertissement, information, échec) a son équivalent Go selon le critère de comparaison de plan.md : même statut et mêmes éléments d’information, rédaction libre, geste conseillé nommant un ancien script excepté. Un écart restant est un défaut : arrête-toi et consigne-le pour la supervision. Écris la comparaison ligne à ligne dans verify-comparaison.log.
 2. Réseau local, F1.a. Lance mca-platform day0 --lan-check, puis bin/mca-init-day0-kiac_mca.sh --lan-check (lan-check-go.log, lan-check-bash.log). Attendu : même élément « pare-feu », même statut et même verdict, quel que soit l’état réel du pare-feu du Mac.
 3. P06. Lance mca-platform day0 --renovate-preflight, puis bin/mca-init-day0-kiac_mca.sh --renovate-preflight, sur le CronJob tel qu’il est en service : aucune injection d’image et aucun changement de l’auto-réparation Argo CD. Avant, entre les deux et après, relève l’empreinte jq -S de renovate-config, celle de .spec du CronJob renovate, le contenu d’mca-validated-projects et les Jobs de son namespace. Journal : renovate-preflight.log. Attendu pour chaque passage : code 0 et « pic mémoire N Mi < 3584 Mi » avec N > 0, ou « pic mémoire non mesuré (metrics-server indisponible), code de sortie 0 », jamais « 0 Mi ». Empreintes égales avant et après, aucun Job restant. Si Go refuse ou diverge du Bash, arrête-toi, remets en état et consigne.
-4. O01, parce que le diagnostic lit la collecte LAN. Lance mca-platform platform diagnose --json depuis une copie du dépôt purgée de ses .sh et .py (SCRIPT_COUNT=0), avec une copie du kit, selon la procédure de diagnostic-corrige.log de la réception 0d6d5c50, dossier de la plateforme /Users/fire/code/projects/arm/mca. Journal : diagnostic-final.log. Attendu : code 0, "complet": true, verdict autre que PANNE, couche réseau local avec l’élément pare-feu.
+4. O01, parce que le diagnostic lit la collecte LAN. Lance mca-platform platform diagnose --json depuis une copie du dépôt purgée de ses .sh et .py (SCRIPT_COUNT=0), avec une copie du kit, selon la procédure de diagnostic-corrige.log de la réception 0d6d5c50, dossier de la plateforme [ancien dossier]. Journal : diagnostic-final.log. Attendu : code 0, "complet": true, verdict autre que PANNE, couche réseau local avec l’élément pare-feu.
 5. Fin : état trouvé rétabli (Pause, empreintes du départ), skill cluster-health de nouveau (health-apres.log) : deux nœuds Ready, huit applications Synced/Healthy, Forgejo en HTTP 200.
 Ne rejoue ni P01 à P05, ni M01 à M03, ni O02, ni G01 et G02, sauf si F1 a touché leur code (MCA-350). Pour toute autre commande touchée par F1.d ou F1.e, le superviseur ajoute avant F3, dans le fil, la liste des passages réels Go puis Bash à faire. Il respecte pour cela AGENTS.md §2 : rien de ce qui y est interdit sans la demande de l’utilisateur, restauration seulement sur une sauvegarde prise juste avant dans /tmp. Fais ces passages.
 
@@ -305,7 +305,7 @@ Vérification du superviseur :
 ```text
 Tu es l’IA d’exécution d’MCA-389, lot F4 de la clôture : contrôle complet sur le SHA final, suivi, puis arrêt avant fusion. Tu travailles seul, au premier plan.
 
-Dossier : /Users/fire/code/projects/arm/mca à <SHA_FINAL>, arbre propre. Suivi : ton clone de main dans /tmp. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main.
+Dossier : [ancien dossier] à <SHA_FINAL>, arbre propre. Suivi : ton clone de main dans /tmp. Lis d’abord la section « Clôture » de plan.md et de supervision.md sur main.
 
 Accord de l’utilisateur : « <citation exacte> ».
 
@@ -321,10 +321,10 @@ Règles de commit, d’arrêt et de fil : celles du lot F1. git status --short e
 ```
 
 Vérification du superviseur :
-1. `check-bash.log` → `<SHA_FINAL>` et `/Users/fire/code/projects/arm/mca` en tête, `TOUS LES CONTRÔLES SONT VERTS`, `EXIT=0`.
+1. `check-bash.log` → `<SHA_FINAL>` et `[ancien dossier]` en tête, `TOUS LES CONTRÔLES SONT VERTS`, `EXIT=0`.
 2. `check_project_rules.py` → `CONFORMES`.
 3. Cases 46 et 47 cochées seulement si chaque preuve de F1 à F3 est dans le fil ; `commands.md` à `<SHA_FINAL>`.
-4. `git -C /Users/fire/code/projects/arm/mca status --short` et `git log @{u}..` vides ; même chose dans le clone de suivi.
+4. `git -C [ancien dossier] status --short` et `git log @{u}..` vides ; même chose dans le clone de suivi.
 
 ### F5 — Fusion et clôture (accord de fusion explicite seulement)
 
@@ -361,7 +361,7 @@ Tu es l’IA d’exécution d’MCA-389 (tube migration), lot F3-M02 : preuve r�
 
 Accord de l’utilisateur, à citer mot pour mot au fil : le message de lancement qui précède ce prompt. Décision : 46.1, « Question 1 = a » (design.md, question 46).
 
-Dossiers. R=/Users/fire/code/projects/arm/mca, branche mca-389-tube-migration, à 0f00e4005c3ea309ff1ecff9448143197207bf21 : tu n’y modifies aucun fichier suivi par git, tu y lances le kit et le harnais. J=$R/.local/state/mca389-reception-0f00e4005c3ea309ff1ecff9448143197207bf21 (journaux). B=$J/banc (harnais de la réception, à ne pas modifier ni lancer sur place). H=/tmp/mca389-f3m02-banc (ta copie du harnais, hors du dépôt : m02.py refuse un contrat temporaire placé dans le dépôt, et cluster.py place ce contrat dans le dossier d’où il est lancé, H/project/projects.yaml). K=$R/.local/bin/mca-go/darwin-arm64 (kit). Suivi : ton propre clone de main, /tmp/mca-389-m02-exec-main, cloné depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant d’écrire. Tu ne lis et n’écris que dans ces dossiers et dans /tmp. Toutes les commandes du cluster se lancent depuis $R.
+Dossiers. R=[ancien dossier], branche mca-389-tube-migration, à 0f00e4005c3ea309ff1ecff9448143197207bf21 : tu n’y modifies aucun fichier suivi par git, tu y lances le kit et le harnais. J=$R/.local/state/mca389-reception-0f00e4005c3ea309ff1ecff9448143197207bf21 (journaux). B=$J/banc (harnais de la réception, à ne pas modifier ni lancer sur place). H=/tmp/mca389-f3m02-banc (ta copie du harnais, hors du dépôt : m02.py refuse un contrat temporaire placé dans le dépôt, et cluster.py place ce contrat dans le dossier d’où il est lancé, H/project/projects.yaml). K=$R/.local/bin/mca-go/darwin-arm64 (kit). Suivi : ton propre clone de main, /tmp/mca-389-m02-exec-main, cloné depuis https://github.com/brainztorm/mca.git et remis à jour par git pull --ff-only avant d’écrire. Tu ne lis et n’écris que dans ces dossiers et dans /tmp. Toutes les commandes du cluster se lancent depuis $R.
 
 À lire d’abord : AGENTS.md ; PROJECT_RULES.md §4 ; skill cluster-health ; sur main, issues/present/0389/supervision.md (« Interdits de tous les lots » et ce lot), design.md question 46, comments.md entrées « 2026-12-01 14:06 » et « 2026-12-01 15:04 », table-parite.md ligne M02 ; $B/m02.py (dont Bench.__init__ et verify_other) et $B/cluster.py (fonction add_remove) en entier.
 
@@ -417,7 +417,7 @@ Puis arrête-toi et rends un compte rendu en français : résultat de M02, ce qu
 
 **Vérification du superviseur**, depuis son propre clone de `main` dans `/tmp` et en lecture seule sur `$R` et le cluster :
 
-1. `git -C /Users/fire/code/projects/arm/mca fetch -q origin && git -C /Users/fire/code/projects/arm/mca log --oneline 0f00e4005c3ea309ff1ecff9448143197207bf21..origin/mca-389-tube-migration` → vide ; `git -C /Users/fire/code/projects/arm/mca status --short` → vide.
+1. `git -C [ancien dossier] fetch -q origin && git -C [ancien dossier] log --oneline 0f00e4005c3ea309ff1ecff9448143197207bf21..origin/mca-389-tube-migration` → vide ; `git -C [ancien dossier] status --short` → vide.
 2. `ls $J/m02-essai-1 | wc -l` → `8` ; `ls $J/f3-m02-tentative-1 | wc -l` → `3` ; `grep -c '/private/tmp/mca389-f3m02-banc/project/projects.yaml' $J/m02-repromotion.log` → au moins `1` ; `cmp` de `m02.py` et `cluster.py` entre `$B` et `/tmp/mca389-f3m02-banc` → identiques.
 3. `grep -o '"preuve": "[^"]*"' $J/m02-repromotion.log` → les six preuves du point 5, dans l’ordre, sans « nettoyage incomplet » ni « essai arrêté » ; `tail -1 $J/m02-repromotion.log` → `EXIT=0` ; même `EXIT=0` à la fin de `m02-orchestration.log`, `c145-bash-add-go-remove-add.log` et `c145-bash-add-go-remove-remove.log`.
 4. `diff $J/m02-prs-avant.json $J/m02-prs-apres.json` → vide ; `m02-fermeture-prs.log` et `m02-reouverture-prs.log` → deux codes 201 (ou 200) chacun ; `m02-branches-avant-reouverture.log` lu, et `m02-branches-recreees.log` présent seulement pour une branche relevée à 404.
@@ -530,7 +530,7 @@ Chaque ligne décrit une unité de réception. Pour un lot de plusieurs séries 
 
 **Passation.** Chaque bloc ci-dessous est un prompt. Dans une passation déléguée, le superviseur l’accompagne du SHA attendu, de la citation d’accord et, si applicable, de la série à livrer. Vérifier au préalable `git status --short --branch`, la tête distante et le fil. En cas de reprise, conserver les commits et preuves déjà publiés. Règles de tous les prompts :
 
-- Travailler au premier plan dans le clone de l’exécuteur ouvert pour cette tâche, racine du projet `/Users/fire/code/projects/arm/mca` pour la session utilisateur. Suivi sur `main`, code sur `mca-389-tube-migration`. Relire `AGENTS.md`, `PROJECT_RULES.md` §4, `plan.md`, les lignes de `contracts.md` concernées et les sections correspondantes des documents de cadrage.
+- Travailler au premier plan dans le clone de l’exécuteur ouvert pour cette tâche, racine du projet `[ancien dossier]` pour la session utilisateur. Suivi sur `main`, code sur `mca-389-tube-migration`. Relire `AGENTS.md`, `PROJECT_RULES.md` §4, `plan.md`, les lignes de `contracts.md` concernées et les sections correspondantes des documents de cadrage.
 - Appliquer R-11 avant le lot : actualiser `origin/main`, puis `git diff "$last_main"..origin/main -- code bin config docs`, où `last_main` est le dernier SHA rapproché du fil (initialement `26ac7c81`). Conserver le SHA de la référence effectivement utilisée pour le test.
 - **Hors périmètre (décision 24).** Ne traduire, ne tester, ne corriger et ne supprimer rien de ce que liste `tests-perimeter.md` §1, y compris le code Go et les cas déjà écrits pour lui. Un doute sur un fichier mixte se tranche par le critère de ce document ; ce qui n’y est pas prévu s’arrête et se consigne.
 - **Linux.** Tout essai, toute mesure et tout test qui a besoin de Linux se joue dans un conteneur Apple `container` ; jamais un autre outil ni un autre hôte (`AGENTS.md` §3).
@@ -1100,7 +1100,7 @@ Tu es un agent superviseur chargé d'auditer, de façon indépendante et en lect
 
 Mode opératoire strict :
 - Lecture seule : tu ne modifies aucun fichier du dépôt, ne crées aucun commit, ne fais aucune fusion, ne lances pas bin/check_all.sh (réservé à T8) et ne corriges rien. Un écart se documente : fichier, ligne, règle, preuve d'exécution, correction attendue.
-- Clones neufs sous /tmp uniquement, jamais /Users/fire/code/projects/arm/mca ni le clone d'un autre agent :
+- Clones neufs sous /tmp uniquement, jamais [ancien dossier] ni le clone d'un autre agent :
   git clone https://github.com/brainztorm/mca.git /tmp/mca389-audit-cr-branche && git -C /tmp/mca389-audit-cr-branche switch mca-389-tube-migration
   git clone https://github.com/brainztorm/mca.git /tmp/mca389-audit-cr-main
 - Aucun cluster réel, aucun secret, aucune installation globale. Dans /tmp/mca389-audit-cr-branche seulement, le venv du banc en Python 3.15 de Homebrew (le premier python3 du PATH peut être un autre Python) :
@@ -1141,7 +1141,7 @@ Compte rendu en français :
 3. tableau des contrôles communs 1 à 8 ;
 4. écarts bloquants restants : fichier, ligne, règle ou exigence, correction attendue ;
 5. remarques non bloquantes et vigilances pour T3 et la suite ;
-6. confirmation de nettoyage : clones propres (git status --short vide), rien de modifié dans /Users/fire/code/projects/arm/mca, Apple container dans son état de départ.
+6. confirmation de nettoyage : clones propres (git status --short vide), rien de modifié dans [ancien dossier], Apple container dans son état de départ.
 ```
 
 ### T3 — État des projets, désinstallation MCA GitOps et master LAN

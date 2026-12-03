@@ -18,7 +18,7 @@ GitHub (`https://github.com/brainztorm/mca.git`, distant `origin`) reçoit le su
 À donner par l'utilisateur, une fois le lot A rendu par l'agent d'exécution :
 
 ```text
-Tu es le superviseur d'MCA-375 (indiquer en fin de tests la commande de mise à jour des images locales). Le lot A a été exécuté par un autre agent, dans des clones sous /tmp. Lis d'abord AGENTS.md et PROJECT_RULES.md §4, puis, dans le dossier de l'issue 0375 : specification.md, design.md, plan.md et supervision.md, en entier. Vérifie le lot A par les commandes de supervision.md §4.3, sans croire le compte rendu, et écris ton constat au fil. S'il est entièrement conforme, fais le lot B (plan.md §13) : j'autorise, pour ce lot, la bascule temporaire de mon dossier d'atelier /Users/fire/code/projects/arm/mca sur le commit livré de la branche mca-375-conseil-images, sans fusion, un contrôle complet bin/check_all.sh avec un fichier d'état jetable, puis le retour exact sur main ; ensuite les cases d'Attendu cochées et le fil mis à jour sur main. Tu ne codes rien, tu ne corriges rien, tu ne fusionnes rien, tu ne modifies pas le cache d'images ; à chaque écart, tu t'arrêtes et tu me poses la question. Aucun sous-agent.
+Tu es le superviseur d'MCA-375 (indiquer en fin de tests la commande de mise à jour des images locales). Le lot A a été exécuté par un autre agent, dans des clones sous /tmp. Lis d'abord AGENTS.md et PROJECT_RULES.md §4, puis, dans le dossier de l'issue 0375 : specification.md, design.md, plan.md et supervision.md, en entier. Vérifie le lot A par les commandes de supervision.md §4.3, sans croire le compte rendu, et écris ton constat au fil. S'il est entièrement conforme, fais le lot B (plan.md §13) : j'autorise, pour ce lot, la bascule temporaire de mon dossier d'atelier [ancien dossier] sur le commit livré de la branche mca-375-conseil-images, sans fusion, un contrôle complet bin/check_all.sh avec un fichier d'état jetable, puis le retour exact sur main ; ensuite les cases d'Attendu cochées et le fil mis à jour sur main. Tu ne codes rien, tu ne corriges rien, tu ne fusionnes rien, tu ne modifies pas le cache d'images ; à chaque écart, tu t'arrêtes et tu me poses la question. Aucun sous-agent.
 ```
 
 ### 1.3 Ce que le superviseur fait et ne fait pas
@@ -87,7 +87,7 @@ Les §4.1 et §4.2 conservent les prérequis et le prompt de l’exécution init
 ```text
 Tu es l'IA d'exécution d'MCA-375 (indiquer en fin de tests la commande de mise à jour des images locales). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Machine : MacStudio1. Dossiers : tu ne lis et n'écris que dans /tmp. Tu y crées trois clones de forgejostudio:fire/mca.git, comme le plan le dit : /tmp/mca-375-suivi (branche main : le ticket), /tmp/mca-375 (branche mca-375-conseil-images : le code), /tmp/mca-375-preuve (les preuves) ; plus /tmp/mca-375-journaux et /tmp/mca-375-env.sh. Tu ne vas jamais dans /Users/fire/code/projects/arm/mca.
+Machine : MacStudio1. Dossiers : tu ne lis et n'écris que dans /tmp. Tu y crées trois clones de forgejostudio:fire/mca.git, comme le plan le dit : /tmp/mca-375-suivi (branche main : le ticket), /tmp/mca-375 (branche mca-375-conseil-images : le code), /tmp/mca-375-preuve (les preuves) ; plus /tmp/mca-375-journaux et /tmp/mca-375-env.sh. Tu ne vas jamais dans [ancien dossier].
 
 Accès exigé pour tout le lot : ce travail ne peut pas se faire dans un bac à sable. Il lui faut le réseau local (la forge est sur ce Mac, à localhost:2222, par SSH), l'écriture dans /tmp et le lancement de processus (les tests lancent, signalent et arrêtent des sous-processus). Si ta session bride les commandes, lance TOUTES les commandes de ce lot hors du bac à sable, avec les pleins accès, en demandant l'autorisation à l'utilisateur à l'écran s'il le faut. Un refus du réseau n'est pas un motif d'arrêt : c'est une autorisation à demander.
 
@@ -261,11 +261,11 @@ Le superviseur fait ce lot lui-même. Le même texte sert si l'utilisateur préf
 ```text
 Tu fais le lot B d'MCA-375 (validation finale du conseil de mise à jour des images locales) : plan.md §13, et rien d'autre. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-Machine : MacStudio1. Dossier : /Users/fire/code/projects/arm/mca, ouvert par l'utilisateur pour ce lot ; /tmp pour le fichier d'état jetable.
+Machine : MacStudio1. Dossier : [ancien dossier], ouvert par l'utilisateur pour ce lot ; /tmp pour le fichier d'état jetable.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; dans le dossier de l'issue 0375 : specification.md §6 (preuve P3), plan.md §13 et §14, supervision.md §3 et §5.
 
-Accord de l'utilisateur : « J'autorise le lot B du plan d'MCA-375 dans mon dossier d'atelier /Users/fire/code/projects/arm/mca : bascule temporaire, sans fusion, sur le commit livré de la branche mca-375-conseil-images, un contrôle complet bin/check_all.sh avec un fichier d'état jetable, puis retour exact sur main ; ensuite les cases d'Attendu cochées et le fil mis à jour sur main. Aucune modification de code, aucune fusion, aucune modification du cache d'images. »
+Accord de l'utilisateur : « J'autorise le lot B du plan d'MCA-375 dans mon dossier d'atelier [ancien dossier] : bascule temporaire, sans fusion, sur le commit livré de la branche mca-375-conseil-images, un contrôle complet bin/check_all.sh avec un fichier d'état jetable, puis retour exact sur main ; ensuite les cases d'Attendu cochées et le fil mis à jour sur main. Aucune modification de code, aucune fusion, aucune modification du cache d'images. »
 
 Règles :
 - Les commandes de plan.md §13.1, §13.2 et §13.3, dans l'ordre, telles quelles. Si un prérequis du §13.1 n'est pas conforme : tu ne bascules pas, tu t'arrêtes et tu le dis.
@@ -288,7 +288,7 @@ Quand le superviseur fait le lot lui-même, ces points sont sa relecture avant d
 1. **L'atelier est revenu à son état de départ.**
 
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git branch --show-current && git status --short | wc -l && git log -1 --format='%h %s'
+   cd [ancien dossier] && git branch --show-current && git status --short | wc -l && git log -1 --format='%h %s'
    ```
 
    Attendu : `main` ; `0` ; le dernier commit de `main`.
@@ -296,7 +296,7 @@ Quand le superviseur fait le lot lui-même, ces points sont sa relecture avant d
 2. **Le journal dit vert, sans conseil.**
 
    ```bash
-   cd /Users/fire/code/projects/arm/mca && L="$(ls -t .local/state/validation-mca375/check-all-*.log | head -1)"; echo "$L"
+   cd [ancien dossier] && L="$(ls -t .local/state/validation-mca375/check-all-*.log | head -1)"; echo "$L"
    tail -1 "$L"; grep -E "^Ran |ÉCHEC|sauté|SAUT" "$L"; grep -c 'Mettre à jour les images locales' "$L"
    ```
 
@@ -305,7 +305,7 @@ Quand le superviseur fait le lot lui-même, ces points sont sa relecture avant d
 3. **Le cache de l'atelier n'a pas été touché.**
 
    ```bash
-   cd /Users/fire/code/projects/arm/mca && L="$(ls -t .local/state/validation-mca375/check-all-*.log | head -1)" && test -d .local/offline-images && find .local/offline-images -newer "$L" | wc -l
+   cd [ancien dossier] && L="$(ls -t .local/state/validation-mca375/check-all-*.log | head -1)" && test -d .local/offline-images && find .local/offline-images -newer "$L" | wc -l
    ```
 
    Attendu : `0` (aucun fichier du cache n'est plus récent que le journal).
@@ -318,13 +318,13 @@ Quand le superviseur fait le lot lui-même, ces points sont sa relecture avant d
 2. **La fusion est proposée, jamais lancée** (`AGENTS.md` §1 : aucune fusion sans l'accord explicite de l'utilisateur) :
 
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git switch main && git pull --ff-only && git merge --no-ff origin/mca-375-conseil-images -m "MCA-375 : fusionner mca-375-conseil-images dans main"
+   cd [ancien dossier] && git switch main && git pull --ff-only && git merge --no-ff origin/mca-375-conseil-images -m "MCA-375 : fusionner mca-375-conseil-images dans main"
    ```
 
 3. **Après l'accord explicite de fusion, et lui seul** : citer l'accord au fil ; lancer la commande ci-dessus ; vérifier que la fusion n'apporte rien d'autre que le commit contrôlé, puis pousser :
 
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git diff --stat origin/mca-375-conseil-images HEAD -- . ':(exclude)issues' | wc -l
+   cd [ancien dossier] && git diff --stat origin/mca-375-conseil-images HEAD -- . ':(exclude)issues' | wc -l
    git push && git status --short && git log @{u}.. --oneline
    ```
 

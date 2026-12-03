@@ -63,7 +63,7 @@ Sur confirmation explicite de l’utilisateur, Codex a exécuté `git push --for
 
 Sur `MacStudio2`, `kubectl get nodes` → deux nœuds Ready dans `mca-cluster`. Le pod `forgejo-0` indiqué par le plan est absent. Dans le pod actif `forgejo-cd46b94f9-qpv6g`, le test du chemin prévu et la recherche sous `/data` n’ont pas trouvé `ci-admin/mca.git`. Aucun commit Forgejo à relever. `test -d .local/backups` → absent.
 
-1. Souhaitez-vous faire vérifier l’ancien dossier `/Users/fire/code/projects/arm/mca` ? Ce dossier a seulement été signalé.
+1. Souhaitez-vous faire vérifier l’ancien dossier `[ancien dossier]` ? Ce dossier a seulement été signalé.
 
 2. Souhaitez-vous demander au support GitHub la purge des vues en cache et de l’accès par empreinte aux anciens commits ?
 

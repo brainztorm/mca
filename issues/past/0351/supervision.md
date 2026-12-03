@@ -42,7 +42,7 @@ Tu es le superviseur d'MCA-351 (la console ne propose pas Démarrer quand la pla
 
 - **Superviseur** : son clone jetable `/tmp/mca351-supervision`, d'où il rejoue les contrôles et écrit ses entrées du fil.
 - **Agent d'exécution** (lots A et B, l'un après l'autre) : le clone jetable `/tmp/mca351-execution`, préparé par le superviseur
-  avant le lot A. Jamais `/Users/fire/code/projects/arm/mca`, ni le dossier d'MCA-310 (`arm/3/mca`), ni `mca_test`.
+  avant le lot A. Jamais `[ancien dossier]`, ni le dossier d'MCA-310 (`[ancien dossier]/mca`), ni `mca_test`.
 
 Recette, la même pour les deux clones (ici celui de l'exécution) :
 
@@ -50,7 +50,7 @@ Recette, la même pour les deux clones (ici celui de l'exécution) :
 rm -rf /tmp/mca351-execution
 git clone -q forgejostudio:fire/mca.git /tmp/mca351-execution
 cd /tmp/mca351-execution && git switch -q mca-351-console-demarrer && git log -1 --oneline
-mkdir -p .local && ln -sfn /Users/fire/code/projects/arm/mca/.local/venv-console .local/venv-console
+mkdir -p .local && ln -sfn [ancien dossier]/.local/venv-console .local/venv-console
 ```
 
 Le lien vers l'environnement de la console sert au contrôle complet (sans lui, « tests d'écran SAUTÉS ») et à ouvrir la console au
@@ -90,7 +90,7 @@ Puis noter la tête de la branche, **A0** : `git rev-parse --short origin/mca-35
 | B | §2.5 : essai réel sur le cluster de test | accord à l'écran ; console : regarder l'accueil, lancer Démarrer ; mot de passe du Mac | 20 à 40 min | **session Sonnet ouverte par l'utilisateur** dans `/tmp/mca351-execution` |
 
 - **Choix de l'utilisateur (02/11)** : il donne lui-même chaque prompt à une session Sonnet qu'il ouvre dans `/tmp/mca351-execution`,
-  lot A compris. Le superviseur est la session Opus de `/Users/fire/code/projects/arm/mca` : il prépare le clone (§1.4), vérifie
+  lot A compris. Le superviseur est la session Opus de `[ancien dossier]` : il prépare le clone (§1.4), vérifie
   chaque lot (§4) quand l'utilisateur lui dit « lot fini », puis donne le prompt suivant. Aucune orchestration.
 - **Pourquoi deux façons** : un sous-agent ne parle pas à l'utilisateur et ne peut pas attendre son « fait ». Le lot B demande ses
   gestes : l'utilisateur ouvre lui-même la session (`cd /tmp/mca351-execution && claude --model sonnet`) et y colle le prompt ; le
@@ -131,7 +131,7 @@ Chaque prompt commence par `git pull --ff-only` : l'agent suivant récupère ain
 ```text
 Tu es Claude Sonnet 5.5, IA d'exécution d'MCA-351 (la console ne propose pas Démarrer quand la plateforme est arrêtée). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow.
 
-Dossier : /tmp/mca351-execution, branche mca-351-console-demarrer. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans /Users/fire/code/projects/arm/mca, ni dans arm/3/mca, ni dans mca_test. Seule exception : l'environnement de la console, relié par .local/venv-console, dont se servent les tests. Commence par : cd /tmp/mca351-execution && git status --short (vide attendu) puis git pull --ff-only, puis git rev-parse HEAD : note cette valeur, BASE. Chaque commande Bash est un nouveau shell : dans les commandes suivantes, remplace $BASE par la valeur notée.
+Dossier : /tmp/mca351-execution, branche mca-351-console-demarrer. Tu ne lis et n'écris que dans ce dossier et dans /tmp ; jamais dans [ancien dossier], ni dans [ancien dossier]/mca, ni dans mca_test. Seule exception : l'environnement de la console, relié par .local/venv-console, dont se servent les tests. Commence par : cd /tmp/mca351-execution && git status --short (vide attendu) puis git pull --ff-only, puis git rev-parse HEAD : note cette valeur, BASE. Chaque commande Bash est un nouveau shell : dans les commandes suivantes, remplace $BASE par la valeur notée.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; issues/present/0351/plan.md (§1 à §2.4, §3 et §4) ; issues/present/0351/design.md §2.
 
@@ -251,7 +251,7 @@ Puis arrête-toi et rends un compte rendu en français : ce qui a été relevé,
 5. Compte rendu à l'utilisateur : commits, vérifications faites et non faites, état de la plateforme (EN PAUSE).
 6. Fusion **proposée, jamais lancée** sans l'accord explicite de l'utilisateur :
    ```bash
-   cd /Users/fire/code/projects/arm/mca && git switch main && git pull --ff-only && git merge --no-ff mca-351-console-demarrer -m "MCA-351 : fusion de mca-351-console-demarrer dans main" && git push
+   cd [ancien dossier] && git switch main && git pull --ff-only && git merge --no-ff mca-351-console-demarrer -m "MCA-351 : fusion de mca-351-console-demarrer dans main" && git push
    ```
    La branche n'est supprimée qu'ensuite, sur son accord. La console lancée depuis le dossier d'MCA-310 n'aura la correction qu'après
    le report de `main` dans `mca-310-spec`, travail d'MCA-310, sur son accord.

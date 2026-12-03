@@ -1,6 +1,6 @@
 # Audit indépendant du dernier lot MCA-389
 
-Sur MacStudio1, dans `/Users/fire/code/projects/arm/mca`, évalue si MCA-389 est prêt pour une décision de fusion. L’utilisateur a suspendu la réception pour obtenir un avis indépendant. Travaille en lecture seule, par `git show`, `git diff` et consultation des journaux. Rends ton avis dans ta réponse. L’audit exclut toute modification du dépôt, du cluster, des branches et du cache, toute reconstruction et tout accès aux secrets. L’utilisateur décidera des suites.
+Sur MacStudio1, dans `[ancien dossier]`, évalue si MCA-389 est prêt pour une décision de fusion. L’utilisateur a suspendu la réception pour obtenir un avis indépendant. Travaille en lecture seule, par `git show`, `git diff` et consultation des journaux. Rends ton avis dans ta réponse. L’audit exclut toute modification du dépôt, du cluster, des branches et du cache, toute reconstruction et tout accès aux secrets. L’utilisateur décidera des suites.
 
 ## Références
 

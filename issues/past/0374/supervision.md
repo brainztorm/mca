@@ -21,7 +21,7 @@ Le détail technique des modifications et des matrices se trouve dans `plan.md` 
 ```text
 Tu es le superviseur d'MCA-374 (Fiabiliser les contrôles locaux après fusion et en usage mono-Mac). Lis AGENTS.md, PROJECT_RULES.md §3, §4, §7, §8 et §9, .claude/rules/checks-and-tests.md, .claude/rules/docs-read-by-code.md, ainsi que les six documents d'MCA-374 sur main.
 L'option 1.1 de design.md §7 est validée et la branche mca-374-fiabilite-controles-mono-mac est ouverte sur forgejostudio:fire/mca.git.
-Travaille dans ton propre clone /tmp/mca-374-sup depuis forgejostudio:fire/mca.git, sans toucher /Users/fire/code/projects/arm/mca tant que le lot 3B n'est pas atteint. Vérifie les commits livrés sur origin/mca-374-fiabilite-controles-mono-mac avec les commandes de supervision.md, consigne le résultat dans comments.md sur main, puis propose la suite sans rien coder ni fusionner sans accord explicite de ma part.
+Travaille dans ton propre clone /tmp/mca-374-sup depuis forgejostudio:fire/mca.git, sans toucher [ancien dossier] tant que le lot 3B n'est pas atteint. Vérifie les commits livrés sur origin/mca-374-fiabilite-controles-mono-mac avec les commandes de supervision.md, consigne le résultat dans comments.md sur main, puis propose la suite sans rien coder ni fusionner sans accord explicite de ma part.
 ```
 
 ### 1.3 Ce que le superviseur fait et ne fait pas
@@ -110,7 +110,7 @@ Tu es l'IA d'exécution d'MCA-374 (Fiabiliser les contrôles locaux après fusio
 
 Tu exécutes la session groupée autonome d'MCA-374 dans cet ordre strict : 1A → 1B → 1C → 2A → 2B → 2C → 3A. Ne saute aucune étape, ne regroupe jamais deux étapes dans un même commit et ne commence pas 3B ni aucune fusion dans main.
 
-Dossiers autorisés : uniquement ton clone de travail /tmp/mca-374-exec sur la branche mca-374-fiabilite-controles-mono-mac depuis forgejostudio:fire/mca.git, ton clone neuf de validation finale /tmp/mca-374-clean.* à l'étape 3A, et tes fichiers temporaires sous /tmp. Interdiction absolue de lire, modifier ou exécuter quoi que ce soit dans /Users/fire/code/projects/arm/mca ou /Users/fire/code/projects/arm/mca-studio, de toucher un cluster réel, de lancer sudo ou --update-hosts, ou de lire un secret (.local/secrets/, ~/.omlx/api_key, jetons).
+Dossiers autorisés : uniquement ton clone de travail /tmp/mca-374-exec sur la branche mca-374-fiabilite-controles-mono-mac depuis forgejostudio:fire/mca.git, ton clone neuf de validation finale /tmp/mca-374-clean.* à l'étape 3A, et tes fichiers temporaires sous /tmp. Interdiction absolue de lire, modifier ou exécuter quoi que ce soit dans [ancien dossier] ou [ancien dossier], de toucher un cluster réel, de lancer sudo ou --update-hosts, ou de lire un secret (.local/secrets/, ~/.omlx/api_key, jetons).
 
 Préflight obligatoire dans /bin/bash :
   rm -rf /tmp/mca-374-exec
@@ -237,7 +237,7 @@ Règles impératives :
 ```text
 Tu es l'IA d'exécution d'MCA-374 (Fiabiliser les contrôles locaux après fusion et en usage mono-Mac). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
-Crée et utilise exclusivement ton propre clone /tmp/mca-374-exec sur la branche mca-374-fiabilite-controles-mono-mac depuis forgejostudio:fire/mca.git (si /tmp/mca-374-exec n'existe pas encore : git clone -b mca-374-fiabilite-controles-mono-mac forgejostudio:fire/mca.git /tmp/mca-374-exec). Tu ne lis et n'écris que dans /tmp/mca-374-exec et dans tes fichiers temporaires sous /tmp ; jamais dans /Users/fire/code/projects/arm/mca ni /Users/fire/code/projects/arm/mca-studio.
+Crée et utilise exclusivement ton propre clone /tmp/mca-374-exec sur la branche mca-374-fiabilite-controles-mono-mac depuis forgejostudio:fire/mca.git (si /tmp/mca-374-exec n'existe pas encore : git clone -b mca-374-fiabilite-controles-mono-mac forgejostudio:fire/mca.git /tmp/mca-374-exec). Tu ne lis et n'écris que dans /tmp/mca-374-exec et dans tes fichiers temporaires sous /tmp ; jamais dans [ancien dossier] ni [ancien dossier].
 
 Préflight obligatoire dans /bin/bash depuis /tmp/mca-374-exec :
   export PATH=/opt/homebrew/bin:$PATH
@@ -316,7 +316,7 @@ Vérifiable à la fin : trois commits poussés (1A, 1B, 1C), tous leurs contrôl
 ```text
 Tu es l'IA d'exécution d'MCA-374 (Fiabiliser les contrôles locaux après fusion et en usage mono-Mac). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits de ton vrai nom et de ton vrai modèle.
 
-Dossier exclusif : /tmp/mca-374-exec, branche mca-374-fiabilite-controles-mono-mac. Tu ne lis et n'écris que dans /tmp/mca-374-exec et dans /tmp ; jamais dans /Users/fire/code/projects/arm/mca ni /Users/fire/code/projects/arm/mca-studio.
+Dossier exclusif : /tmp/mca-374-exec, branche mca-374-fiabilite-controles-mono-mac. Tu ne lis et n'écris que dans /tmp/mca-374-exec et dans /tmp ; jamais dans [ancien dossier] ni [ancien dossier].
 
 Préflight obligatoire dans /bin/bash depuis /tmp/mca-374-exec :
   export PATH=/opt/homebrew/bin:$PATH
@@ -426,7 +426,7 @@ Ne modifie aucun fichier du dépôt si un test échoue : conserve le journal $L 
 
 ### 4.4 Lot 3B — Validation sur l'atelier local existant et relevé diagnostic réel mono-Mac
 
-**Prérequis** : étapes `1A`–`3A` vérifiées par le superviseur ; session ouverte par l'utilisateur avec autorisation explicite sur son atelier local (sur `MacStudio1` : `/Users/fire/code/projects/arm/mca` et lecture diagnostic sur `/Users/fire/code/projects/arm/mca-studio` ; et, s'il le souhaite sur `FastBookPro`, `/Users/fire/code/projects/arm/mca`).
+**Prérequis** : étapes `1A`–`3A` vérifiées par le superviseur ; session ouverte par l'utilisateur avec autorisation explicite sur son atelier local (sur `MacStudio1` : `[ancien dossier]` et lecture diagnostic sur `[ancien dossier]` ; et, s'il le souhaite sur `FastBookPro`, `[ancien dossier]`).
 
 **Prompt du lot 3B** (à coller par l'utilisateur une fois `1A`–`3A` validés par le superviseur) :
 

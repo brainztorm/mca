@@ -123,7 +123,7 @@ Aucun autre document ne décrit ces arrêts (`grep -rnE 'killpg|groupe de proces
 
 ## 6. Lot 4 — MacStudio3 dans MCA
 
-1. `config/mca.env` : ajouter `mca-studio3=MacStudio3` à la fin d'`MCA_LAN_COMPUTERS` et `mca-studio3=/Users/fire/code/projects/arm/mca-studio3` à la fin d'`MCA_LAN_DIRS`. Commentaires des lignes 45, 46 et 51 : quatre Mac, MacStudio3 ajouté à la liste fermée. Aucune autre valeur ne change.
+1. `config/mca.env` : ajouter `mca-studio3=MacStudio3` à la fin d'`MCA_LAN_COMPUTERS` et `mca-studio3=[ancien dossier]` à la fin d'`MCA_LAN_DIRS`. Commentaires des lignes 45, 46 et 51 : quatre Mac, MacStudio3 ajouté à la liste fermée. Aucune autre valeur ne change.
 2. `code/mca/console/plateforme.py:100` : ajouter `"mca-studio3"` à la liste, pour que « Choisir le master » soit offert sur ce Mac.
 3. `bin/mca-init-day0-kiac_mca.sh:1853` : le message cite `FastBookPro, MacStudio1, MacStudio2 ou MacStudio3`.
 4. `code/mca/tools/diagnostic_helper.py:929` : « des trois Mac » devient « des Mac du projet ».
@@ -138,13 +138,13 @@ Inchangés : `bin/switch_mca.sh` (MCA-402, propre à MacStudio1), la démonstrat
 
 ## 8. Lot 5 — plateforme de MacStudio3, après la fusion
 
-**Changement du 25/11/2026** (« tu fais ça ici sur MacStdui2 », puis « 3. 1 », `design.md` §9) : le lot se fait sur MacStudio2, plateforme `mca-studio2`, depuis `/Users/fire/code/projects/arm/mca-studio2` passé sur `main`, puis remis sur `mca-395-banc-studios`. Les points 1 à 3 ci-dessous, propres à MacStudio3, ne s'appliquent plus ; les points 4 et 5 et les contrôles de `supervision.md` §6 se lisent avec ce nom et ce dossier.
+**Changement du 25/11/2026** (« tu fais ça ici sur MacStdui2 », puis « 3. 1 », `design.md` §9) : le lot se fait sur MacStudio2, plateforme `mca-studio2`, depuis `[ancien dossier]` passé sur `main`, puis remis sur `mca-395-banc-studios`. Les points 1 à 3 ci-dessous, propres à MacStudio3, ne s'appliquent plus ; les points 4 et 5 et les contrôles de `supervision.md` §6 se lisent avec ce nom et ce dossier.
 
 La réponse 1.1 est acquise (`design.md` §8) : plateforme neuve `mca-studio3`. La question 2 reste ouverte et ne bloque pas le lot : sans réponse 2.1, la copie d'`mca-studio` reste à l'arrêt.
 
 1. Gestes de l'utilisateur : nom du Mac (`sudo scutil --set ComputerName MacStudio3 && sudo scutil --set LocalHostName MacStudio3`) et Internet dans les VM. Le nom se vérifie par `scutil --get LocalHostName` → `MacStudio3`.
 2. Seulement si la réponse est 2.1 : sur MacStudio3 et nulle part ailleurs, retrait de la copie. Commandes dans `supervision.md` §6, précédées du contrôle du nom du Mac.
-3. Clone neuf de `main` dans `/Users/fire/code/projects/arm/mca-studio3`, puis `bin/mca-init-day0-kiac_mca.sh --init-clone mca-studio3 --cache-from /Users/fire/code/projects/arm/mca`.
+3. Clone neuf de `main` dans `[ancien dossier]`, puis `bin/mca-init-day0-kiac_mca.sh --init-clone mca-studio3 --cache-from [ancien dossier]`.
 4. `bin/setup_mca.sh --check`, puis `bin/setup_mca.sh` avec l'utilisateur (jeton Woodpecker, mot de passe du Mac). Le cache est complété pour le code fusionné : `ui-runner` et `repair-node` y sont reconstruites.
 5. `bin/mca-init-day0-kiac_mca.sh --verify` → EXIT=0. Le code 3 (oMLX indisponible) ne suffit pas.
 

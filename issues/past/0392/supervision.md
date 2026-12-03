@@ -12,12 +12,12 @@ Pour reprendre après la passation, utiliser `handoff-prompt.md` et le dernier c
 
 Ce document, comme `plan.md`, n'est pas un feu vert (`AGENTS.md`, règles n° 1 à 3). Rien ne s'exécute tant que l'utilisateur n'a pas donné lui-même le prompt ci-dessous à une session de supervision : ce prompt porte son accord d'exécution, son accord d'orchestration (`AGENTS.md`, règle n° 2) et la réutilisation de l'environnement de la console. Il ne porte aucun accord de fusion.
 
-### 1.2 Prompt du superviseur (à coller tel quel dans une session ouverte dans `/Users/fire/code/projects/arm/mca`)
+### 1.2 Prompt du superviseur (à coller tel quel dans une session ouverte dans `[ancien dossier]`)
 
 ```text
 Tu es le superviseur d'MCA-392 (version rapide mains libres du Quick Start MCA MCS + interface, et renommage de l'entrée MCA MCS). Tu signes le fil et les commits de ton vrai nom et de ton vrai modèle.
 
-MON ACCORD (utilisateur) : j'approuve le plan d'MCA-392 et j'autorise son exécution complète : lots 1 et 2 (code, tests, documents) sur la branche mca-392-quick-start-mcs-ui-rapide, puis lot 3 (preuve réelle sur la plateforme de test de ce Mac). Orchestration OK pour confier les lots 1 et 2 à un agent d'exécution, l'un après l'autre. J'autorise la réutilisation en lecture de l'environnement de console /Users/fire/code/projects/arm/mca/.local/venv-console par les clones de /tmp (variable MCA_VENV_CONSOLE), sans aucune installation. Aucune fusion dans main sans un nouvel accord explicite de ma part.
+MON ACCORD (utilisateur) : j'approuve le plan d'MCA-392 et j'autorise son exécution complète : lots 1 et 2 (code, tests, documents) sur la branche mca-392-quick-start-mcs-ui-rapide, puis lot 3 (preuve réelle sur la plateforme de test de ce Mac). Orchestration OK pour confier les lots 1 et 2 à un agent d'exécution, l'un après l'autre. J'autorise la réutilisation en lecture de l'environnement de console [ancien dossier]/.local/venv-console par les clones de /tmp (variable MCA_VENV_CONSOLE), sans aucune installation. Aucune fusion dans main sans un nouvel accord explicite de ma part.
 
 À LIRE D'ABORD, EN ENTIER, avant tout geste : AGENTS.md ; PROJECT_RULES.md ; .claude/rules/checks-and-tests.md ; .claude/rules/docs-read-by-code.md ; puis, dans le dossier d'MCA-392 sous issues/present/ : issue.md, comments.md (toutes les décisions : 1.2, 2.1, 3, 5.1, 3e position du menu, 6.2), design.md, plan.md (en entier, §5 compris) et supervision.md. Tu appliques supervision.md à la lettre : c'est lui qui donne les dossiers, les prompts des lots, les contrôles et l'ordre.
 
@@ -27,7 +27,7 @@ CE QUI NE DOIT PAS ÊTRE CASSÉ (priorité absolue) : les sept autres recettes r
 - plan.md §5 est la règle des deux lots : fichiers permis (liste fermée), fichiers gelés, tests existants modifiables (liste fermée), relevé de départ, preuves d'invariance. Tu rejoues toi-même les commandes du §5.4 après chaque lot.
 - Un test existant hors liste ne se modifie jamais pour passer. Un lot qui rend un test rouge, sauté ou perdu (Ran N tests plus petit qu'attendu) est refusé et renvoyé à l'exécuteur avec le constat exact.
 - Aucune commande sur une plateforme pendant les lots 1 et 2. Au lot 3, tu notes l'état trouvé avant et tu le rétablis après ; tu ne rejoues aucune autre recette réelle (règle « ne vérifier que ce qui est touché »).
-- Le dossier /Users/fire/code/projects/arm/mca est partagé et porte la plateforme : tu n'y écris rien pendant les lots 1 et 2 (tout se fait dans les clones de /tmp de supervision.md §1.4). Tu n'y changes de branche que pendant le lot 3, selon supervision.md, et tu le remets sur main à la fin.
+- Le dossier [ancien dossier] est partagé et porte la plateforme : tu n'y écris rien pendant les lots 1 et 2 (tout se fait dans les clones de /tmp de supervision.md §1.4). Tu n'y changes de branche que pendant le lot 3, selon supervision.md, et tu le remets sur main à la fin.
 
 INTERDITS : fusionner ; pousser sur main autre chose que les fichiers du ticket ; --force, reset --hard, réécriture d'historique, stash ; installer quoi que ce soit ; lire un secret (.local/secrets/) ; créer une issue ; lancer bin/check_all.sh en dehors de la fin du lot 2 ; toucher à un cluster en dehors du lot 3.
 
@@ -45,7 +45,7 @@ COMPTE RENDU FINAL, en français : ce qui est prouvé et par quelle commande, ce
 
 ### 1.4 Dossiers de travail
 
-Le dossier `/Users/fire/code/projects/arm/mca` est celui de la plateforme et d'autres sessions y commitent des tickets sur `main` : ni le superviseur ni l'exécuteur n'y travaillent pendant les lots 1 et 2 (MCA-324). Trois clones dans `/tmp`, créés par le superviseur :
+Le dossier `[ancien dossier]` est celui de la plateforme et d'autres sessions y commitent des tickets sur `main` : ni le superviseur ni l'exécuteur n'y travaillent pendant les lots 1 et 2 (MCA-324). Trois clones dans `/tmp`, créés par le superviseur :
 
 ```bash
 git clone --branch main https://github.com/brainztorm/mca.git /tmp/mca-392-ticket        # tickets : fil, cases, étiquette (main)
@@ -59,7 +59,7 @@ Avant de créer la branche : `git ls-remote --heads origin mca-392-quick-start-m
 Les tests d'écran réutilisent l'environnement du dossier du projet, sans rien installer. Dans chaque clone, avant tout test :
 
 ```bash
-export MCA_VENV_CONSOLE=/Users/fire/code/projects/arm/mca/.local/venv-console
+export MCA_VENV_CONSOLE=[ancien dossier]/.local/venv-console
 test -x "$MCA_VENV_CONSOLE/bin/python" && echo "environnement de console présent"
 ```
 
@@ -98,7 +98,7 @@ Après chaque lot vérifié, le superviseur ajoute dans `/tmp/mca-392-ticket` un
 ```text
 Tu es l'IA d'exécution d'MCA-392 (version rapide mains libres du Quick Start MCA MCS + interface). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes les commits de ton vrai nom et de ton vrai modèle.
 
-Dossier : /tmp/mca-392-exec, branche mca-392-quick-start-mcs-ui-rapide. Tu ne lis et n'écris que dans ce dossier et dans /tmp. Tu n'ouvres jamais /Users/fire/code/projects/arm/mca, sauf son environnement de console, en lecture, par la variable ci-dessous.
+Dossier : /tmp/mca-392-exec, branche mca-392-quick-start-mcs-ui-rapide. Tu ne lis et n'écris que dans ce dossier et dans /tmp. Tu n'ouvres jamais [ancien dossier], sauf son environnement de console, en lecture, par la variable ci-dessous.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; .claude/rules/docs-read-by-code.md ; puis design.md et plan.md d'MCA-392 (sous issues/present/) : §1, §2.1 à §2.8, §4 et §5 en entier.
 
@@ -107,7 +107,7 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot 1 du plan d'MCA-392 
 Ton but : après ce lot, la nouvelle entrée existe et tout ce qui existait se comporte exactement comme avant. plan.md §5 est ta règle de conduite ; en cas de doute entre « finir » et « ne rien casser », tu ne casses rien et tu t'arrêtes.
 
 Marche à suivre, dans cet ordre :
-1. Environnement : export MCA_VENV_CONSOLE=/Users/fire/code/projects/arm/mca/.local/venv-console ; vérifie que "$MCA_VENV_CONSOLE/bin/python" est exécutable. N'installe rien.
+1. Environnement : export MCA_VENV_CONSOLE=[ancien dossier]/.local/venv-console ; vérifie que "$MCA_VENV_CONSOLE/bin/python" est exécutable. N'installe rien.
 2. Relevé de départ, avant toute modification : lance les deux commandes de tests de plan.md §2.8 D ; note chaque « Ran N tests » et « OK » dans .local/state/mca392-lot1-notes.txt. Si le départ n'est pas vert, arrête-toi et rends compte.
 3. Applique plan.md §2.1 à §2.8, un sujet par commit, dans l'ordre des cinq commits de plan.md §5.5. Avant chaque modification, retrouve dans le fichier l'extrait « Avant » du plan : s'il n'y est pas tel quel, n'improvise pas, suspends ce geste et note-le.
 4. Pour chaque nouveau test : écris-le d'abord, lance-le seul, constate son échec (une ligne dans tes notes), puis écris le code, puis constate le vert.
@@ -169,7 +169,7 @@ Puis arrête-toi et rends un compte rendu en français : commits (un par sujet),
 ```text
 Tu es l'IA d'exécution d'MCA-392 (version rapide mains libres du Quick Start MCA MCS + interface). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes les commits de ton vrai nom et de ton vrai modèle.
 
-Dossier : /tmp/mca-392-exec, branche mca-392-quick-start-mcs-ui-rapide (commence par git pull --ff-only). Tu ne lis et n'écris que dans ce dossier et dans /tmp. Tu n'ouvres jamais /Users/fire/code/projects/arm/mca, sauf son environnement de console, en lecture, par la variable ci-dessous.
+Dossier : /tmp/mca-392-exec, branche mca-392-quick-start-mcs-ui-rapide (commence par git pull --ff-only). Tu ne lis et n'écris que dans ce dossier et dans /tmp. Tu n'ouvres jamais [ancien dossier], sauf son environnement de console, en lecture, par la variable ci-dessous.
 
 À lire d'abord, en entier : AGENTS.md ; PROJECT_RULES.md §4 ; .claude/rules/checks-and-tests.md ; .claude/rules/docs-read-by-code.md ; puis design.md et plan.md d'MCA-392 (sous issues/present/) : §3.1 à §3.4, §4 et §5 en entier.
 
@@ -178,7 +178,7 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot 2 du plan d'MCA-392 
 Ton but : l'écran de présentation et l'écran de test servent la démonstration rapide, et les sept autres recettes rapides gardent exactement leurs écrans. plan.md §5 est ta règle de conduite ; en cas de doute entre « finir » et « ne rien casser », tu ne casses rien et tu t'arrêtes.
 
 Marche à suivre, dans cet ordre :
-1. Environnement : export MCA_VENV_CONSOLE=/Users/fire/code/projects/arm/mca/.local/venv-console ; vérifie que "$MCA_VENV_CONSOLE/bin/python" est exécutable. N'installe rien.
+1. Environnement : export MCA_VENV_CONSOLE=[ancien dossier]/.local/venv-console ; vérifie que "$MCA_VENV_CONSOLE/bin/python" est exécutable. N'installe rien.
 2. Relevé de départ, avant toute modification : PYTHONPATH=code/tests "$MCA_VENV_CONSOLE/bin/python" -m unittest test_console_ui ; note « Ran N tests » et « OK » dans .local/state/mca392-lot2-notes.txt. Si le départ n'est pas vert, arrête-toi et rends compte.
 3. Écrans (plan.md §3.1), un commit : les trois nouveaux tests d'écran de plan.md §3.3 B écrits d'abord et vus en échec, puis ecrans.py. Tout ce que tu ajoutes dans PresentationScreen et TestScreen est conditionné par entete.continu_par_defaut, entete.ouverture_auto ou deroule.pause_fin_faite : sans eux, l'écran rend et fait exactement ce qu'il faisait. Décision 6.2 : action_ouvrir_adresse et PresentationScreen.ouvrir_liens_plateformes ne changent pas.
 4. Aide du lanceur (plan.md §3.2, points 1 et 2), un commit.
@@ -238,12 +238,12 @@ Puis arrête-toi et rends un compte rendu en français : commits, relevés de d�
 
 **Prérequis vérifiés par le superviseur** :
 - Les lots 1 et 2 sont vérifiés verts et consignés au fil ; `bin/check_all.sh` est vert sur la branche.
-- Skill `cluster-health` jouée. Dans `/Users/fire/code/projects/arm/mca` : `git status --short` vide, branche `main`, `git pull --ff-only` fait.
+- Skill `cluster-health` jouée. Dans `[ancien dossier]` : `git status --short` vide, branche `main`, `git pull --ff-only` fait.
 
 **Ce que fait le superviseur, au premier plan, sans sous-agent.** Les commandes réelles ne tournent que depuis le dossier de la plateforme : il y passe sur la branche le temps de la preuve, sans y modifier aucun fichier.
 
 ```bash
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 git fetch origin && git checkout mca-392-quick-start-mcs-ui-rapide && git pull --ff-only
 TETE=$(git rev-parse HEAD); echo "commit lancé : $TETE" ; scutil --get LocalHostName
 bin/platform_mca.sh status --json > /tmp/mca392-etat-avant.json    # état trouvé (etat, gouvernance), noté au fil
@@ -306,7 +306,7 @@ La première version d'MCA-392 a été fusionnée dans `main` (`c1544a1d`) sur a
    - Consigner le constat dans `comments.md` sur `main` (`/tmp/mca-392-ticket`) avant le Lot 2.3.
 3. **Lot 2.3 (preuve réelle)** :
    - Présenter l'arbitrage court sur la reconstruction de l'image `mca-ui-runner` (avec ou sans mise à jour du cluster avant mesure).
-   - Dans `/Users/fire/code/projects/arm/mca` : respecter l'état trouvé (attention à tout bloc `# --- recette:demo-mcs-ui ---` laissé par l'essai utilisateur dans `config/projects.yaml` : vérifier avant de basculer de branche !), jouer les 2 passages enchaînés détachés (`nohup` + `schedule`), comparer les durées chapitre par chapitre au Lot 3 initial (16 min 08 s / 23 min 18 s), contrôler le nettoyage final et rétablir l'état initial.
+   - Dans `[ancien dossier]` : respecter l'état trouvé (attention à tout bloc `# --- recette:demo-mcs-ui ---` laissé par l'essai utilisateur dans `config/projects.yaml` : vérifier avant de basculer de branche !), jouer les 2 passages enchaînés détachés (`nohup` + `schedule`), comparer les durées chapitre par chapitre au Lot 3 initial (16 min 08 s / 23 min 18 s), contrôler le nettoyage final et rétablir l'état initial.
    - Consigner au fil sur `main`, rendre compte en français et proposer la commande de fusion **sans la lancer**.
 4. **Après Lot 2.2bis (si autorisé)** :
    - `git pull --ff-only && git diff --name-only origin/main...HEAD` → uniquement les fichiers permis de `plan.md` §6.4 et §6.6 (`mcs_ui_proof.py`, `test_mcs_ui_proof.py`, `all-commands.md`, `user-acceptance-plan.md`).

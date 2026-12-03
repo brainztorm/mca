@@ -105,7 +105,7 @@ complets en parallèle sans faux rouge dû aux délais. Non vérifié : une mach
 ## 5. Reproduire les mesures (lanceurs jetables dans `/tmp`, jamais dans le projet)
 
 ```bash
-cd /Users/fire/code/projects/arm/mca
+cd [ancien dossier]
 # Série d'écran seule : horloge et CPU
 /usr/bin/time -p .venv-console/bin/python -m unittest test_console_ui
 

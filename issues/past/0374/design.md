@@ -119,8 +119,8 @@ Dans `code/mca/tools/diagnostic_helper.py` (`remote_platform`, lignes 941–945)
 ### 4.3 Deux cas réels mono-Mac observés sur `MacStudio1`
 
 1. **Reçu local obsolète ou installation inachevée alors que le cluster n'existe pas dans `kiac` (`engine_layer`, lignes 409–431)** :
-   - Aujourd'hui, si `.local/state/platform-installation.json` existe (par exemple `"state": "installing"` résiduel dans `/Users/fire/code/projects/arm/mca` sur `MacStudio1`) mais que `self.clusters is not None`, `self.name not in self.clusters` et `not self.nodes`, `engine_layer` émet à tort `machines-arretees` avec `Solution : bin/platform_mca.sh start` (impossible puisque `kiac` ne connaît pas ce cluster), et n'atteint jamais `cluster-disparu` (bloqué derrière `if not self.running: return` dans `api_layer`).
-   - Contrat corrigé dans `engine_layer` : lorsque `self.receipt` est présent, `self.clusters is not None`, `self.name not in self.clusters` et `not self.nodes` (avec `all_nodes['code'] == 0`), émettre `cluster-disparu` (`fail`) dès `engine_layer` (au lieu de `machines-arretees`), en indiquant dans `preuve` le reçu local, l'inventaire `kiac` et, si `self.others` est non vide, le dossier de l'autre plateforme active trouvée sur ce Mac (par exemple `/Users/fire/code/projects/arm/mca-studio`), avec solution explicite vers ce dossier ou vers `bin/teardown_mca.sh` / `bin/setup_mca.sh`.
+   - Aujourd'hui, si `.local/state/platform-installation.json` existe (par exemple `"state": "installing"` résiduel dans `[ancien dossier]` sur `MacStudio1`) mais que `self.clusters is not None`, `self.name not in self.clusters` et `not self.nodes`, `engine_layer` émet à tort `machines-arretees` avec `Solution : bin/platform_mca.sh start` (impossible puisque `kiac` ne connaît pas ce cluster), et n'atteint jamais `cluster-disparu` (bloqué derrière `if not self.running: return` dans `api_layer`).
+   - Contrat corrigé dans `engine_layer` : lorsque `self.receipt` est présent, `self.clusters is not None`, `self.name not in self.clusters` et `not self.nodes` (avec `all_nodes['code'] == 0`), émettre `cluster-disparu` (`fail`) dès `engine_layer` (au lieu de `machines-arretees`), en indiquant dans `preuve` le reçu local, l'inventaire `kiac` et, si `self.others` est non vide, le dossier de l'autre plateforme active trouvée sur ce Mac (par exemple `[ancien dossier]`), avec solution explicite vers ce dossier ou vers `bin/teardown_mca.sh` / `bin/setup_mca.sh`.
 2. **Plateforme locale restée en `slave` d'un master distant débranché (`remote_platform`, lignes 901–935)** :
    - Lorsqu'un Mac Studio (`mca-studio`) était `slave` de `FastBookPro` (`mca-cluster`) puis est utilisé seul sans liaison réseau, `tunnel-ferme` et `mac-du-master-injoignable` restent légitimement en `fail` tant qu'il suit ce master distant (puisque sa source GitOps est injoignable), mais leurs `solutions` doivent ajouter une seconde option explicite pour l'usage mono-Mac autonome :
      `self.command('bin/mca-init-day0-kiac_mca.sh --governance-follow self')` (accompagnée d'un geste précisant : si vous travaillez volontairement sur ce seul Mac sans le master distant, reprendre sa propre gouvernance par `--governance-follow self`).
@@ -249,11 +249,11 @@ Cette section conserve les deux questions d’autorisation posées dans la sessi
 
 ### Question 1 de la session — Accès diagnostique à la plateforme locale
 
-Situation : seul `/Users/fire/code/projects/arm/mca` est ouvert ; le diagnostic inspecte également les reçus des dossiers voisins. AGENTS.md §1 réserve à l’utilisateur l’ouverture d’un dossier extérieur.
+Situation : seul `[ancien dossier]` est ouvert ; le diagnostic inspecte également les reçus des dossiers voisins. AGENTS.md §1 réserve à l’utilisateur l’ouverture d’un dossier extérieur.
 
 | Option | Action et effet | Développeurs et applications | Administrateur, coût et réversibilité |
 |---|---|---|---|
-| 1.1 — recommandée | Autoriser les lectures diagnostiques de `/Users/fire/code/projects/arm/mca-studio`, sans modifier sa plateforme | Aucun changement des PR ni des déploiements | Permet de confirmer les diagnostics sur la plateforme ; sondes locales, sans état à rétablir |
+| 1.1 — recommandée | Autoriser les lectures diagnostiques de `[ancien dossier]`, sans modifier sa plateforme | Aucun changement des PR ni des déploiements | Permet de confirmer les diagnostics sur la plateforme ; sondes locales, sans état à rétablir |
 | 1.2 | Conserver le périmètre actuel | Aucun changement | Validation réelle reportée, ticket ouvert |
 
 Sans réponse, aucun accès à `mca-studio`. La lecture des preuves et les tests automatiques dans `mca/` peuvent avancer ; le diagnostic réel reste bloqué. Recommandation : 1.1 pour établir la preuve sur la plateforme concernée. L’utilisation du code livré pour ce relevé devra préserver les dossiers et leur état Git ; aucun changement de leur code n’est implicitement autorisé par une lecture.
@@ -284,7 +284,7 @@ Les correctifs sont validés dans le clone neuf et dans l’atelier existant. Le
 
 Pour terminer les correctifs sans changer la plateforme de démonstration, la recommandation est de conserver ces réserves d’environnement, d’expliciter dans cette case la limite déjà prévue par le plan, puis de fusionner la branche validée et clore le ticket. Les développeurs reçoivent les correctifs, les applications ne sont pas redéployées ; l’administrateur conserve le choix d’actualiser les noms locaux et de reprendre sa propre gouvernance. Coût : suivi et intégration Git, sans nouveau contrôle complet pour un arbre de code identique ; intégration réversible par un commit ultérieur. L’autre possibilité est de maintenir le ticket ouvert jusqu’à la résolution des noms locaux ; elle exige une intervention interactive de l’utilisateur pour son mot de passe Mac, sans redémarrage. Sans décision, aucune fusion ni clôture, et la quatrième case reste ouverte.
 
-Commande interactive proposée, seulement si l’utilisateur veut aligner les noms sur cette plateforme : `cd /Users/fire/code/projects/arm/mca-studio && bin/mca-init-day0-kiac_mca.sh --update-hosts`. Aucune exécution de cette commande par le superviseur.
+Commande interactive proposée, seulement si l’utilisateur veut aligner les noms sur cette plateforme : `cd [ancien dossier] && bin/mca-init-day0-kiac_mca.sh --update-hosts`. Aucune exécution de cette commande par le superviseur.
 
 
 ### Décision finale de clôture

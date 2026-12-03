@@ -51,14 +51,14 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ## 3. Détail des bugs et anomalies fonctionnelles
 
 ### BUG-01 — `purge_evidence()` : confusion heure locale / UTC et absence de pagination
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2597-L2608)
+- **Localisation** : `mca_controller.py`
 - **Constat** :
   ```python
   pk = fj("GET", f"/packages/{EVIDENCE_OWNER}", params={"type": "generic", "q": "mca-evidence", "limit": 50}).json()
   for p in pk:
       created = time.mktime(time.strptime(p["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
   ```
-  1. Forgejo renvoie `created_at` en UTC (`...Z`). `time.mktime()` interprète son argument en **heure locale** du conteneur/hôte (avec risque d'écart d'une à deux heures ou d'anomalie lors du changement d'heure d'été/hiver). Notons que ce même piège a déjà été corrigé dans [`relaunch_lost_pipelines()`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2713) avec `calendar.timegm(...)`.
+  1. Forgejo renvoie `created_at` en UTC (`...Z`). `time.mktime()` interprète son argument en **heure locale** du conteneur/hôte (avec risque d'écart d'une à deux heures ou d'anomalie lors du changement d'heure d'été/hiver). Notons que ce même piège a déjà été corrigé dans `relaunch_lost_pipelines()` avec `calendar.timegm(...)`.
   2. La requête ne récupère que `limit=50` sans paginer (`page=1, 2, ...`). Si plus de 50 paquets de preuves existent, les paquets au-delà du 50e ne sont pas inspectés lors d'une passe quotidienne.
 - **Proposition d'amélioration** :
   - Remplacer `time.mktime(...)` par `calendar.timegm(time.strptime(p["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))` (avec `import calendar` en tête de module plutôt qu'à l'intérieur de la boucle de `relaunch_lost_pipelines`).
@@ -67,11 +67,11 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### BUG-02 — `READINESS_TIMEOUT_OVERRIDE_SECONDS` non répercuté dans l'étape CI `preview-ready`
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L638-L676) et [`mca_core.py`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L630-L716)
+- **Localisation** : `mca_controller.py` et `mca_core.py`
 - **Constat** :
   - Le mode accéléré de recette (`./tempo_test_mca.sh on`) configure `READINESS_TIMEOUT_OVERRIDE_SECONDS=90` sur le contrôleur.
-  - La fonction [`readiness_timeout(proj)`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L673-L676) applique bien cette surcharge lors de la promotion en production ([`wait_production`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2431-L2434)).
-  - En revanche, lorsque l'extension Woodpecker génère le pipeline de PR via [`core.render_candidate_pipeline(proj)`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L708), l'étape `preview-ready` utilise directement `rt["readiness_timeout_seconds"] // 5` issu du fichier `projects.yaml` (soit `300 // 5 = 60` essais de 5 s = 5 minutes).
+  - La fonction `readiness_timeout(proj)` applique bien cette surcharge lors de la promotion en production (`wait_production`).
+  - En revanche, lorsque l'extension Woodpecker génère le pipeline de PR via `core.render_candidate_pipeline(proj)`, l'étape `preview-ready` utilise directement `rt["readiness_timeout_seconds"] // 5` issu du fichier `projects.yaml` (soit `300 // 5 = 60` essais de 5 s = 5 minutes).
   - Conséquence : lors des tests de recette où une préproduction ne démarre pas, l'étape `preview-ready` attend jusqu'à 300 s au lieu de 90 s même en mode accéléré.
 - **Proposition d'amélioration** :
   - Passer un délai effectif (ou une copie de `proj["runtime"]` avec `readiness_timeout_seconds = readiness_timeout(proj)`) à `core.render_candidate_pipeline(proj)` dans `woodpecker_extension`.
@@ -79,7 +79,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### BUG-03 — `restore.sh` et `dump.sh` : restauration SQLite sur base active et écriture dans le dépôt Git
-- **Localisation** : [`restore.sh`](file:///Users/fire/code/projects/arm/mca/restore.sh#L1-L50) et [`dump.sh`](file:///Users/fire/code/projects/arm/mca/dump.sh#L1-L26)
+- **Localisation** : `restore.sh` et `dump.sh`
 - **Constat** :
   1. Dans `restore.sh` (lignes 39-44) :
      ```bash
@@ -101,7 +101,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### BUG-04 — `resume-and-update-kiac-ips.sh` et `mca-init-day0-kiac_mca.sh` : gestion de `/etc/hosts`
-- **Localisation** : [`resume-and-update-kiac-ips.sh`](file:///Users/fire/code/projects/arm/mca/resume-and-update-kiac-ips.sh#L45-L49) et [`mca-init-day0-kiac_mca.sh`](file:///Users/fire/code/projects/arm/mca/mca-init-day0-kiac_mca.sh#L735-L760)
+- **Localisation** : `resume-and-update-kiac-ips.sh` et `mca-init-day0-kiac_mca.sh`
 - **Constat** :
   - Les deux scripts écrivent un fichier temporaire `/tmp/hosts.mca` à l'intérieur d'un `sudo sh -c "..."` sans le supprimer à la fin (`rm -f /tmp/hosts.mca`). Ce fichier reste donc dans `/tmp` avec l'utilisateur `root:wheel`.
   - Si `/etc/hosts` ne contient que les lignes filtrées, `grep -vE` retourne le code `1` : ajouter `|| true` évite tout effet de bord si `sh` est appelé avec `-e`.
@@ -111,7 +111,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### BUG-05 — `agent_files_of()` : pagination et extraction directe depuis le `.diff`
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L304-L326)
+- **Localisation** : `mca_controller.py`
 - **Constat** :
   ```python
   for c in fj("GET", f"/repos/{repo}/pulls/{pr}/commits", params={"limit": 50}).json():
@@ -130,7 +130,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### BUG-06 — `detect_downgrades()` : gestion des pré-versions SemVer, des tags non chiffrés et des lockfiles multiples
-- **Localisation** : [`mca_core.py`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L145-L180) et [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L753-L761), [`validate_and_publish`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1210-L1220)
+- **Localisation** : `mca_core.py` et `mca_controller.py`, `validate_and_publish`
 - **Constat** :
   1. `_ver_tuple(v)` (`mca_core.py:145`) extrait uniquement les trois premiers entiers `(\d+)(?:\.(\d+))?(?:\.(\d+))?`.
      - Passer d'une version finale `1.2.3` à une pré-version `1.2.3-alpha.1` donne `(1, 2, 3)` dans les deux cas : la rétrogradation n'est pas détectée.
@@ -145,10 +145,10 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ## 4. Concurrence, Verrouillage (`S.lock`) et Gestion de l'État Durable
 
 ### CONC-01 — Lectures et écritures de `S.data` / `task` en dehors de `S.lock`
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L439-L460), [`drop_closed_escalations`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1802-L1805), [`reconcile_once`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2627-L2630)
+- **Localisation** : `mca_controller.py`, `drop_closed_escalations`, `reconcile_once`
 - **Constat** :
   - Le contrôleur exécute simultanément le thread `reconcile_loop`, des threads de promotion/fusion (`start_flight`), des threads `handle_failure` et les workers du pool de threads FastAPI.
-  - Dans [`escalate()`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L449-L454) :
+  - Dans `escalate()` :
     ```python
     def escalate(task, reason, detail=""):
         task["state"] = "escalated"
@@ -165,7 +165,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### CONC-02 — Blocage de la boucle de réconciliation par `start_repair()` (attente de Renovate jusqu'à 300 s)
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1077-L1101) et [`reconcile_once()`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2657-L2665)
+- **Localisation** : `mca_controller.py` et `reconcile_once()`
 - **Constat** :
   - Dans `start_repair()` :
     ```python
@@ -183,7 +183,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### MEM-01 — Fuite d'espace disque sur le PVC `/var/mca-state` et croissance non bornée de `state.json`
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1107-L1116), [`ui_artifact`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1472-L1486) et [`mca_core.py`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L1168-L1220)
+- **Localisation** : `mca_controller.py`, `ui_artifact` et `mca_core.py`
 - **Constat** :
   1. **Fichiers sur le PVC `/var/mca-state` (limité à 1 Gi)** :
      - Chaque appel à `start_repair()` crée une archive `/var/mca-state/bundles/{repo}-{pr}-{sha}.tgz`.
@@ -202,10 +202,10 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 
 ### RES-01 — Ouvertures de fichiers sans bloc `with` (`ResourceWarning` visibles dans `./check_all.sh`)
 - **Localisation** :
-  - [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1206-L1216) (`validate_and_publish`)
-  - [`mca/recette/etat_format.py`](file:///Users/fire/code/projects/arm/mca/mca/recette/etat_format.py#L92) (`main`)
-  - [`test_mca_controller.py`](file:///Users/fire/code/projects/arm/mca/test_mca_controller.py#L340) (et lignes `1650`, `1668`, `2806`, `2818`, `2854`, `2855`)
-  - [`test_run_ui_agent.py`](file:///Users/fire/code/projects/arm/mca/test_run_ui_agent.py#L33)
+  - `mca_controller.py` (`validate_and_publish`)
+  - `mca/recette/etat_format.py` (`main`)
+  - `test_mca_controller.py` (et lignes `1650`, `1668`, `2806`, `2818`, `2854`, `2855`)
+  - `test_run_ui_agent.py`
 - **Constat** :
   - L'exécution de `./check_all.sh` émet plusieurs `ResourceWarning: unclosed file <_io.TextIOWrapper ...>` provenant de `open(...).read()`, ` open(...).write(...)` et `json.load(open(...))` appelés sans gestionnaire de contexte `with`.
 - **Proposition d'amélioration** :
@@ -216,7 +216,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ## 5. Sécurité, Garde-fous de l'Agent IA et Résilience CI/CD
 
 ### SEC-01 — Renforcement de `neutralized_tests()` et des chemins interdits par défaut
-- **Localisation** : [`mca_core.py`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L19-L41) et [`mca_core.py`](file:///Users/fire/code/projects/arm/mca/mca_core.py#L131-L143)
+- **Localisation** : `mca_core.py` et `mca_core.py`
 - **Constat** :
   1. `DEFAULT_FORBIDDEN_PATHS` protège `.woodpecker.yml`, `Dockerfile*`, `k8s/**`, `helm/**`, `argocd/**`, `gitops/**`, `.git/**` et `mca/**`, mais n'inclut pas par défaut les fichiers de configuration des exécutants de tests (`jest.config.*`, `vitest.config.*`, `playwright.config.*`, `.mocharc*`, `ava.config.*`). Si un contrat de projet autorise `*.js` dans `agent_modifiable` sans lister explicitement `jest.config.js` dans `paths.forbidden`, un agent pourrait modifier la configuration du runner de tests.
   2. `SKIP_PATTERNS` dans `neutralized_tests(diff)` détecte `.skip(`, `it.todo(`, `xit(`, `xdescribe(`, `(test|it|describe).only(`, `--testPathIgnorePatterns`, `|| true` et `exit 0`, mais ne détecte pas `describe.todo(`, `test.todo(`, ni l'ajout de `--passWithNoTests`.
@@ -227,7 +227,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### SEC-02 — `relaunch_lost_pipelines()` : sécuriser le basculement `closed` → `open`
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2693-L2730)
+- **Localisation** : `mca_controller.py`
 - **Constat** :
   ```python
   try:
@@ -244,7 +244,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### KIT-01 (T37) — `recette_mca.sh` : ordre des opérations dans `projet_retirer`
-- **Localisation** : [`recette_mca.sh`](file:///Users/fire/code/projects/arm/mca/recette_mca.sh#L172-L214) (et fiche `T37` / `R7` de `PLAN_AND_REVIEW.md`)
+- **Localisation** : `recette_mca.sh` (et fiche `T37` / `R7` de `PLAN_AND_REVIEW.md`)
 - **Constat** :
   - Lorsqu'on exécute `./recette_mca.sh projet retirer <nom>`, le script supprime d'abord le dépôt dans Forgejo (ligne 188 : `fj DELETE "/repos/$ADMIN_USER/$N"`) et ne met à jour `mca-validated-projects` et `renovate-config` qu'à la ligne 203.
   - En mode accéléré (où Renovate s'exécute toutes les minutes), un Job Renovate démarrant entre les lignes 188 et 203 tente de lire le dépôt tout juste supprimé et échoue avec `Repository has unknown error`, faisant échouer le contrôle Renovate de `--verify` pendant ~1 minute.
@@ -254,7 +254,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### OPS-01 (DR-20 / R6) — Protection des PR de sécurité ouvertes quand la base OSV de Renovate est injoignable
-- **Localisation** : [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L1726-L1789) et [`mca-init-day0-kiac_mca.sh`](file:///Users/fire/code/projects/arm/mca/mca-init-day0-kiac_mca.sh#L951-L974)
+- **Localisation** : `mca_controller.py` et `mca-init-day0-kiac_mca.sh`
 - **Constat** :
   - Comme observé en recette réelle le 15/10 (`DR-20`), lorsque `github.com` est temporairement injoignable, Renovate ne parvient pas à télécharger `osv-offline.zip`, considère qu'il n'y a plus d'alerte OSV active et **ferme lui-même (`- autoclosed`) toutes ses PR `security` ouvertes**, détruisant le travail de réparation de l'IA en cours.
   - Bien que `T34` ait ajouté la détection de cet état (`status = "degraded"` dans `renovate_watch()`), rien n'empêche Renovate de fermer les PR au passage suivant tant que la panne réseau dure.
@@ -264,7 +264,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### OPS-02 (R9) — Nettoyage sûr des images `containerd` orphelines sur les nœuds
-- **Localisation** : [`mca-init-day0-kiac_mca.sh`](file:///Users/fire/code/projects/arm/mca/mca-init-day0-kiac_mca.sh#L458-L473)
+- **Localisation** : `mca-init-day0-kiac_mca.sh`
 - **Constat** :
   - Au fil des pipelines `build-image` et des rechargements d'images locales (`--reload-controller`), chaque nœud accumule dans `containerd` d'anciennes images candidates `forgejo.local/ci-admin/<projet>:pr*` et d'anciens digests `<none>` (environ 10 Go constatés sur `worker-1` lors de `T35`).
   - `crictl rmi --prune` a été écarté à juste titre car il supprimerait les images du cache hors-ligne non utilisées à l'instant T (comme `mca-repair-node:v1` ou `renovate`).
@@ -277,7 +277,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### OPS-03 — `--verify` : contrôle de santé de la production limité en dur à `demo-app`
-- **Localisation** : [`mca-init-day0-kiac_mca.sh`](file:///Users/fire/code/projects/arm/mca/mca-init-day0-kiac_mca.sh#L2430-L2442)
+- **Localisation** : `mca-init-day0-kiac_mca.sh`
 - **Constat** :
   - À la fin du mode `verify`, le script vérifie uniquement `if kc get ns demo-app-prod >/dev/null 2>&1; then ...`. Si un autre projet est déclaré dans `projects.yaml` (ou si `DEMO_ENABLED=0`), la santé de sa production (présence d'au moins 1 pod prêt et image épinglée par `@sha256:`) n'est pas contrôlée par `--verify`.
 - **Proposition d'amélioration** :
@@ -289,14 +289,14 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 
 ### DOC-01 — Synchronisation des compteurs de tests, dates et statuts de fiches
 - **Localisation** :
-  - [`AGENTS.md`](file:///Users/fire/code/projects/arm/mca/AGENTS.md#L58)
-  - [`README.md`](file:///Users/fire/code/projects/arm/mca/README.md#L12)
-  - [`readme_mca.md`](file:///Users/fire/code/projects/arm/mca/readme_mca.md#L3) et [`§7`](file:///Users/fire/code/projects/arm/mca/readme_mca.md#L329)
-  - [`ARCHITECTURE_ET_DECISIONS.md`](file:///Users/fire/code/projects/arm/mca/ARCHITECTURE_ET_DECISIONS.md#L256)
-  - [`PLAN_AND_REVIEW.md`](file:///Users/fire/code/projects/arm/mca/PLAN_AND_REVIEW.md#L518)
+  - `AGENTS.md`
+  - `README.md`
+  - `readme_mca.md` et `§7`
+  - `ARCHITECTURE_ET_DECISIONS.md`
+  - `PLAN_AND_REVIEW.md`
 - **Constat** :
   - Les documents ci-dessus indiquent encore `283 tests` (état du 15/10/2026), alors que les tâches `T38` à `T42` du 19/10/2026 ont porté la suite à **322 tests unitaires Python** (tous exécutés par `./check_all.sh`).
-  - Dans `PLAN_AND_REVIEW.md` (§6, ligne 518), la fiche **T36** (*« le commentaire d'escalade `candidate-policy` ne nomme pas le fichier interdit »*) est toujours affichée avec le statut `PRÊTE`, alors qu'elle a été implémentée dans [`mca_controller.py`](file:///Users/fire/code/projects/arm/mca/mca_controller.py#L2076-L2078), couverte par `test_policy_escalation_comment_lists_the_refused_files` et validée en réel sur le cluster le 15/10/2026 à 17:00 (comme attesté dans `AI_AGENT_ACCEPTANCE_TEST_PLAN_AND_REVIEW.md` §6, ligne 135).
+  - Dans `PLAN_AND_REVIEW.md` (§6, ligne 518), la fiche **T36** (*« le commentaire d'escalade `candidate-policy` ne nomme pas le fichier interdit »*) est toujours affichée avec le statut `PRÊTE`, alors qu'elle a été implémentée dans `mca_controller.py`, couverte par `test_policy_escalation_comment_lists_the_refused_files` et validée en réel sur le cluster le 15/10/2026 à 17:00 (comme attesté dans `AI_AGENT_ACCEPTANCE_TEST_PLAN_AND_REVIEW.md` §6, ligne 135).
 - **Proposition d'amélioration** :
   - Mettre à jour le nombre de tests (`322 tests`) dans `AGENTS.md`, `README.md`, `readme_mca.md`, `MANUEL_ADMINISTRATEUR.md` et `ARCHITECTURE_ET_DECISIONS.md`.
   - Passer le statut de la fiche `T36` à `TERMINÉE` dans `PLAN_AND_REVIEW.md`.
@@ -304,7 +304,7 @@ L'analyse approfondie du code source et des scripts d'exploitation met toutefois
 ---
 
 ### TEST-01 — Extension du contrôle statique AST (`NoNetworkUnderLockTests`)
-- **Localisation** : [`test_mca_controller.py`](file:///Users/fire/code/projects/arm/mca/test_mca_controller.py) (classe `NoNetworkUnderLockTests`)
+- **Localisation** : `test_mca_controller.py` (classe `NoNetworkUnderLockTests`)
 - **Constat** :
   - Le test statique AST vérifie qu'aucun bloc `with S.lock:` n'appelle (directement ou transitivement) un client réseau (`fj`, `wp`, `sonar`, `git`, `requests`, `BATCH`, `CORE`, `CUSTOM`).
   - Il ne vérifie pas l'absence de `time.sleep(...)` sous `S.lock`, ni que les fonctions qui appellent `S.event(...)` en dehors de `Store` le font bien sous `S.lock`.

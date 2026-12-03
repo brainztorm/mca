@@ -78,7 +78,7 @@ Tous les fichiers ci-dessous sont modifiés sur la branche `mca-388-mise-a-jour-
 
 10. **B10 — Restes pré-MCA-381 sur les adresses vs noms de Mac (partie manuels)** :
     - `docs/manuals/administrator/business-rules.md` (L79) : remplacer `les adresses des plateformes sont dans une seule table (MCA_LAN_COMPUTERS, config/mca.env)` par `les noms des Mac de chaque plateforme sont dans une seule table (MCA_LAN_COMPUTERS, config/mca.env)` (cohérent avec R17 et MCA-381).
-    - `docs/manuals/administrator/governance-sync.md` (L186) : remplacer `--cache-from macstudio1:/Users/fire/code/projects/arm/mca-studio` par `--cache-from macstudio1.local:/Users/fire/code/projects/arm/mca-studio` (nom Bonjour du Mac, ou son nom Tailscale / alias SSH).
+    - `docs/manuals/administrator/governance-sync.md` (L186) : remplacer `--cache-from macstudio1:[ancien dossier]` par `--cache-from macstudio1.local:[ancien dossier]` (nom Bonjour du Mac, ou son nom Tailscale / alias SSH).
 
 #### Catégorie C — Formulations au futur, cycle court, inventaires, anciens renvois (partie manuels)
 
