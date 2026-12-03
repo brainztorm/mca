@@ -247,6 +247,9 @@ func TestPasUnDepotGit(t *testing.T) {
 
 func TestRacineEtExceptions(t *testing.T) {
 	dir := nouveauDepotConforme(t)
+	ecrireFichier(t, dir, "README.fr.md", "x\n")
+	assertAucunEcart(t, dir)
+
 	ecrireFichier(t, dir, "notes.md", "x\n")
 	assertEcart(t, dir, "notes.md : hors de la liste fermée de la racine")
 	_ = os.Remove(filepath.Join(dir, "notes.md"))
@@ -311,6 +314,7 @@ func TestNoms(t *testing.T) {
 	}{
 		{"docs/MANUEL.md", "docs/MANUEL.md : majuscules hors de la liste fermée"},
 		{"docs/AGENTS.md", "n'existe qu'à la racine"},
+		{"docs/README.fr.md", "ce nom en majuscules n'existe qu'à la racine"},
 		{"docs/SKILL.md", "SKILL.md n'existe que dans .claude/skills/<nom>/"},
 		{"CLAUDE.local.md", "nom interdit"},
 		{"docs/business_rules.md", "document : minuscules et tirets"},

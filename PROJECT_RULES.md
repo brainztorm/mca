@@ -34,7 +34,8 @@ Ce document définit l'organisation du dépôt `brainztorm/mca` (`MCA/` pour le 
 
 ```
 MCA/
-├── README.md                présentation, installation Mac neuf, sommaire de la documentation, contenu de .local/
+├── README.md                présentation pour l’utilisateur, en anglais
+├── README.fr.md             présentation pour l’utilisateur, en français
 ├── AGENTS.md                règles de comportement des agents, carte du projet (< 200 lignes et < 15 000 octets)
 ├── PROJECT_RULES.md         ce fichier
 ├── code/                    tout le code Go (cmd/, internal/), images/, gitops/, demo-app/, go.mod, .golangci.yml
@@ -47,7 +48,7 @@ MCA/
 ```
 
 - **La racine est une liste fermée** : rien d'autre que ce qui figure ci-dessus (plus, le cas échéant, `legacy/` uniquement si un archiveur explicite est recréé, non obligatoire). Aucun dossier `bin/`, aucun `.shellcheckrc`, aucun `.zed/`, aucun nouveau document à la racine. Tolérances pour les artefacts locaux non suivis et ignorés : `.DS_Store` (Finder) et `/skills/system/` (outillage d'agent ACP). `/skills/` n'est pas un emplacement de skills de projet.
-- **`.local/`** n'est jamais lu par un agent quand il contient un secret ; le Finder du Mac le cache (nom à point), c'est pourquoi `README.md` dit ce qu'il contient.
+- **`.local/`** n'est jamais lu par un agent quand il contient un secret ; le Finder du Mac le cache (nom à point), c'est pourquoi `docs/manuals/administrator/installation.md` dit ce qu'il contient.
 - **Pas de dossier vide, pas de dossier « au cas où »** : un dossier naît avec son premier fichier.
 - **Dépôts embarqués** : `code/gitops/` et `code/demo-app/` sont le contenu d'autres dépôts poussés dans Forgejo ; ils gardent leurs propres conventions (`README.md`, `Dockerfile`, arborescence lue par Argo CD).
 
@@ -209,7 +210,7 @@ docs/
 ## 7. Nommage
 
 - **Dossiers dans le dépôt** : minuscules, en anglais, mots séparés par des tirets, caractères ASCII. Exceptions : dossiers cachés imposés par les outils (`.claude/`, `.local/`…), noms de paquets Go (`code/internal/`), numéros des issues, contenu des dépôts embarqués (`code/gitops/`, `code/demo-app/`).
-- **Fichiers en majuscules : liste fermée** : `README.md`, `AGENTS.md`, `PROJECT_RULES.md`, `SKILL.md`, les noms imposés par un outil (`Dockerfile`, `Brewfile`…), et si besoin `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`. **Jamais de `CLAUDE.local.md`**. Pas de `CLAUDE.md` tant qu'`AGENTS.md` suffit.
+- **Fichiers en majuscules : liste fermée** : `README.md`, `AGENTS.md`, `PROJECT_RULES.md`, `SKILL.md`, les noms imposés par un outil (`Dockerfile`, `Brewfile`…), et si besoin `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`. `README.fr.md` est permis uniquement à la racine. **Jamais de `CLAUDE.local.md`**. Pas de `CLAUDE.md` tant qu'`AGENTS.md` suffit.
 - **Autres documents** : nom en minuscules, en anglais, avec des tirets (`business-rules.md`) ; contenu en français.
 - **Ni espace, ni accent, ni caractère spécial** dans un nom de fichier ou de dossier ; **aucun suffixe de version ou d'état** (`_v2`, `_final`, `_old`, `.bak`).
 - **Dates** au format `AAAA-MM-JJ` quand il en faut une.

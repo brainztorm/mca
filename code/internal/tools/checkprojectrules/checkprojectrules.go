@@ -32,7 +32,7 @@ const (
 var (
 	// §3 : la racine est une liste fermée. Dossiers suivis d'un « / ».
 	racinePermise = map[string]bool{
-		"README.md": true, "AGENTS.md": true, "PROJECT_RULES.md": true,
+		"README.md": true, "README.fr.md": true, "AGENTS.md": true, "PROJECT_RULES.md": true,
 		"code/": true, "config/": true, "issues/": true, "docs/": true,
 		"legacy/": true, ".claude/": true, ".local/": true,
 		".git/": true, ".gitignore": true,
@@ -45,6 +45,7 @@ var (
 
 	// §7 : fichiers en majuscules, liste fermée.
 	majusculesRacine = map[string]bool{
+		"README.fr.md": true,
 		"AGENTS.md": true, "PROJECT_RULES.md": true, "LICENSE": true,
 		"CHANGELOG.md": true, "CONTRIBUTING.md": true, "SECURITY.md": true,
 	}
