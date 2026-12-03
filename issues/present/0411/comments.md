@@ -25,3 +25,21 @@ Chronométrages locaux et plateforme mesurés : `mca-check --only` (auto-ciblé,
 Étapes 1 à 4 de l’Attendu cochées ; l’étape 5 reste ouverte en attente de discussion et d’arbitrage utilisateur. Aucune implémentation engagée.
 
 `go -C code run ./cmd/mca-tools check-project-rules` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-03 15:24 — utilisateur
+
+> "(viser ≤ 700 Mo de RAM au repos au lieu de 3,5 Go, ≤ 1,8 Go d’images au lieu de 5,8 Go, démarrage ≤ 15 s au lieu de 81 s) et beaucoup plus rapide à itérer (contrôle local ≤ 30 s, redéploiement d’une modification en 1 commande en ~20 à 30 s, suivi de PR en 1 commande, remise à zéro rapide en développement)" ... Ça doit pas être des objectifs chiffrés ... on sait pas si on arrivera à faire ça ou pas là c'est pas précis donc mets pas des choses inatteignables dans le ticket ou non ou non vérifiable tout de suite ...
+
+> 1. Je veux une étude de marché d'abord. Pourquoi pas partir sur ton "Semgrep CE" mais je veux une étude de marché qui sera d'ailleurs publié dans la partie docs. Après l'idée ça serait de pouvoir activer ou pas un module dans la chaîne ça ça serait vraiment bien ... sans que ça grève évidemment la partie performance, ça prend juste un peu de place sur le disque et on pourrait l'activer ou pas via la console.
+
+> 2. cf 1 voir l'étude de marché ... mais d'ailleurs je pense qu'il faudra des arbitrages juste sur cette partie étude de marché pour savoir quel est le périmètre ... on fera ça ensemble.
+
+> 3. Prendre de la place sur le disque je vois pas trop l'impact de sujet-là… Donc en gros ce que tu dis et je m'en rappelais plus c'est qu'effectivement on charge un navigateur complet pour pouvoir faire les tests dans le navigateur. Bah déjà on peut regarder si on peut pas en prendre un plus lean ... mais bon en gros ça prend de la place sur le disque quoi ?
+
+> 4. Oui pour un mode rapide après je sais pas pourquoi le nôtres est lent ? Et je suis d'accord sur le fait que dans l'idéal il n'en faudrait qu'un ... ma question c'est pourquoi on a un mode pas rapide et qu'on devrait faire un mode rapide ??
+
+> 5. 2
+
+## 2026-12-03 15:28 — Antigravity
+
+Prise en compte complète des retours utilisateur dans `research.md` et `design.md` : suppression de tous les objectifs chiffrés arbitraires (remplacés par de simples indicateurs mesurables avant/après), enregistrement de la décision `5.2` (tout garder dans MCA-411, aucune nouvelle issue), précisions factuelles vérifiées dans le code sur l'image navigateur (`code/cmd/mca-worker-ui/Dockerfile` embarque Chromium + Firefox + WebKit via `playwright:v1.64.0-noble` et réinstalle un second Chromium ; 0 RAM au repos) et sur les causes exactes de lenteur de la remise à zéro (`runInternalStopResetBody` séquentiel + `day0 --add-project` + `RunTrimNodes`, sans `day0 --verify` complet), mise à jour des questions 3 et 4, et préparation des arbitrages de cadrage de l'étude de marché (questions 6, 7 et 8). Aucune implémentation engagée.

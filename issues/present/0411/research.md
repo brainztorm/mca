@@ -47,7 +47,7 @@ Ventilation des **5,8 Go** de `.local/offline-images/` `[Mesuré]` :
 
 | Famille d'images | Archives concernées | Taille `[Mesuré]` | Part du cache | Constat |
 |---|---|---:|---:|---|
-| **UI / Playwright** | `local/mca-worker-ui` (1,4 Go) + base `playwright:v1.64.0-noble` (915 Mo) | **2,315 Go** | **40 %** | **Désactivé par défaut** dans `config/projects.yaml` (`ui:` commenté sur `demo-app`), mais `uiRunnerWanted` (`offline.go:206-210`) vaut `true` par défaut ! |
+| **UI / Playwright** | `local/mca-worker-ui` (1,4 Go) + base `playwright:v1.64.0-noble` (915 Mo) | **2,315 Go** | **40 %** | **0 MiB de RAM au repos** (Job éphémère uniquement), mais `code/cmd/mca-worker-ui/Dockerfile` part de `mcr.microsoft.com/playwright:v1.64.0-noble` (Chromium + Firefox + WebKit + Ubuntu Noble = 915 Mo) **et** réinstalle en plus un second Chromium pour `@playwright/mcp` (`PLAYWRIGHT_SKIP_BROWSER_GC=1 ... install chromium`), portant l'image à 1,4 Go ; de plus `storeMatchesArchive` réexporte ces 1,4 Go vers `/tmp` à chaque `day0 --verify` (`verify_images.go:145`) |
 | **SonarQube** | `sonarqube:25.1.0.102122-community` (879 Mo) + `sonar-scanner-cli` (125 Mo) + `postgresql:17.6.0` (105 Mo) + `mca-sonar-gate` (5,9 Mo) | **1,115 Go** | **19 %** | 4 images dédiées pour une porte de 2 règles (`bugs=0`, `vulnerabilities=0`) |
 | **Worker réparation IA** | `local/mca-worker-repair` (585 Mo) + base `python:3.12-bookworm` (354 Mo) | **939 Mo** | **16 %** | Base `python:3.12-bookworm` conservée dans le bundle d'injection bien qu'elle ne serve qu'au build |
 | **Renovate** | `local/mca-renovate` (417 Mo) + base `renovate:44.264.1` (415 Mo) | **832 Mo** | **14 %** | **Dupliqué ×2** : l'image de base n'est jamais lancée telle quelle sur le cluster |
@@ -110,7 +110,7 @@ Décomposition réelle de `mca-platform day0 --verify` (`MCA_JALONS=1`) `[Mesur�
 | `verify-internet` + santé prod | 3,73 s | 5,3 % | Accès OSV/npm + état de production des projets |
 | **Total `day0 --verify`** | **70,67 s** | **100 %** | **55,7 s (79 %) dans 3 sondes K8s séquentielles** rarement impactées par un changement métier |
 
-**Bilan P2** : **5 à 6 commandes manuelles** et **`~4 à 6 min` `[Estimé consolidé avec mesures]`** entre une modification Go de `mca-controller` et un cluster vérifié, alors que la compilation + chargement d'une image de 20 Mo + redémarrage du pod (2 s `[Mesuré]`) pourrait tenir en **~20–30 s**.
+**Bilan P2** : **5 à 6 commandes manuelles** et **`~4 à 6 min` `[Estimé consolidé avec mesures]`** entre une modification Go de `mca-controller` et un cluster vérifié, alors que la compilation + chargement d'une image de 20 Mo + redémarrage du pod (2 s `[Mesuré]`) pourrait être très rapide en une commande dédiée.
 
 ### 2.3 Parcours P3 — Modification d'une autre image Go (`mca-ci-step`, `mca-worker-repair`, `mca-worker-ui`, `mca-osv-refresh`)
 
@@ -140,12 +140,12 @@ Commandes : `mca-platform platform production` puis `mca-platform projects test-
 | `mca-platform platform diagnose` | **6,10 s** `[Mesuré]` | Correct |
 | `mca-platform setup --check` | **2,62 s** `[Mesuré]` | Rapide |
 | `mca-platform offline-images --check` | **2,67 s** `[Mesuré]` | Rapide (1 passe SHA-256) |
-| `mca-platform platform stop` / `start` | **`~1,5 à 3 min` par arrêt/démarrage** `[Estimé]` | Arrêt propre séquentiel de 7 services + `TrimClusterNodes` (`kubectl debug` ×2) ; au redémarrage, attente séquentielle dominée par **SonarQube (81 s `Ready` `[Mesuré]` + attente API)** |
-| `mca-platform platform stop-and-reset` | **`~3 à 5 min`** `[Estimé]` (le message CLI annonce « environ 2 min » hors arrêt VM) | Supprime/recrée `demo-app`, nettoie SonarQube, réinitialise `infra-gitops` / `apps-gitops`, rejoue un **`day0 --verify` complet (~71 s `[Mesuré]`)** et `TrimClusterNodes` |
+| `mca-platform platform stop` / `start` | **`~1,5 à 3 min` par arrêt/démarrage** `[Estimé]` | Arrêt propre séquentiel de 7 services + arrêt VM ; au redémarrage, attente séquentielle dominée par **SonarQube (81 s `Ready` `[Mesuré]` + attente API)** |
+| `mca-platform reset reset` / `platform stop-and-reset` | **`~1,5 à 4 min`** `[Estimé]` (le message CLI annonce « environ 2 min » hors arrêt VM) | `runInternalStopResetBody` (`internal_reset.go:692-819`) exécute tout en série : suppression/recréation de `demo-app` + appel complet `day0 --add-project demo-app`, recréation séquentielle de `infra-gitops` / `apps-gitops` / `platform-values` s'ils ont de l'historique, purge SonarQube, vérifications séquentielles `recetteVerifierVierge`, suppression séquentielle des preuves/comptes, levée des pannes (`kubectl` en série), puis `RunTrimNodes` (`kubectl debug` sur les 2 nœuds, sauf sur `stop-and-reset` qui enchaîne ensuite l'arrêt complet des services et des VM) |
 
 ### 2.6 Parcours P6 — Installation complète (`offline-images` + `day0` + `--finalize`)
 
-- `mca-platform offline-images` complet : construit et exporte 25 archives (5,8 Go dont 2,315 Go d'images UI inutilisées par défaut et 1,115 Go de SonarQube) `[Estimé : 8 à 15 min selon réseau/cache]`.
+- `mca-platform offline-images` complet : construit et exporte 25 archives (5,8 Go dont 2,315 Go d'images UI et 1,115 Go de SonarQube) `[Estimé : 8 à 15 min selon réseau/cache]`.
 - `mca-platform day0` : création des 2 VM, injection des 25 images (5,8 Go), déploiement Helm Forgejo / Argo CD / Woodpecker / SonarQube + attente `waitForSonarQubeReady` (81 s+ `[Mesuré]`), configuration des comptes, `day0 --verify` (70,7 s `[Mesuré]`) `[Estimé : 6 à 10 min]` + étape manuelle OAuth2/jeton Woodpecker (`--finalize`).
 
 ---

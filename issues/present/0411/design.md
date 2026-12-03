@@ -12,42 +12,33 @@ En cohérence avec `docs/vision.md` et la règle n° 4 (MCA est une preuve de co
 2. **Pipeline central imposé et signé par le contrôleur** : impossible pour une PR applicative de contourner les garde-fous (`mca-ci-step`, protection de branche `main` avec statut `mca/validated`).
 3. **Porte sécurité dépendances (OSV)** : blocage des CVE connues, priorité `security-first`, exception administrateur (`allowed_vulnerabilities`) et traçabilité de la dette.
 4. **Tests applicatifs + réparation automatique par IA locale (OpenHands + oMLX)** : diagnostic déterministe, périmètre modifiable borné, rejeu local dans le worker, escalade au plafond de tentatives.
-5. **Contrôle statique de code sur PR** (à arbitrer : maintenu via SonarQube, remplacé par un analyseur CLI léger ou rendu optionnel) : capacité à démontrer qu'un bug ou une faille de code est bloqué sur PR et réparable par l'IA.
+5. **Contrôle statique de code sur PR** (en attente de l'étude de marché demandée par l'utilisateur) : capacité à démontrer qu'un bug ou une faille de code est bloqué sur PR et réparable par l'IA, idéalement en module activable/désactivable sans coût en performance au repos.
 6. **Immuabilité et GitOps complet** : image construite par Kaniko (digest immuable), préproduction Argo CD vérifiée, fusion fast-forward par `mca-controller`, promotion du **même digest** en production, et retour arrière automatique si la prod ne démarre pas.
 7. **Exploitation GitOps** : dépôt `infra-gitops` contrôlé, isolation réseau des workers (`NetworkPolicy`) et contrôle préflight (`--verify`).
 
 ---
 
-## 2. Comparatif détaillé du cas n° 1 : SonarQube face aux alternatives plus légères
+## 2. Premier aperçu du cas n° 1 : SonarQube face aux alternatives plus légères
 
-### 2.1 Les 4 options étudiées
+> Ce comparatif initial sert de base de départ ; suite à la demande de l'utilisateur du 2026-12-03, une **étude de marché approfondie** (publiée dans `docs/`) précédera tout choix d'outil ou d'architecture modulaire, après cadrage commun de son périmètre (questions 6 à 8 ci-dessous).
+
+### 2.1 Les 4 orientations initialement identifiées
 
 - **Option S1 — Maintenir SonarQube tel quel** : statu quo (serveur SonarQube + PostgreSQL + `sonar-scanner` + porte `MCA` à 2 règles + UI couverture).
-- **Option S2 — Rendre SonarQube optionnel (non déployé par défaut)** : ne déployer `sonarqube-app` / `sonarqube-resources` et ne cacher ses 4 images que si un projet active `quality.sonar.enabled: true` (ou profil explicite `--with-sonar`). Sur la démo par défaut, `quality.sonar.enabled: false`.
-- **Option S3 — Remplacer SonarQube par une analyse statique CLI légère en étape CI** : exécuter un analyseur embarqué directement dans une étape Woodpecker (sans serveur ni base de données), produisant un rapport JSON normalisé (`règle, fichier, ligne, sévérité, message` + résumé couverture `lcov`) lu par `mca-ci-step quality-gate` → `mca-controller`.
-  - Candidats CLI adaptés à Node.js (et extensibles multi-langages pour MCA-160) :
-    - **S3a — Semgrep CE (Open Source)** : analyseur SAST + détection de bugs multi-langages (JS/TS, Go, Python, Java, Dockerfile…), sortie JSON native, règles locales hors ligne, **1 seul outil pour tous les futurs profils MCA-160**, ~150–250 Mo d'image, 2 à 5 s d'exécution sur `demo-app`.
-    - **S3b — Outils natifs par écosystème** : pour Node.js **ESLint** (ou **Oxlint** / **Biome**, binaire natif < 30 Mo, < 0,2 s !) + plugin sécurité (`eslint-plugin-security`), et pour Go `golangci-lint` / `govulncheck`. Très léger (< 50 Mo) et rapide (< 2 s), mais une configuration par langage à maintenir.
-    - **Couverture de tests (MCA-156)** : `node --test --experimental-test-coverage` produit déjà `lcov.info` et le pourcentage sur stdout ; au lieu d'une UI SonarQube à 2,9 Gio de RAM, `mca-ci-step` parse `lcov.info` (quelques lignes de Go) et publie le taux de couverture dans le **commentaire PR Forgejo** et les artefacts de preuve (ou un badge/statut dans Forgejo).
-- **Option S4 — Retirer complètement la porte d'analyse statique du PoC** : conserver OSV + tests unitaires/non-régression + préproduction + promotion/rollback, et supprimer les 736 références Sonar.
+- **Option S2 — Rendre SonarQube optionnel (non déployé par défaut)** : ne déployer `sonarqube-app` / `sonarqube-resources` que lorsqu'il est activé (par exemple depuis la console), sans coût en RAM ni en temps de démarrage quand il est désactivé.
+- **Option S3 — Remplacer SonarQube par une analyse statique CLI légère en étape CI** : exécuter un analyseur embarqué directement dans une étape Woodpecker (sans serveur ni base de données), rejouable localement par le worker IA, produisant un rapport JSON normalisé lu par `mca-ci-step quality-gate` → `mca-controller` (candidats à comparer dans l'étude de marché : Semgrep CE, Oxlint/ESLint/Biome, Trivy/Checkov, etc.).
+- **Option S4 — Retirer complètement la porte d'analyse statique du PoC** : conserver OSV + tests unitaires/non-régression + préproduction + promotion/rollback.
 
-### 2.2 Tableau comparatif
+### 2.2 Tableau comparatif préliminaire
 
-| Critère | S1 : Garder SonarQube | S2 : SonarQube optionnel (off par défaut) | S3 : Analyse statique CLI légère (ex. Semgrep CE ou ESLint/Oxlint) | S4 : Retirer la porte statique |
+| Critère | S1 : Garder SonarQube | S2 : SonarQube activable à la demande | S3 : Analyse statique CLI légère (ex. Semgrep CE ou autre selon étude) | S4 : Retirer la porte statique |
 |---|---|---|---|---|
-| **Contrôles utiles sur PR** | Bugs + vulnérabilités bloquants ; smells/hotspots informatifs | Aucun par défaut (actif si réactivé) | **Bugs + vulnérabilités bloquants** (règles équivalentes ou meilleures en SAST) ; avertissements informatifs | Aucun contrôle statique de code (OSV + tests uniquement) |
-| **Restitution des résultats** | Commentaire PR + tableau de bord Web SonarQube + couverture `main` | Commentaire PR sans bloc qualité ; pas d'UI Sonar par défaut | **Commentaire PR enrichi** (liste défauts + taux couverture `lcov` + évolution), artefacts de preuve et issue `dette de sécurité` conservés ; pas d'UI Web dédiée | Commentaire PR simplifié ; couverture absente ou affichée via `tests` |
-| **Effet sur la réparation par IA** | **Aveugle** : le worker IA ne peut pas lancer SonarQube en local (`common.go:424`), doit attendre un cycle CI complet pour vérifier son patch | Réparation qualité désactivée par défaut | **Nette amélioration** : le binaire CLI peut être embarqué dans `mca-worker-repair` → **l'agent IA rejoue l'analyseur localement** avant de soumettre le diff, comme il le fait pour `npm test` ! | Perte du scénario de démonstration « réparation IA d'une faille statique » |
-| **Gain RAM cluster `[Mesuré/Estimé]`** | 0 (garde **2 897 MiB = 81,3 %**) | **-2 897 MiB (-81,3 %)** par défaut | **-2 897 MiB (-81,3 %)** permanent (0 pod permanent, 0 BDD) | **-2 897 MiB (-81,3 %)** permanent |
-| **Gain disque `.local/offline-images/`** | 0 (garde **1,115 Go**) | **-1,115 Go (-19 %)** par défaut | **-0,9 à -1,05 Go** (image CLI 30 à 200 Mo vs 1,115 Go) | **-1,115 Go (-19 %)** |
-| **Gain démarrage / arrêt / reset** | 0 (garde **81 s** boot pod `[Mesuré]`) | **-80 à -120 s** par boot/install/reset | **-80 à -120 s** par boot/install/reset | **-80 à -120 s** par boot/install/reset |
-| **Gain durée pipeline PR** | 0 (garde `sonar-scan` + polling CE : ~25–60 s `[Estimé]`) | **-25 à -60 s** par PR + suppression `coverage-main`/`sonar-main` | **-20 à -50 s** par PR (analyse CLI en **1 à 5 s** dans l'étape `tests` ou dédiée, 0 polling CE) | **-25 à -60 s** par PR + suppression `coverage-main`/`sonar-main` |
-| **Simplicité code (736 refs / 79 fichiers)** | 0 (tout conservé) | **Négatif à court terme** (ajoute des `if` partout tout en gardant les 736 refs) | **Très positif** : supprime PostgreSQL, 2 apps Argo CD, Job `mca-sonar-gate`, `sonar-token.txt`, `values-sonarqube.yaml`, API CE polling | **Maximal** : suppression nette de tout le sous-système |
-| **Compatibilité multi-langages (MCA-160)** | Bonne (natif Sonar) | Bonne si réactivé | **Excellente** avec Semgrep CE (un seul contrat JSON multi-langages) ; moyenne avec outils par langage | Sans objet |
-| **Effort d'implémentation** | Nul | **Faible** (conditionner Helm/Argo CD, `offline-images`, `platform stop/start`, `day0`) | **Moyen** (remplacer le backend `quality-gate` du contrôleur/cistep + image CLI + nettoyer les 79 fichiers) | **Faible à moyen** (nettoyage propre des 79 fichiers et tests) |
-| **Réversibilité** | Immédiate | **Immédiate** (1 drapeau de config) | **Bonne** (contrat `quality-gate` reste abstrait côté contrôleur : on peut brancher un autre backend) | **Moyenne** (réintroduction depuis l'historique git) |
-
-**Synthèse SonarQube** : garder un serveur Java + PostgreSQL de **2,9 Gio de RAM** et **81 s de démarrage** uniquement pour vérifier `bugs == 0`, `vulnerabilities == 0` et afficher un pourcentage `lcov` est disproportionné pour un PoC d'itération rapide. **L'option S3 (analyse statique CLI légère — Semgrep CE ou Oxlint/ESLint)** offre le meilleur équilibre : elle libère **81 % de la RAM cluster**, supprime **~1 Go** d'images et **> 80 s** au démarrage, **préserve la démonstration MCO/MCS complète** (blocage PR + réparation IA + couverture en commentaire PR) et **améliore même la boucle IA** en rendant l'analyse rejouable localement dans le worker. **L'option S2** est une alternative ultra-rapide si l'on veut garder l'option SonarQube activable à la demande, mais elle laisse le poids de maintenance des 79 fichiers.
+| **Contrôles utiles sur PR** | Bugs + vulnérabilités bloquants ; smells/hotspots informatifs | Identiques quand activé ; inactif sinon | **Bugs + vulnérabilités bloquants** ; avertissements informatifs | Aucun contrôle statique de code (OSV + tests uniquement) |
+| **Restitution des résultats** | Commentaire PR + tableau de bord Web SonarQube + couverture `main` | Tableau de bord disponible uniquement quand activé | **Commentaire PR enrichi** (défauts + couverture selon étude), artefacts de preuve et issue `dette de sécurité` | Commentaire PR simplifié |
+| **Effet sur la réparation par IA** | **Aveugle** : le worker IA ne peut pas lancer SonarQube en local (`common.go:424`), doit attendre un cycle CI complet | Identique quand activé | **Rejouable localement dans le worker IA** avant de soumettre le diff | Perte du scénario « réparation IA d'une faille statique » |
+| **RAM cluster au repos** | Garde **2 897 MiB (81,3 %)** | **0 MiB** tant que désactivé | **0 MiB permanent** (0 pod permanent, 0 BDD) | **0 MiB permanent** |
+| **Démarrage / arrêt / reset** | Garde **81 s** de démarrage pod `[Mesuré]` | **0 s** tant que désactivé | Suppression permanente du délai SonarQube | Suppression permanente |
+| **Complexité code (736 refs / 79 fichiers)** | Tout conservé | Conserve les 79 fichiers + conditionnement | Nettoyage important du socle | Suppression maximale |
 
 ---
 
@@ -55,60 +46,61 @@ En cohérence avec `docs/vision.md` et la règle n° 4 (MCA est une preuve de co
 
 ### Axe A — Validation Go locale (`mca-check` et tests unitaires)
 
-| # | Piste | Gain attendu | Effort | Effet sur les tests | Réversibilité |
+| # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
-| **A1** | **Accélérer `internal/platform/ops` (98,8 % du temps de `go test`)** : injecter une interface `Runner` (comme `day0`) au lieu de muter `PATH` via `t.Setenv` + scripts `/bin/sh` sur disque, et activer `t.Parallel()` | **`mca-check --all` de ~145 s → ~25–30 s (gain ×5 `[Estimé sur mesure 20,7 s de day0]`)** | Moyen (refacto tests `ops`) | **Aucun retrait de couverture** : mêmes scénarios exécutés en mémoire en parallèle | Totale |
-| **A2** | **Exploiter `mca-check --only` (mode incrémental auto déjà codé)** dans les procédures quotidiennes (en gardant `--all` avant fusion) | Validation pendant le dev : **0,16 s à ~5 s** `[Mesuré]` au lieu de 145 s | Très faible (doc / habitude / éventuellement drapeau `--fast` explicite) | Aucun (le contrôle complet reste exigé avant fusion) | Totale |
+| **A1** | **Accélérer `internal/platform/ops` (98,8 % du temps de `go test`)** : injecter une interface `Runner` (comme `day0`) au lieu de muter `PATH` via `t.Setenv` + scripts `/bin/sh` sur disque, et activer `t.Parallel()` | Réduction majeure du temps de `mca-check --all` (aujourd'hui ~135–151 s, dont 142,75 s dans ce seul paquet) | Moyen (refacto tests `ops`) | **Aucun retrait de couverture** : mêmes scénarios exécutés en mémoire en parallèle | Totale |
+| **A2** | **Exploiter `mca-check --only` (mode incrémental auto déjà codé)** dans les procédures quotidiennes (en gardant `--all` avant fusion) | Validation ciblée pendant le dev très rapide (`0,16 s` à quelques secondes `[Mesuré]`) | Très faible | Aucun (le contrôle complet reste exigé avant fusion) | Totale |
 
 ### Axe B — Cycle court de développement et redéploiement (`mca-build`, `offline-images`, `day0`)
 
-| # | Piste | Gain attendu | Effort | Effet sur les tests | Réversibilité |
+| # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
-| **B1** | **Corriger le cycle court et créer une commande unique de boucle dev** (ex. `mca-platform dev reload --role controller\|ci-tools\|repair-node\|renovate`) : compile **1 seule cible (`linux/arm64`)**, construit **1 seule image**, la charge dans `kiac`, **met à jour le tag/image sur le cluster et redémarre le pod** (sans détruire/recréer `infra-gitops` dans Forgejo !), et supporte tous les rôles Go | Cycle modif Go → pod actif : **de ~4–6 min (5–6 commandes) → ~20–30 s (1 commande)** `[Estimé sur 7,6 s build + 2 s pod Ready]` ; débloque le cycle court pour `ci-tools`, `repair-node`, `renovate` | Moyen | **Énorme gain de vitesse d'itération** ; laisse l'alignement `infra-gitops` propre pour la validation finale (ou met à jour `values-published.yaml` par simple commit Git sans recréer le dépôt) | Totale (outil de dev) |
-| **B2** | **Supprimer les redondances de `offline-images --only` et `day0 --reload-controller`** : ne pas hacher 3 fois les 5,8 Go (17,4 Go lus !), ne mettre à jour que la ligne modifiée de `SHA256SUMS`, ne pas exécuter `container builder stop` ni `RunTrimNodes` (2 pods `kubectl debug`) à chaque reload | **-20 à -45 s par itération** ; élimine le démarrage à froid du builder Apple `container` | Faible | Aucun sur la couverture ; préserve l'intégrité du cache | Totale |
-| **B3** | **Alléger `mca-build` par défaut sur Mac** : ne compiler que les cibles utiles au poste (`darwin/arm64` + `linux/arm64`, en gardant `linux/amd64` derrière `-all-targets` pour release/Linux) et paralléliser les compilations indépendantes | **-33 % de binaires (30 au lieu de 45)** + gain ×3 à ×4 sur un rebuild complet `[Estimé]` | Faible | Aucun (`linux/amd64` reste testable à la demande) | Totale |
-| **B4** | **Accélérer `day0 --verify`** (`70,67 s` `[Mesuré]`) : (1) **paralléliser** les 3 sondes K8s indépendantes (`verify-registre` 17,9 s, `verify-isolation` 28,3 s, `verify-ia` 9,5 s) ; (2) ajouter `--quick` (saute ces 3 sondes infra invariantes lors d'itérations métier) ; (3) dans `storeMatchesArchive`, comparer le digest sans exporter 2,1 Go via `container image save` à chaque run | `--verify` complet : **70,7 s → ~32–38 s** ; `--verify --quick` : **~5–8 s** `[Estimé sur mesures jalons]` | Faible à moyen | Le mode complet garde 100 % des 25 contrôles ; `--quick` sert en boucle dev | Totale |
+| **B1** | **Corriger le cycle court et créer une commande unique de boucle dev** (tous rôles Go : `controller`, `ci-tools`, `repair-node`, `renovate`) : compile `linux/arm64` seul, construit 1 image, la charge dans `kiac`, met à jour la référence et redémarre le pod sans détruire/recréer `infra-gitops` | Remplace 5–6 commandes manuelles et corrige le défaut actuel du tag `src-<hash>` ; débloque le cycle court pour tous les composants Go | Moyen | Laisse l'alignement `infra-gitops` propre (mise à jour par simple commit Git si besoin) | Totale (outil de dev) |
+| **B2** | **Supprimer les redondances de `offline-images --only` et `day0 --reload-controller`** : ne plus hacher 3 fois tout `.local/offline-images/` (17,4 Go lus pour une image de 20 Mo), ne plus arrêter le builder Apple `container` ni lancer `RunTrimNodes` à chaque reload | Élimine des temps morts inutiles et le démarrage à froid du builder à chaque itération | Faible | Aucun sur la couverture ; préserve l'intégrité du cache | Totale |
+| **B3** | **Alléger `mca-build` par défaut sur Mac** : compiler les cibles du poste (`darwin/arm64` + `linux/arm64`, en gardant `linux/amd64` derrière `-all-targets`) et paralléliser les compilations indépendantes | Moins de binaires compilés au quotidien et reconstructions plus rapides | Faible | Aucun (`linux/amd64` reste compilable à la demande) | Totale |
+| **B4** | **Accélérer `day0 --verify`** (`70,67 s` `[Mesuré]`) : (1) **paralléliser** les 3 sondes K8s indépendantes (`verify-registre`, `verify-isolation`, `verify-ia`) ; (2) ajouter une option rapide `--quick` pour les itérations métier ; (3) dans `storeMatchesArchive`, comparer le digest sans exporter ~2,1 Go vers `/tmp` à chaque exécution | Réduction nette de la durée du `--verify` complet et vérifications d'itération beaucoup plus rapides | Faible à moyen | Le mode complet conserve 100 % des contrôles | Totale |
 
-### Axe C — Empreinte plateforme inutile ou optionnelle
+### Axe C — Empreinte plateforme inutile ou allégeable
 
-| # | Piste | Gain attendu | Effort | Effet sur les tests | Réversibilité |
+| # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
-| **C1** | **Ne pas construire/cacher `mca-worker-ui` + `playwright` quand aucun projet n'utilise `ui:`** (`uiRunnerWanted` dans `offline.go` aligné sur `config/projects.yaml`, avec option `--with-ui` pour forcer) | **-2,315 Go (-40 % de `.local/offline-images/` `[Mesuré]`)**, gain majeur sur `offline-images`, `day0` (injection VM) et `storeMatchesArchive` | Très faible | Aucun sur `demo-app` par défaut (`ui:` déjà commenté) ; réactivable dès qu'un test UI est lancé | Immédiate |
-| **C2** | **Supprimer l'agent Woodpecker générique redondant (`woodpecker/woodpecker-agent-0`) et le PVC orphelin `woodpecker/maven-cache` (5 Gi `Pending`)** | -1 pod, -1 PVC bloqué en `Pending`, -1 service dans `servicesStopOrder` (arrêt/démarrage plus simple et plus propre) | Très faible | Aucun (tous les pipelines MCA tournent sur `mca-ci/woodpecker-mca-agent-0`) | Totale |
-| **C3** | **Désactiver `argocd-dex-server` et `argocd-notifications-controller`** dans `RenderArgoCDValues()` (`dex.enabled: false`, `notifications.enabled: false`) | -2 pods permanents, **-44 MiB RAM**, **-30 Mo** d'image (`dex`), démarrage Argo CD plus léger | Très faible (2 lignes Helm) | Aucun (ni Dex ni notifications utilisés par MCA) | Immédiate |
-| **C4** | **Ne pas injecter dans le cluster ni dupliquer les images de base de build** (`renovate:44.264.1` 415 Mo, `python:3.12-bookworm` 354 Mo, `playwright` 915 Mo) une fois les images dérivées construites | **-769 Mo à -1,68 Go** d'archives/injection cluster `[Mesuré]` (selon C1) | Faible | Aucun à l'exécution cluster (seules les images `local/mca-*` tournent) ; conserver un cache de build local séparé si besoin hors ligne | Totale |
-| **C5** | **Nettoyer `.local/test-tmp/`** (et purger automatiquement les répertoires temporaires obsolètes comme `mca-256-go-build`) | **-3,6 Go** immédiats sur le disque local `[Mesuré]` | Trivial | Aucun | Immédiate |
+| **C1** | **Alléger l'image navigateur `local/mca-worker-ui`** (aujourd'hui 1,4 Go + base 915 Mo = 2,315 Go, 0 RAM au repos) : partir d'une base légère avec **un seul Chromium** aligné (au lieu de l'image Microsoft contenant Chromium + Firefox + WebKit **plus** un 2e Chromium réinstallé pour `@playwright/mcp`), ou rendre son chargement optionnel (à trancher en question 3) | Réduction importante de la taille de l'image, du temps de build et du chargement dans les VM, sans perte fonctionnelle | Faible à moyen | Aucun retrait de capacité UI | Totale |
+| **C2** | **Supprimer l'agent Woodpecker générique redondant (`woodpecker/woodpecker-agent-0`) et le PVC orphelin `woodpecker/maven-cache` (5 Gi `Pending`)** | -1 pod, -1 PVC bloqué en `Pending`, arrêt/démarrage plus propre | Très faible | Aucun (tous les pipelines MCA tournent sur `mca-ci/woodpecker-mca-agent-0`) | Totale |
+| **C3** | **Désactiver `argocd-dex-server` et `argocd-notifications-controller`** dans `RenderArgoCDValues()` | -2 pods permanents, -44 MiB RAM, -30 Mo d'image | Très faible | Aucun (ni Dex ni notifications utilisés par MCA) | Immédiate |
+| **C4** | **Ne pas injecter dans le cluster les images de base de build** (`renovate`, `python`, base navigateur) qui ne tournent jamais telles quelles | Moins de données injectées dans les VM au Day-0 | Faible | Aucun à l'exécution cluster | Totale |
+| **C5** | **Nettoyer `.local/test-tmp/`** (et purger automatiquement les répertoires temporaires obsolètes comme `mca-256-go-build`, 3,6 Go) | Récupération immédiate de 3,6 Go sur le disque local | Trivial | Aucun | Immédiate |
 
-### Axe D — Chaîne CI, latences de scrutation et ergonomie des tests end-to-end
+### Axe D — Chaîne CI, remise à zéro et ergonomie des tests end-to-end
 
-| # | Piste | Gain attendu | Effort | Effet sur les tests | Réversibilité |
+| # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
-| **D1** | **Ajouter `--watch` à `mca-platform projects test-pr`** : suivre automatiquement le pipeline Woodpecker, les étapes, les éventuelles réparations IA et afficher le verdict final avec durée totale et code retour | **Supprime les allers-retours manuels** (Forgejo + Woodpecker + `kubectl logs`) ; rend les essais réels reproductibles et mesurables en 1 commande | Faible à moyen | Améliore fortement l'ergonomie et la traçabilité des tests E2E | Totale |
-| **D2** | **Réduire le nombre d'étapes (pods) dans le pipeline Woodpecker** (`code/internal/core/pipelines.go`) : ex. fusionner `osv-scan` + `security-gate` (ou `tests` + analyse statique CLI S3) et éviter de relancer `npm ci` dans un pipeline `main` secondaire si non requis | **-3 à -5 créations de pods K8s par PR** (**-20 à -45 s par PR** `[Estimé]`) ; moins de pression I/O sur `local-path` | Moyen | Conserve tous les verdicts et preuves ; réduit le bruit de logs | Totale |
-| **D3** | **Raccourcir les périodes de scrutation en mode banc de test** (`CONTROLLER_POLL_SECONDS` 60 s → 15 s, Argo CD ApplicationSet `requeueAfterSeconds` 30 s → 10 s, `timeout.reconciliation` 60 s → 30 s) | **-20 à -60 s de temps mort** sur détection PR, préproduction et promotion prod `[Estimé]` | Très faible (réglages `config/mca.env` et templates) | Accélère tous les tests E2E (légère hausse CPU négligeable sur MacStudio2 : < 1 %) | Immédiate |
-| **D4** | **Ajouter une remise à zéro rapide de recette (`reset --fast`)** : remet à zéro `demo-app` (PR, branches, préprod, état contrôleur) **sans** recréer `infra-gitops` ni rejouer le `day0 --verify` complet ni `TrimClusterNodes` | Remise à zéro entre 2 scénarios : **de ~3–5 min → ~15–30 s** `[Estimé]` | Moyen | Idéal pour enchaîner plusieurs tests MCO/MCS ; `stop-and-reset` complet reste disponible | Totale |
+| **D1** | **Ajouter `--watch` à `mca-platform projects test-pr`** : suivre automatiquement le pipeline, les éventuelles réparations IA et afficher le verdict final avec durée mesurée | Supprime les allers-retours manuels entre Forgejo, Woodpecker et `kubectl` | Faible à moyen | Améliore nettement la reproductibilité et la lisibilité des essais réels | Totale |
+| **D2** | **Réduire le nombre d'étapes (pods) dans le pipeline Woodpecker** (`code/internal/core/pipelines.go`) et éviter les relances redondantes sur `main` | Moins de créations de pods K8s par PR et moins d'I/O sur `local-path` | Moyen | Conserve tous les verdicts et preuves | Totale |
+| **D3** | **Raccourcir les périodes de scrutation en mode banc de test** (`CONTROLLER_POLL_SECONDS`, Argo CD `requeueAfterSeconds`, `timeout.reconciliation`) | Réduit les temps morts sur la détection PR, la préproduction et la promotion prod | Très faible | Accélère tous les essais E2E | Immédiate |
+| **D4** | **Accélérer directement l'unique remise à zéro (`mca-platform reset reset` / `stop-and-reset`)** plutôt que créer un second mode : mesurer jalon par jalon, paralléliser les appels indépendants (purges, vérifications `recetteVerifierVierge`, levée de pannes), éviter `RunTrimNodes` (`kubectl debug` ×2) à chaque passage et alléger le réenregistrement `demo-app` | Remise à zéro nettement plus rapide sans multiplier les commandes ni affaiblir les garanties d'historiques vierges (R15) | Moyen | Conserve un seul geste fiable et conforme à R15 | Totale |
 
 ---
 
-## 4. Critères mesurables de vérification des gains
+## 4. Critères mesurables de vérification des gains (comparaison avant / après)
 
-Pour valider concrètement les simplifications qui seront retenues, chaque indicateur ci-dessous sera comparé à la référence mesurée le 2026-12-03 (`commit 7f21cdb`) :
+Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffré arbitraire n'est imposé a priori : chaque chantier retenu sera évalué factuellement en comparant les mesures **après** à la référence mesurée le 2026-12-03 (`commit 7f21cdb`) avec les mêmes commandes :
 
-| Indicateur | Référence actuelle (`7f21cdb`) | Cible visée (si les lots prioritaires sont retenus) | Commande de mesure |
-|---|---|---|---|
-| **RAM pods cluster au repos** | **3 564 MiB** `[Mesuré]` | **≤ 700 MiB** (-80 %, sans SonarQube ni pods inutiles) | `kubectl top pods -A` |
-| **Taille `.local/offline-images/`** | **5,8 Go** `[Mesuré]` | **≤ 1,8 Go** (-70 %, sans UI par défaut, sans Sonar, sans bases dupliquées) | `du -sh .local/offline-images` |
-| **Démarrage service le plus lent (`PodScheduled → Ready`)** | **81 s** (SonarQube) `[Mesuré]` | **≤ 15 s** (Forgejo) | Horodatages conditions pods K8s |
-| **Durée `mca-check --all`** | **135–151 s** `[Mesuré]` | **≤ 30 s** (gain ×5 via `internal/platform/ops`) | Chrono `mca-check --all` |
-| **Durée `day0 --verify`** | **70,7 s** `[Mesuré]` | **≤ 35 s** (complet parallèle) / **≤ 10 s** (`--quick`) | Chrono `mca-platform day0 --verify` |
-| **Cycle modif Go (`mca-controller` ou `cistep`/`worker`) → actif sur cluster** | **~4–6 min, 5–6 commandes** `[Estimé]` | **≤ 30 s, 1 commande** | Chrono commande de reload dev |
-| **Verdict PR nominale `demo-app`** | **~2,5–5 min** + suivi manuel `[Estimé]` | **≤ 90 s** en 1 commande (`test-pr --watch`) | Chrono `mca-platform projects test-pr --watch` |
+| Indicateur | Référence mesurée (`7f21cdb`) | Commande de mesure |
+|---|---|---|
+| **RAM pods cluster au repos** | **3 564 MiB** `[Mesuré]` (dont SonarQube + PG : 2 897 MiB) | `kubectl top pods -A` |
+| **Taille `.local/offline-images/`** | **5,8 Go** `[Mesuré]` (dont UI : 2,315 Go, Sonar : 1,115 Go) | `du -sh .local/offline-images` |
+| **Démarrage service le plus lent (`PodScheduled → Ready`)** | **81 s** (SonarQube) ; autres services ≤ **15 s** `[Mesuré]` | Horodatages conditions pods K8s |
+| **Durée `mca-check --all`** | **135–151 s** `[Mesuré]` (dont `internal/platform/ops` : 142,75 s) | Chrono `mca-check --all` |
+| **Durée `day0 --verify`** | **70,67 s** `[Mesuré]` | Chrono `MCA_JALONS=1 mca-platform day0 --verify` |
+| **Cycle modif Go → actif sur cluster** | **5–6 commandes manuelles** (à chronométrer de bout en bout) | Chrono commande de cycle court |
+| **Durée `mca-platform reset reset`** | À mesurer jalon par jalon avant optimisation | Chrono `MCA_JALONS=1 mca-platform reset reset` |
+| **Verdict PR nominale `demo-app`** | À mesurer avant/après en réel | Chrono `mca-platform projects test-pr --watch` |
 
 ---
 
-## 5. Dossier d'arbitrage (présentation fonctionnelle et questions numérotées)
+## 5. DossierÉtat des (présentationarbitrages fonctionnelleet etcadrage de questions numérotées)étude de marché
 
-### 5.1 Présentation fonctionnelle
+###### 5.1 Décisions déjà prises et 5.1 Présentationcours(suivi2026-12-03)
 
 1. **De quoi parle-t-on fonctionnellement ?**
    Du confort, du poids et de la vitesse quotidienne pour faire évoluer et tester MCA : démarrer ou réinitialiser la plateforme locale, modifier un composant de MCA et voir la modification tourner sur le cluster, lancer les tests automatiques du dépôt, puis ouvrir une demande de fusion de démonstration (PR) et observer son verdict jusqu'à la production.
@@ -266,3 +258,152 @@ Pour valider concrètement les simplifications qui seront retenues, chaque indic
 - **Si l'utilisateur ne décide pas** : aucune nouvelle issue n'est créée ; MCA-411 reste ouvert sur sa 5e case en attente de vos réponses.
 - **Recommandation** : **`5.1`**, en commençant par le lot 1 (tests locaux ×5 + cycle court 30 s) afin que les lots 2 et 3 bénéficient déjà de ces gains pendant leur développement.
 - **Tâches bloquées / qui peuvent avancer** : bloque l'ouverture de la phase de planification (`plan.md` + `supervision.md`) sur les lots retenus.
+- **Pas d'objectifs chiffrés arbitraires** : acté — on compare factuellement avant/après sur les indicateurs de la section 4.
+- **Question 5 — Découpage en tickets** : **tranchée (`5.2`)** — tout reste dans MCA-411, aucune nouvelle issue créée.
+- **Questions 1 et 2 — Sort de SonarQube et restitution de la couverture** : **suspendues en attente d'une étude de marché publiée dans `docs/`**, avec intérêt exprimé pour un **module activable/désactivable via la console** sans impact sur les performances quand il est inactif (uniquement un peu d'espace disque). Le périmètre de cette étude fait l'objet des **questions 6, 7 et 8** ci-dessous.
+- **Questions 3 et 4** : mises à jour ci-dessous suite aux constats précis dans le code (`Dockerfile` navigateur et fonctionnement réel de la remise à zéro).
+
+---
+
+### Question 3 (mise à jour) — Que faire de l'image navigateur des tests d'interface (2,3 Go) ?
+
+- **Situation actuelle** : au repos, l'image navigateur consomme **0 Mo de RAM** (c'est uniquement un Job éphémère qui tourne quand un projet active les tests d'interface). Aujourd'hui, elle pèse **2,3 Go sur le disque** (1,4 Go pour `local/mca-worker-ui` + 915 Mo pour sa base), et elle ralentit aujourd'hui `day0 --verify` uniquement parce qu'une vérification actuelle exporte inutilement 1,4 Go vers `/tmp` à chaque contrôle (défaut corrigé par B4).
+  *Détails techniques pour l'agent* : `code/cmd/mca-worker-ui/Dockerfile` part de `mcr.microsoft.com/playwright:v1.64.0-noble` (915 Mo, qui embarque Chromium + Firefox + WebKit + Ubuntu Noble) **et** réinstalle en plus un **second Chromium** (`PLAYWRIGHT_SKIP_BROWSER_GC=1 ... install chromium`) pour `@playwright/mcp` ; `verify_images.go:145` exporte l'image vers `/tmp` à chaque `day0 --verify`. Règle R4 (`docs/manuals/administrator/business-rules.md`) et décision 14.2 de MCA-408 (MCA-410) gardent l'image livrée par défaut.
+- **Pourquoi c'est à l'utilisateur de décider** : arbitrer entre alléger l'image tout en la gardant prête par défaut (conformément à R4), ne la charger qu'à la demande (changement de R4), ou ne pas y toucher.
+- **Options réalistes** :
+  - **`3.3` (Recommandée) — Garder l'image navigateur préparée par défaut (R4 intacte), mais la reconstruire beaucoup plus légère** (base légère + **un seul Chromium** partagé, sans Firefox, sans WebKit ni doublon)
+    - *Ce qui se passe* : on supprime Firefox, WebKit et le second Chromium en double ; l'image reste construite et chargée par défaut, prête dès qu'une PR GitOps active les tests d'interface.
+    - *Pour les développeurs* : image nettement plus légère et rapide à construire/injecter ; zéro impact RAM au repos ; zéro manipulation en plus pour lancer MCA-410.
+    - *Pour l'administrateur* : règle R4 préservée à l'identique (activation par simple PR GitOps).
+    - *Pour les applications qui passent dans la chaîne* : fonctionnement identique des tests Playwright + inspection IA (Chromium seul est utilisé).
+    - *Coût et réversibilité* : effort faible à moyen (adapter le `Dockerfile` et vérifier `mca-browser-check.js`) ; réversibilité totale.
+  - **`3.1` — Ne construire et charger l'image navigateur qu'à la demande** (option explicite ou dès qu'un projet active les tests d'interface)
+    - *Ce qui se passe* : retrait complet par défaut du cache et du cluster ; demande un chargement préalable avant la première PR GitOps activant les tests d'interface (revient sur R4 et 14.2 de MCA-408).
+    - *Pour les développeurs* : zéro coût disque tant qu'on ne teste pas l'interface, mais une étape en plus le jour où on active les tests UI.
+    - *Pour l'administrateur* : modifie R4.
+    - *Pour les applications* : identique une fois chargée.
+    - *Coût et réversibilité* : effort très faible ; réversibilité immédiate.
+  - **`3.2` — Ne pas toucher à l'image navigateur** (garder les 2,3 Go tels quels, en corrigeant uniquement l'export inutile dans `day0 --verify` via B4)
+    - *Ce qui se passe* : statu quo sur le disque, plus d'impact sur `day0 --verify`.
+    - *Pour les développeurs / administrateur / applications* : aucun changement, mais on garde ~2,3 Go dont 2 navigateurs inutilisés (Firefox/WebKit) et un Chromium en double.
+    - *Coût et réversibilité* : effort nul ; réversibilité immédiate.
+- **Si l'utilisateur ne décide pas** : statu quo (`3.2`).
+- **Recommandation** : **`3.3`**, qui répond à votre remarque (un navigateur plus léger sans remettre en cause R4).
+- **Tâches bloquées / qui peuvent avancer** : indépendante de l'étude de marché et des autres lots.
+
+---
+
+### Question 4 (mise à jour) — Remise à zéro : optimiser l'unique remise à zéro plutôt que créer un second mode ?
+
+- **Situation actuelle** : pourquoi la remise à zéro actuelle (`mca-platform reset reset` et `platform stop-and-reset`) est lente ? Parce qu'elle exécute toutes ses étapes **une par une en série** : suppression/recréation de `demo-app` suivie d'un appel complet `day0 --add-project demo-app`, destruction/recréation séquentielle des dépôts d'infra/GitOps dès qu'ils ont de l'historique, purge SonarQube, vérifications séquentielles de propreté, suppression des preuves/comptes en série, appels `kubectl` séquentiels pour les pannes, puis sur `reset reset` un `fstrim` par pods `kubectl debug` sur les 2 nœuds (et sur `stop-and-reset`, en plus, l'arrêt propre séquentiel de tous les services et des 2 VM).
+  *Détails techniques pour l'agent* : `runInternalStopResetBody` dans `code/internal/platform/ops/internal_reset.go:692-819`, `demoAppANeuf` / `reregisterDemoApp` / `depotsANeufSiHistorique` / `recetteVerifierVierge` dans `internal_reset_steps.go`. Contrairement à une estimation initiale corrigée dans `research.md`, `reset reset` ne relance pas `day0 --verify` complet.
+- **Pourquoi c'est à l'utilisateur de décider** : confirmer l'orientation « un seul mode de remise à zéro, mais optimisé » plutôt que deux modes (`reset --fast` + complet).
+- **Options réalistes** :
+  - **`4.2` (Nouvelle recommandation) — Garder une seule remise à zéro et l'accélérer directement** (chronométrer chaque jalon, paralléliser les purges/vérifications/appels indépendants, sortir le `fstrim` des remises à zéro courantes, alléger le réenregistrement `demo-app`)
+    - *Ce qui se passe* : un seul geste pour le développement comme pour la recette, nettement plus rapide, qui conserve toutes les garanties d'historiques vierges (R15).
+    - *Pour les développeurs* : aucune confusion entre deux modes ; remise à zéro nettement plus fluide.
+    - *Pour l'administrateur* : surface de commandes inchangée et R15 intacte.
+    - *Pour les applications qui passent dans la chaîne* : aucun impact en production.
+    - *Coût et réversibilité* : effort moyen ; réversibilité totale.
+  - **`4.1` — Ajouter tout de même un second mode `reset --fast` réservé au développement** (qui saute la réinitialisation des dépôts GitOps et certaines vérifications)
+    - *Ce qui se passe* : deux commandes distinctes avec des garanties différentes.
+    - *Pour les développeurs* : légèrement plus rapide encore quand seul `demo-app` a bougé, mais risque d'oubli ou de confusion avant une vraie recette.
+    - *Pour l'administrateur* : une commande supplémentaire à maintenir et documenter.
+    - *Pour les applications* : aucun impact.
+    - *Coût et réversibilité* : effort moyen ; réversibilité totale.
+- **Si l'utilisateur ne décide pas** : aucune modification de la remise à zéro.
+- **Recommandation** : **`4.2`** — un seul mode propre et optimisé vaut mieux que deux modes concurrents.
+- **Tâches bloquées / qui peuvent avancer** : indépendante de l'étude de marché.
+
+---
+
+### Cadrage de l'étude de marché (publiée dans `docs/`) — Présentation fonctionnelle
+
+1. **De quoi parle-t-on fonctionnellement ?**
+   Avant de remplacer SonarQube ou de concevoir des modules activables depuis la console, rédiger et publier dans `docs/` une **étude de marché objective** comparant les solutions disponibles pour contrôler la qualité et la sécurité du code dans MCA (et afficher la couverture de tests), ainsi que la façon dont ces briques peuvent s'activer ou se désactiver à la demande.
+
+2. **Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?**
+   - **Problème E — Choisir un outil à l'intuition sans comparaison rigoureuse** : citer « Semgrep CE » comme piste ne suffit pas ; il faut comparer plusieurs candidats réels sur des critères clairs (licences, fonctionnement hors ligne / local, bruit/faux positifs, rejouabilité par l'IA, couverture de tests, empreinte RAM/disque, maturité).
+   - **Problème F — Besoin d'un périmètre clair avant d'enquêter** : une étude trop étroite peut manquer un outil clé (par exemple sur les Dockerfile/Kubernetes ou sur la couverture) ; une étude trop large risque de se disperser sur des produits cloud payants ou inadaptés à un Mac local.
+
+3. **Quel problème veut-on résoudre ?**
+   Se mettre d'accord ensemble sur le **périmètre exact** de l'étude de marché (types de contrôles, langages/contraintes, volet modularité console) afin de produire un document de référence utile, complet et directement exploitable pour trancher ensuite les questions 1 et 2.
+
+4. **Quelles sont, fonctionnellement, les réponses proposées ?**
+   Trois décisions simples pour cadrer l'étude : quels contrôles évaluer (**question 6**), quels langages et familles d'outils inclure (**question 7**), et faut-il intégrer dans cette même étude le volet « modules activables/désactivables via la console » (**question 8**).
+
+---
+
+### Question 6 — Quels contrôles doit couvrir l'étude de marché ?
+
+- **Situation actuelle** : SonarQube couvre aujourd'hui la détection statique de bugs/vulnérabilités sur PR (bloquante) et l'affichage de la couverture des tests (non bloquant). Les vulnérabilités de dépendances sont déjà couvertes à part par OSV.
+  *Détails techniques pour l'agent* : `quality-gate.yaml` (`bugs > 0`, `vulnerabilities > 0`), `lcov.info` (MCA-151 / MCA-156), OSV déjà en place via `osv-scanner` et `mca-osv-refresh`.
+- **Pourquoi c'est à l'utilisateur de décider** : définit le cahier des charges fonctionnel sur lequel tous les outils du marché seront évalués à armes égales.
+- **Options réalistes** :
+  - **`6.1` (Recommandée) — Analyse statique du code (bugs, failles de sécurité SAST, maintenabilité) + restitution de la couverture des tests**
+    - *Pour les développeurs* : compare exactement ce que SonarQube apporte aujourd'hui (y compris comment afficher la couverture sans serveur lourd).
+    - *Pour l'administrateur* : périmètre ciblé et directement comparable à l'existant.
+    - *Pour les applications* : garantit qu'on ne perd aucune capacité existante.
+    - *Coût et réversibilité* : étude ciblée, rapide à mener ; extensible ensuite.
+  - **`6.2` — Périmètre élargi : `6.1` + détection de secrets et contrôle des fichiers d'infrastructure (Dockerfile, manifestes Kubernetes/Helm)**
+    - *Pour les développeurs* : permet de voir si un outil léger peut aussi détecter en amont un secret oublié ou une mauvaise pratique Dockerfile/K8s.
+    - *Pour l'administrateur* : vision sécurité plus complète sur la chaîne conteneurs, au prix d'une étude un peu plus large.
+    - *Pour les applications* : ouvre des contrôles utiles supplémentaires sur les dépôts applicatifs.
+    - *Coût et réversibilité* : étude légèrement plus longue ; très bonne visibilité globale.
+  - **`6.3` — Analyse statique du code uniquement (bugs et failles SAST), sans la couverture de tests**
+    - *Pour les développeurs* : la question de la couverture reste traitée à part.
+    - *Pour l'administrateur* : étude plus courte mais incomplète pour trancher la question 2.
+    - *Pour les applications* : couverture hors champ de la comparaison.
+    - *Coût et réversibilité* : étude minimale ; nécessitera un second échange sur la couverture.
+- **Si l'utilisateur ne décide pas** : l'étude de marché ne peut pas démarrer.
+- **Recommandation** : **`6.1`** (ou **`6.2`** si vous voulez profiter de l'étude pour regarder aussi la détection de secrets et le scan Dockerfile/K8s).
+- **Tâches bloquées / qui peuvent avancer** : bloque la rédaction de l'étude de marché dans `docs/` et donc les questions 1 et 2.
+
+---
+
+### Question 7 — Quels langages et familles d'outils inclure dans l'étude de marché ?
+
+- **Situation actuelle** : aujourd'hui `demo-app` est en Node.js (JavaScript), la plateforme MCA elle-même est en Go, et la feuille de route prévoit l'ouverture à d'autres langages (MCA-160). Tout doit pouvoir tourner localement sur Mac Apple Silicon (souveraineté, pas d'abonnement cloud obligatoire).
+  *Détails techniques pour l'agent* : `docs/vision.md` (Mac Apple Silicon tout en local, souveraineté, multi-langages MCA-160) ; `mca-worker-repair` sur `linux/arm64`.
+- **Pourquoi c'est à l'utilisateur de décider** : détermine quels candidats entrent dans le comparatif (outils CLI multi-langages, linters natifs par langage, et/ou autres serveurs auto-hébergés avec interface web).
+- **Options réalistes** :
+  - **`7.1` (Recommandée) — Outils open source 100 % locaux, gratuits et compatibles `linux/arm64`, comparant : (a) outils CLI multi-langages (JS/TS, Go, Python, Java, Dockerfile), (b) linters/analyseurs natifs par écosystème, et (c) SonarQube CE en référence — avec critère explicite « rejouable localement par le worker IA »**
+    - *Pour les développeurs* : comparaison complète entre approche « un seul outil pour tous les langages » et approche « outil natif ultra-rapide par langage », en vérifiant que l'IA peut rejouer l'analyse avant de pousser son correctif.
+    - *Pour l'administrateur* : tous les candidats respectent la philosophie locale, gratuite et ARM64 de MCA.
+    - *Pour les applications* : prépare l'arrivée d'autres langages (MCA-160) sans enfermer MCA sur Node.js seul.
+    - *Coût et réversibilité* : étude structurée et directement alignée sur MCA ; réversibilité totale.
+  - **`7.2` — Se limiter aux outils spécialisés Node.js / JavaScript** (et Go éventuellement)
+    - *Pour les développeurs* : étude très courte centrée sur la légèreté maximale pour `demo-app`.
+    - *Pour l'administrateur* : il faudra refaire une étude le jour où un projet Python ou Java arrivera.
+    - *Pour les applications* : optimisé pour Node.js, non générique.
+    - *Coût et réversibilité* : étude plus courte ; risque de devoir réétudier plus tard.
+  - **`7.3` — Inclure en plus d'autres plateformes web auto-hébergées avec interface graphique** (en plus des CLI et de SonarQube CE)
+    - *Pour les développeurs* : vérifie s'il existe une interface web qualité plus légère que SonarQube.
+    - *Pour l'administrateur* : étude plus large, incluant des serveurs permanents alternatifs à évaluer en RAM/démarrage.
+    - *Pour les applications* : potentiellement une UI dédiée conservée si un candidat léger existe.
+    - *Coût et réversibilité* : étude un peu plus longue ; réversibilité totale.
+- **Si l'utilisateur ne décide pas** : l'étude de marché ne démarre pas.
+- **Recommandation** : **`7.1`** (ou **`7.3`** si vous tenez à vérifier s'il existe une interface web auto-hébergée nettement plus légère que SonarQube).
+- **Tâches bloquées / qui peuvent avancer** : bloque la rédaction de l'étude de marché.
+
+---
+
+### Question 8 — Faut-il intégrer dans cette même étude le volet « modules activables / désactivables via la console » ?
+
+- **Situation actuelle** : aujourd'hui, un composant déployé (comme SonarQube) reste actif en permanence sur le cluster même si aucun projet ne l'utilise ; seule une partie du pipeline peut être désactivée projet par projet dans `config/projects.yaml`.
+  *Détails techniques pour l'agent* : `quality.sonar.enabled` retire les étapes Woodpecker, mais les applications Argo CD `sonarqube-app` / `sonarqube-resources` restent actives en RAM et au démarrage ; la console TUI (`mca-console`) pilote déjà les états plateforme (`Pause`, `Production`, `Arrêtée`).
+- **Pourquoi c'est à l'utilisateur de décider** : c'est une idée d'architecture nouvelle (modularité pilotée par la console, coût zéro en RAM/démarrage quand désactivé, uniquement un peu de place disque) qui peut soit orienter directement l'étude de marché, soit être étudiée séparément ensuite.
+- **Options réalistes** :
+  - **`8.1` (Recommandée) — Oui, ajouter dans l'étude un volet dédié « modularité activable/désactivable depuis la console »**
+    - *Ce qui se passe* : pour chaque outil évalué (y compris SonarQube, les outils CLI et d'éventuels autres modules comme les tests UI), l'étude analyse comment le rendre **activable/désactivable à la demande depuis la console** avec **zéro impact sur la RAM et le temps de démarrage** lorsqu'il est éteint (uniquement de l'espace disque), tout en respectant le principe GitOps.
+    - *Pour les développeurs* : permet d'allumer un module lourd uniquement quand on veut le démontrer ou le tester, sans ralentir le travail quotidien.
+    - *Pour l'administrateur* : plateforme à la carte pilotée simplement depuis la console.
+    - *Pour les applications* : la chaîne s'adapte proprement aux modules actifs, sans faux blocages.
+    - *Coût et réversibilité* : ajoute une section structurante à l'étude ; grande valeur pour la décision finale.
+  - **`8.2` — Non, traiter d'abord uniquement le comparatif des outils d'analyse**, et étudier l'activation par la console dans un second temps
+    - *Ce qui se passe* : étude plus courte centrée sur les outils ; le mécanisme d'activation console sera conçu après choix de l'outil.
+    - *Pour les développeurs / administrateur / applications* : deux étapes séparées au lieu d'une vision d'ensemble dès le départ.
+    - *Coût et réversibilité* : étude plus rapide ; risque de devoir revoir le choix d'outil selon son intégration modulaire.
+- **Si l'utilisateur ne décide pas** : l'étude de marché ne démarre pas.
+- **Recommandation** : **`8.1`**, qui intègre directement votre idée de modules activables depuis la console dans les critères d'évaluation.
+- **Tâches bloquées / qui peuvent avancer** : bloque la rédaction de l'étude de marché.
