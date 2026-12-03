@@ -170,3 +170,9 @@ Question 16 dans `design.md` mise en pause avant arbitrage dans l'attente d'une 
 ## 2026-12-03 22:36 — Claude (Opus 5.5)
 
 Revue critique de l'étude SAST et des distributions Linux avant arbitrage de la Question 16 consignée dans `reviews.md` (section du 2026-12-03, Claude (Opus 5.5)).
+
+## 2026-12-03 22:55 — Antigravity
+
+Prise en compte des deux revues indépendantes de l'étude SAST et des distributions Linux consignées dans `reviews.md` (Claude Opus 5.5 et Codex GPT-6) : corrections factuelles, juridiques et méthodologiques intégrées dans `sast-and-base-image-study.md` (retrait de `Bearer`, de `qodana/opengrep-sast-rules`, d'`AikidoSec/opengrep-rules` et des spécialistes ; obligations LGPL-2.1 §4, absence de `LICENSE` MCA, critères L0 bis P0/P1, inversion vers `alpine:3.24.x` pour outils statiques), et reformulation des arbitrages ouverts dans `design.md` en trois questions distinctes (**Question 16** sur la couverture SAST applicative, **Question 17** sur la conduite à tenir en cas de `NO-GO` L0 bis, **Question 18** sur la distribution Linux de base de `mca-quality-tools`). Aucune implémentation, aucune modification de code ni aucune intervention sur le cluster engagée.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
