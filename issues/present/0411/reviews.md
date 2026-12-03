@@ -66,3 +66,88 @@ Pour chaque lot, `supervision.md` pourra reprendre les prérequis, les commandes
 **10. Défauts déjà présents à l’import.** Une PR ordinaire peut modifier un projet qui contient un bug dans un autre fichier. L’équipe doit pouvoir prévoir si sa mise à jour indépendante pourra passer. **Un défaut déjà présent doit-il bloquer cette PR ?** **10.1 — Examiner tout le périmètre déclaré et garder la dette visible jusqu’à résolution** (recommandé, comportement existant). **10.2 — Bloquer seulement les nouveaux constats**, avec comparaison à une référence fiable et conservation séparée de la dette antérieure. En l’absence de changement décidé, la porte actuelle sur tout le code fournit la référence.
 
 **11. Deux risques de sécurité sur une même mise à jour.** L’exploitant peut devoir choisir entre laisser en place une dépendance vulnérable et déployer un candidat qui présente une faille de code grave confirmée. La dérogation qualité actuelle traite ensemble bugs et vulnérabilités de code. **Dans ce cas, la mise à jour de la dépendance peut-elle partir automatiquement ?** **11.1 — Escalader à l’administrateur les failles de code graves établies par une liste courte de règles qualifiées**, tout en gardant la tolérance aux petits défauts fonctionnels (recommandé). **11.2 — Garder la priorité actuelle au correctif de dépendance** et autoriser la promotion dégradée avec la faille de code consignée. Le comportement en vigueur est la référence jusqu’à décision explicite.
+
+## 2026-12-03 — Claude (Opus 5.5), revue critique de `plan.md` et `supervision.md`
+
+**Verdict : À REVOIR AVANT EXÉCUTION.** Le plan respecte les décisions sur le fond, mais plusieurs commandes, chemins et sources de recette qu'il cite n'existent pas dans le code, et les prompts laissent une quinzaine de choix à l'agent d'exécution. L0 se débloque avec les 5 corrections P0. Revue en lecture seule : `main` au commit `d5b4520`, branche `mca-411-alleger-et-accelerer` au commit `1fa59aa`, Apple `container` 1.5.0 interrogé par `--help`, cluster non touché.
+
+### 1. Cohérence avec les décisions actées
+
+| Décision | Lot | Écart constaté |
+|---|---|---|
+| `1.1` | L0 → L7 → L8 | Retrait sur le cluster en service non décrit. Les `Application` Argo CD n'ont aucun `finalizers` (`code/gitops/infra-gitops/argocd-apps/templates/`) : retirer `sonarqube-app` de Git laisse tourner SonarQube et PostgreSQL, et le gain de RAM de L8 n'apparaît pas sans geste explicite. |
+| `2.1` | L5 | La couverture n'est mesurée que si Sonar est actif (`code/internal/core/pipelines.go:200-204`) : le découplage n'est pas écrit. La « mesure initiale unique » hésite entre `mainVerify` et la référence initiale. La perte de la vue ligne par ligne n'est pas dite. |
+| `3.4` | L1 | `@playwright/mcp` 0.0.83 fige `playwright-core` `1.64.0-alpha-1790635538000` (`code/images/mcp/package-lock.json:14-21`) : l'alignement peut exiger un `overrides` npm, sans plan en cas d'échec. |
+| `4.2` | L2 | La mesure porte sur `reset reset`, qui n'existe pas (E1). Le dossier erroné des projets de recette (E3) n'est pas traité. |
+| `5.2` | — | `day0 --verify --quick` et le nom de la commande de cycle court n'ont pas été arbitrés. |
+| `6.1` / `7.1` | L0, L3 | `amd64` n'est prouvé que sous Rosetta, jamais sur `miniserver` : limite à écrire. |
+| `9` | — | Respecté. |
+| `10.1` | L4 | « Bloquer les directives pour tous les auteurs » ne dit pas si l'on bloque une directive présente (projet ancien figé) ou ajoutée (comparaison à la base, donc mécanique différentielle refusée). |
+| `11.1` | L4 | Aucun geste de « dérogation manuelle » n'existe : seule la dérogation automatique existe (`code/internal/controller/workers.go:291-317`). Avec `10.1`, une faille grave déjà présente sur `main` escaladerait toutes les PR Renovate de sécurité. |
+| `12.1` | L6 | Blocage ou non de `trivy config` non dit. Le dépôt applicatif n'a aucun manifeste Kubernetes (ils sont dans `apps-gitops` et `infra-gitops`). SBOM des sources ou de l'image non tranché. |
+| MCA-413 | — | Respecté. |
+| `security.md` | L8 | La signature Ed25519 porte sur les requêtes de Woodpecker vers l'extension de configuration (`code/internal/core/signature.go:134`), pas sur le pipeline. |
+
+Sur-ingénierie à retirer : un champ `status` qui doublerait `Verdict` (`routes_ci.go:913-931`) ; le « pass comparable » pour solder la dette (`promote.go:461-481` ne solde déjà que sur `pass`) ; le blocage des fichiers de configuration du dépôt (inutile si la plateforme impose sa configuration) ; un nouveau catalogue d'épinglage alors que `config/downloads.txt` et `images.txt` existent.
+
+### 2. Écarts entre le plan et le code
+
+| # | Plan ou supervision | Code réel |
+|---|---|---|
+| E1 | `mca-platform reset reset` (L0, L2, L7, L8, `design.md` §4) | `RunReset` n'accepte que `acceptance` et `platform` (`code/internal/platform/ops/reset_teardown.go:88-114`) ; le code affiche lui-même ce nom erroné (`platform.go:626, 885, 1319`). |
+| E2 | `tests/legacy.js`, `demo-vuln` | Absents du dépôt. Sources attendues dans `.local/projects/` (`projects/project.go:142`), absent sur ce Mac. `docs/manuals/administrator/projects.md:7` cite `code/mca/acceptance/`, inexistant. |
+| E3 | R15 : ordre et filtrage | La remise à zéro cherche les projets de recette dans `code/mca/acceptance` (`internal_reset.go:697`, `internal_reset_steps.go:1277`) : `demo-vuln` et `demo-break` ne sont jamais retirés. |
+| E4 | `ops_modes.go`, `reload_cache.go` dans `ops/` | Dans `code/internal/platform/day0/`. |
+| E5 | Étape « `tests` » | Étapes réelles : `candidate-policy`, `security`, `security-gate`, `install`, `regression`, `sonar-scan`, `quality-gate`, `build-image`… (`pipelines.go:209-249`). |
+| E6 | Ajouter `-cmds`, `-targets` | Existent déjà (`code/cmd/mca-build/main.go:45-50`). |
+| E7 | Champs `rule`, `file`, `line` de `store.QualityResult` | Ce sont ceux de `QualityIssue` (`store/state.go:1044-1051`) ; `category` va sur chaque constat. |
+| E8 | `mca-ci-step quality-check --local` dans le worker | `mca-ci-step` n'est dans aucune image de worker. |
+| E9 | Outils dans `mca-worker-ui` « si besoin » | La réparation tourne dans `ui_runner` dès qu'un contrat UI existe (`controller/workers.go:520-523`) : obligatoire. |
+| E10 | `--network none` | Absent d'Apple `container` 1.5.0 : `container network create --internal <nom>` puis `--network <nom> --no-dns`. |
+| E11 | « commit GitOps ou patch contrôlé » | `services-app` a `selfHeal: true` : seul le commit GitOps fonctionne. |
+| E12 | `enabled` « `true` par défaut… ou aligné » ; `sources` en `[]string` | Bloc absent ou invalide = analyse désactivée sans signal (`pipelines.go:44-64`) ; chaînes CSV (`core/types.go:326-330`). |
+| E13 | PANNE-3 | PANNE-3 = `fault sonar` (`internal_reset.go:418-420, 474-484`) : la panne « analyseur indisponible » reste à concevoir. |
+| E14 | Recettes CI-5, CI-6, PANNE-3 | Décrites seulement dans des tickets clos ; `docs/testing/acceptance/user-acceptance-plan.md` n'existe plus. |
+| E15 | Double exécution = `coverage-main` | Aussi dans `regression` (`pipelines.go:197-204`). |
+
+### 3. Angles morts et risques d'exécution
+
+- **L0** : téléchargements non décrits (rangement, signatures, empreintes) ; coupure réseau à prouver par une sonde négative ; durées `amd64` émulées sous Rosetta ; binaires à qualifier dans les vraies images de base (Alpine/musl, Debian bookworm, Ubuntu noble) ; cas « cœur » non définis (Bearer OSS ne suit pas les flux entre fichiers en JS/TS) ; table règle → catégorie absente des livrables ; méthode de comparaison avec Sonar absente ; schémas Kubeconform `v1.37` et CRD à vérifier, pas de rendu kustomize dans `mca-ci-tools` ; corpus effacé alors que L3 à L7 en ont besoin ; remise à zéro en L0 redondante avec L2 et lancée avant le correctif R15 ; durée irréaliste.
+- **Câblage de la nouvelle image** non listé : `localImageVars`, `RequireLocalImages` (`core/paths.go:196-219`), chart `controller.yaml:60-64`, `day0/install.go:957-959`, `day0/verify.go:684`. Ajout ou retrait d'une variable `MCA_IMAGE_*` à faire en même temps dans le contrôleur et le chart, sinon `LocalImage` panique et plus aucun pipeline n'est servi.
+- L2 utilise le rôle `quality-tools`, créé en L3.
+- PVC `maven-cache` : retiré de Git en L1, supprimé par `prune` au déploiement de L7, dont le prompt interdit toute suppression de PVC.
+- Retour arrière de L7 : l'ancien contrôleur refuse toute clé `quality` autre que `sonar` (`core/contract.go:381-383`) ; le contrat doit revenir avec l'image.
+- Retrait de Sonar en L8 à décrire : charges orphelines (PVC gardés), `platform-values`, secret `mca-sonar-token`, entrée `sonarqube.mca.local`, étapes Sonar de la remise à zéro, diagnostic `sonarqube-injoignable`. SonarQube apparaît dans 28 fichiers de `docs/`, les deux README, `AGENTS.md:25`, `.claude/rules/checks-and-tests.md:23` et le skill `controller-short-cycle` ; règles et skills passent par `main` (MCA-341).
+- A1 : `internal/platform/ops` compte 68 fichiers, 17 343 lignes, 134 appels d'exécution et 19 tests qui modifient `PATH` : lot dédié.
+- Découpage : L3a/L3b, L4a/L4b, L8a/L8b (désinstallation isolée).
+- Fusion : la branche part de `229cf75`, `main` a 30 commits d'avance ; contrôler le résultat de fusion (`git merge-tree --write-tree`, puis `mca-check --all`).
+- Choix laissés à l'exécution : défaut d'`enabled`, nom de la commande de cycle court, patch ou commit, `--quick`, blocage de `trivy config` et cibles de Kubeconform, SBOM, configuration « ignorée (ou rejetée) », sort des constats `security` en `security-first`, table des catégories, lieu de la mesure initiale de couverture, outils dans l'image UI, moyen du rejeu, image de base de `mca-quality-tools`, décideur du repli Opengrep, D3, nettoyage de `.local/test-tmp/`.
+
+### 4. Sécurité et intégrité
+
+1. Directives de suppression : constat ordinaire pour un humain, refus du patch d'IA par `NeutralizedTests` étendu, fichiers de configuration du dépôt ignorés.
+2. Contournements oubliés : `bearer.ignore` et `--config-file` (Bearer), `--ignorefile` et `--config` (Trivy), configurations imbriquées (Biome), `nosem` (Opengrep). Analyser une copie des fichiers suivis avec la configuration imposée.
+3. Fichiers ignorés en silence par les limites des analyseurs : chaque fichier attendu doit être analysé, sinon `unavailable`.
+4. `publish-evidence` archive `.mca/` après l'exécution du code candidat : les rapports des étapes de confiance doivent être envoyés au contrôleur avant `install`. Le LCOV est déclaratif.
+5. `policy_digest` à comparer à une valeur attendue posée par la plateforme.
+6. CVE-2026-33634 : vérifier signature ou provenance au moment de l'épinglage ; base de `mca-quality-tools` par digest.
+7. Contrat invalide refusé ou `unavailable` bloquant, au lieu de l'actuelle désactivation silencieuse (`pipelines.go:47`).
+8. CI-5 non garanti : ajouter un test de référence `validateTitle('NaN')` dans `code/demo-app/test.js`.
+
+### 5. Ajustements priorisés
+
+**P0 — avant L0** : (1) `reset acceptance` partout et retrait de la remise à zéro de L0 ; (2) source du corpus en `testdata` sur la branche ; (3) téléchargement, coupure réseau et images de base décrits dans le prompt L0 ; (4) cas cœur, table règle → catégorie et méthode de comparaison avec Sonar ; (5) repli Opengrep décidé par l'utilisateur, durée réaliste.
+
+**P1 — avant L3 et L4** : trancher les questions du §6 ; contrat explicite et refusé s'il est invalide ; `Verdict` seul + `PipelineNumber`, `PolicyDigest` vérifié, `Category` par constat ; câblage de l'image listé et changé d'un bloc ; outils dans les deux images de worker et rejeu à l'étape 9 de `RunRepair` ; rapports transmis avant `install` ; remplaçant de PANNE-3 ; correctifs R15 (`recetteDir`, purge par nom exact, messages `reset reset`) ; commit GitOps seul pour B1 ; découpage des lots et `cluster-health` en L2 et L8 ; accord nommé pour `maven-cache` ; procédure et liste complète des documents pour L8.
+
+**P2** : corriger E4 à E7 et E15 ; prévoir l'échec de C1 ; test `validateTitle('NaN')` ; prompts commençant par `git switch` et `git branch --show-current`, contrôle du dépôt distant et de `merge-tree` ; formulations exactes dans `security.md` ; horodater la sortie de `MCA_JALONS`.
+
+### 6. Points à faire trancher par l'utilisateur
+
+1. Directive de suppression écrite par un développeur : 1.1 constat ordinaire (recommandé) ; 1.2 violation d'intégrité escaladée.
+2. Faille grave déjà présente sur `main` lors d'une mise à jour de sécurité : 2.1 exception datée dans le contrat, sur le modèle d'`allowed_vulnerabilities` (recommandé) ; 2.2 escalade à chaque PR.
+3. `trivy config` et Kubeconform : 3.1 `trivy config` informatif, Kubeconform bloquant dans `infra-check` et `apps-gitops-validate` (recommandé) ; 3.2 `trivy config` bloquant sur HIGH et CRITICAL.
+4. Analyse statique sans bloc dans le contrat : 4.1 désactivée comme aujourd'hui (recommandé) ; 4.2 activée.
+5. `day0 --verify --quick` : 5.1 ne pas l'ajouter (recommandé) ; 5.2 l'ajouter.
+
+Non vérifié : aucune commande sur `mca-cluster` ; aucun fait externe au dépôt (versions des outils, CVE-2026-33634, schémas `v1.37`, bibliothèques de Bearer) ; aucun test Go lancé.

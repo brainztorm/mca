@@ -115,3 +115,7 @@ Arbitrages `1.1`, `2.1`, `9` (abandon de la bascule de modules depuis la console
 ## 2026-12-03 20:18 — Antigravity
 
 Décision `12.1` actée (`trivy config` + SBOM CycloneDX informatif + `Kubeconform` en CI standard, sans `trivy-db`), ticket MCA-413 créé dans `future/` pour `12.2` (`trivy image`), et exigence de documentation sécurité dédiée (`docs/architecture/security.md`) ajoutée dans `issue.md` et `design.md`. Spécifications d'implémentation et planification complète rédigés dans `plan.md` et `supervision.md` (lots L0 à L8), sans aucune exécution ni modification de code.
+
+## 2026-12-03 20:41 — Claude (Opus 5.5)
+
+Revue critique de `plan.md` et `supervision.md` consignée dans `reviews.md` (verdict : à revoir avant exécution).
