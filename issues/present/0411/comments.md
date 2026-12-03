@@ -123,3 +123,11 @@ Revue critique de `plan.md` et `supervision.md` consignée dans `reviews.md` (ve
 ## 2026-12-03 21:00 — utilisateur
 
 « Je veux que ces règles soient appliquées est-ce que tu peux les renforcer ? Si oui fais-le » — La destination des revues et la confirmation préalable en cas de consignes contradictoires sont précisées dans `PROJECT_RULES.md` §4.3 et rappelées dans `AGENTS.md`.
+
+## 2026-12-03 21:19 — Antigravity
+
+Revue consignée dans `reviews.md` (commit `1a97825`).
+
+Spécifications d'implémentation réécrites dans `plan.md` et `supervision.md` (lots L0 à L8b) et complétées dans `design.md` (corrections factuelles et trois arbitrages ouverts Q13, Q14 et Q15 en §5.2, aucun ne bloquant L0). Aucune implémentation de code ni action sur le cluster engagée.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
