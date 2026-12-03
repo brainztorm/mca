@@ -1,0 +1,3 @@
+FROM docker.io/library/node:20.12.2-bookworm-slim
+USER root
+CMD ["node", "--version"]
