@@ -1,0 +1,8 @@
+## 2026-12-03 15:05 — utilisateur
+Demande initiale, citée mot pour mot, l'ancien nom de l'auteur remplacé par « [ancien nom] » à la demande de l'utilisateur de ne le voir nulle part : « Je viens de regarder le README : c pas du tout satisefaisant ! Tout ça est a concepvoir puis planfier pour execution pas a executer direct. Déjà il y a [ancien nom] partout plutot que mon nom d'auteur "Brainztorm". remplace moi l'auteur correctement. De plus le README doit etre vu coté utilisateur potentiel de la platforme ! quickstart pour demaarrer. avantage pour l'utilisateur: apple container, kiac/k3s, go etc ... »
+
+## 2026-12-03 15:05 — utilisateur
+Réponses aux questions de la première étude, citées mot pour mot, même remplacement : « 1. 2 PARTOUT il ne doit jamais y avoir [ancien nom] ou [ancien nom] ou [ancien nom] ... ,nul part, il va falloir peut-être changer aussi au niveau git certainement même ... » ; « 2. new issus mais aatention a 1 ... » ; « 3. les 2 » ; « 4. "et le déplacement du contenu technique vers docs/" ?? Ça veut dire quoi exactement ? […] normalement le README est toujours à la racine d'un projet ... ! ». Options retenues : 1.2 (identité du dépôt et réécriture de l'historique), création de cette issue, README en français et en anglais ; la question 4 est précisée au §1 de `design.md`.
+
+## 2026-12-03 15:05 — Claude (Opus 5.5)
+Issue créée sur accord explicite (réponse 2). Le commit de création porte l'identité Brainztorm, passée à la seule commande `git commit` sans modifier aucune configuration. Recherche (`research.md`) et conception (`design.md`) rédigées en lecture seule ; trois questions restent ouvertes (`design.md` §5) avant le plan d'exécution. Documentation seule : contrôle des règles du projet, aucun test de code.
