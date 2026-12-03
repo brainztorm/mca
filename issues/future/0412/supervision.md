@@ -68,7 +68,7 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot L1 du plan de MCA-41
 
 Règles :
 - Suis plan.md §2.2 à §2.6 dans l'ordre, commandes telles qu'écrites. N'écris jamais l'ancien nom de l'auteur, ni dans un fichier, ni dans le fil, ni dans un commit, ni dans ton compte rendu : utilise le motif 'gil[b]ert'.
-- Gestes de l'utilisateur : demande-les au moment voulu, avec la commande ou l'adresse exacte, puis attends sa réponse : `gh auth refresh -h github.com -s user,notifications` ; la page https://github.com/settings/notifications ; l'approbation de `git filter-repo` ; la poussée `git -C /Users/fire/code/projects/me/MCA push --force origin main`. Tu ne lances jamais toi-même de poussée forcée.
+- Gestes de l'utilisateur : demande-les au moment voulu, avec la commande ou l'adresse exacte, puis attends sa réponse : `gh auth refresh -h github.com -s user,notifications` ; la page https://github.com/settings/notifications ; l'approbation de `git filter-repo` ; la poussée `git -C /Users/fire/code/projects/me/MCA push --force origin --all`. Tu ne lances jamais toi-même de poussée forcée.
 - Si un contrôle de l'état de départ (§2.4, point 1) échoue, arrête-toi avant toute écriture et rends compte.
 - Cluster : lecture seule, skill cluster-health d'abord, état trouvé rétabli.
 - Le fil s'écrit une seule fois, à la fin du lot ou à tout arrêt : titre `## <date '+%Y-%m-%d %H:%M'> — <ton nom> (<ton modèle>, exécution)`, un paragraphe par ligne, commande → résultat. Les copies de l'historique trouvées hors du dépôt y sont listées, chacune avec une question numérotée pour l'utilisateur.
@@ -82,7 +82,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, ce qui a été
 Vérification du superviseur :
 1. `git -C /Users/fire/code/projects/me/MCA log --all --format='%an <%ae> | %cn <%ce>' | sort -u` → une ligne, `Brainztorm <347085+brainztorm@users.noreply.github.com> | Brainztorm <347085+brainztorm@users.noreply.github.com>`.
 2. `git -C /Users/fire/code/projects/me/MCA log --all --format=%B | grep -i -c -E 'gil[b]ert'` → `0`.
-3. `git -C /Users/fire/code/projects/me/MCA ls-remote origin` → `refs/heads/main` égal à `git rev-parse main`.
+3. `git -C /Users/fire/code/projects/me/MCA ls-remote --heads origin` → chaque tête égale à la branche locale de même nom ; `git -C /Users/fire/code/projects/me/MCA log --remotes --format='%an %cn' | sort -u` → `Brainztorm Brainztorm`.
 4. `git config --show-origin --get-all user.name` et `user.email` → global et local, Brainztorm et l'adresse noreply seulement.
 5. `gh api repos/brainztorm/mca/subscription --jq .subscribed` → `true`.
 6. Contenu intact : `git -C /Users/fire/code/projects/me/MCA log --format=%T main | tail -n +2 | diff /tmp/mca-412-arbres-avant.txt -` → aucune sortie (on saute le commit de fin de lot L1 ; mêmes arbres pour tous les commits réécrits).

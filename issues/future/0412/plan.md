@@ -4,7 +4,7 @@ Ce plan dit quoi faire, dans quel ordre et sur quels fichiers pour réaliser la 
 
 ## 1. Ordre et raison
 
-1. **D'abord l'historique** (lot L1) : réécrire l'auteur pendant que `main` est seule, avant de créer la branche du README. Une seule branche à réécrire, aucune branche d'issue à rebaser ensuite.
+1. **D’abord l’historique** (lot L1) : réécrire l’auteur avant de créer la branche du README, de préférence quand `main` est seule (§2.1) ; aucune branche d’issue MCA-412 à réécrire ensuite.
 2. **Puis le garde-fou** (lot L2), sur la branche `mca-412-readme` : il empêche le retour de l'ancien nom pendant la rédaction.
 3. **Puis la documentation** (lot L3), sur la même branche.
 4. **Enfin la fusion** (lot L4), sur accord explicite de l'utilisateur.
@@ -20,7 +20,8 @@ Valeurs fixées :
 
 ### 2.1 Préalables (gestes de l'utilisateur)
 
-- Arrêter tout autre agent qui travaille dans `/Users/fire/code/projects/me/MCA` (un agent MCA-411 y a commité le 2026-12-03 jusqu'à 16:20) et ne pas le relancer avant la fin du lot.
+- Arrêter tout autre agent qui travaille dans `/Users/fire/code/projects/me/MCA` et ne pas le relancer avant la fin du lot. Au 2026-12-03 16:25, un agent MCA-411 partage ce dossier, l’a basculé sur sa branche `mca-411-alleger-et-accelerer` (poussée sur GitHub, commits à l’ancien nom) et y travaille encore.
+- Recommandé : terminer ou fusionner MCA-411 avant le lot L1, pour n’avoir que `main` à réécrire. Sinon, toutes les branches sont réécrites ensemble et l’agent MCA-411 reprend sur sa branche réécrite.
 - Approuver à l'écran la commande `git filter-repo` (rangée parmi les gestes à confirmer par `.claude/settings.json`).
 - Lancer lui-même la poussée forcée du §2.4 (interdite aux agents).
 
@@ -49,7 +50,7 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
 
 ### 2.4 Réécriture
 
-1. État de départ : `git status --short` vide ; `git fetch origin` ; `git rev-parse main origin/main` identiques ; `git ls-remote origin` ne liste que `HEAD` et `refs/heads/main` ; `git branch -a` ne liste que `main` et `origin/main`. Sinon : arrêt et compte rendu.
+1. État de départ : `git status --short` vide ; `git switch main` ; `git fetch origin` ; relevé `git ls-remote --heads origin` et `git for-each-ref --format='%(refname:short) %(upstream:short) %(upstream:track)' refs/heads` ; **chaque branche distante existe en local au même commit** (aucun « ahead » ni « behind ») et aucune branche locale n’est absente du distant. Le commit local non poussé `9fdd0e7` de `mca-411-alleger-et-accelerer` (copie du ticket MCA-412 faite par erreur) est réglé avant, selon la réponse de l’utilisateur. Sinon : arrêt et compte rendu.
 2. Sauvegarde : `git bundle create /tmp/mca-412-avant-reecriture.bundle --all`, puis `git bundle verify /tmp/mca-412-avant-reecriture.bundle`.
 3. Table de correspondance hors dépôt, écrite sans afficher l'ancienne adresse : `printf 'Brainztorm <347085+brainztorm@users.noreply.github.com> <%s>\n' "$(git log --format=%ae | sort -u | grep -v noreply)" > /tmp/mca-412-mailmap`, puis `wc -l < /tmp/mca-412-mailmap` → `1` (sinon arrêt : plusieurs anciennes adresses). Relevé avant réécriture : `git log --format=%T main > /tmp/mca-412-arbres-avant.txt`.
 4. `git -C /Users/fire/code/projects/me/MCA filter-repo --force --mailmap /tmp/mca-412-mailmap` (réécrit auteur et validateur de tous les commits, purge le `reflog` et les objets devenus inaccessibles, retire le remote `origin`).
@@ -59,8 +60,8 @@ L'adresse « noreply » des commits ne reçoit rien ; GitHub envoie ses notifica
    - `git log --all --format=%B | grep -i -c -E 'gil[b]ert'` : `0` ;
    - `git rev-list --all | xargs git grep -i -l -E 'gil[b]ert'` : aucune sortie ;
    - `git log --format=%T main | diff /tmp/mca-412-arbres-avant.txt -` : aucune sortie (mêmes arbres, commit par commit : seuls les auteurs changent, jamais le contenu).
-7. Geste de l'utilisateur, commande exacte : `git -C /Users/fire/code/projects/me/MCA push --force origin main`.
-8. Après la poussée : `git fetch origin`, `git branch -u origin/main main`, `git log @{u}..` vide, `git ls-remote origin` égal à `git rev-parse main`, puis `git log origin/main --format='%an' | sort -u` : `Brainztorm`.
+7. Geste de l’utilisateur, commande exacte (toutes les branches rÃ©Ã©crites, liste relevÃ©e au point 1) : `git -C /Users/fire/code/projects/me/MCA push --force origin --all`.
+8. Après la poussée : `git fetch origin` ; pour chaque branche, `git branch -u origin/<branche> <branche>` et `git log <branche>@{u}..<branche>` vide ; `git ls-remote --heads origin` égal aux têtes locales ; `git log --remotes --format='%an %cn' | sort -u` : `Brainztorm Brainztorm`.
 
 ### 2.5 Relevés en lecture seule hors du dépôt, puis question à l'utilisateur
 
