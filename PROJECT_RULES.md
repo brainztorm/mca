@@ -94,7 +94,7 @@ issues/future/0042/
 ├── design.md           conception         ├ facultatifs : les étapes de la règle n° 3 d'AGENTS.md
 ├── plan.md             planification      ┘
 ├── supervision.md      le plan découpé en lots pour l'agent d'exécution (obligatoire avec un plan d'implémentation)
-├── reviews.md          les revues demandées par l'utilisateur, une section par revue (facultatif)
+├── reviews.md          les avis et revues demandés sur le ticket, une section par avis (facultatif)
 └── …                   images et autres fichiers propres à l'issue (facultatifs)
 ```
 
@@ -118,7 +118,7 @@ Pourquoi cette issue existe, un paragraphe par ligne.
 - Les documents (`research.md`, `design.md`, `plan.md`, avis, images) sont des **fichiers du dépôt**.
 - Une question à trancher suit les rubriques d'`AGENTS.md` §7 et le skill `user-arbitration` (MCA-330).
 - **Un plan d'implémentation s'accompagne de son `supervision.md`** (MCA-342) : dès qu'un agent planifie l'implémentation de l'issue en cours, il rédige `plan.md` et `supervision.md` sans qu'on le lui demande (gabarit : skill `supervision-plan`).
-- **Les revues vont dans `reviews.md`** : chaque revue demandée sur une issue est ajoutée par l'agent superviseur dans le `reviews.md` du dossier de l'issue, une section par revue (titre : date, auteur et modèle).
+- **Tous les avis et revues vont dans `reviews.md`** (03/12/2026) : chaque avis ou revue demandé sur un ticket est rassemblé dans le `reviews.md` du dossier de l'issue, une section par avis (titre : date, auteur et modèle) ; `comments.md` ne garde éventuellement qu'une courte mention renvoyant vers `reviews.md`. Cette règle s'applique aux nouveaux avis et aux tickets présents et futurs, sans réécriture rétroactive des anciens tickets ni des avis déjà consignés.
 - Le modèle de fiche est `issues/template.md`.
 
 ### 4.4 Le fil : `comments.md`
