@@ -12,9 +12,9 @@ Ce document permet à un agent de supervision de faire exécuter, lot par lot (*
 
 - **Accord explicite d'exécution du plan et d'orchestration** (`AGENTS.md` §1, règles n° 1 et n° 2), exprimé dans le message de lancement (§1.2).
 - **Branche unique d'implémentation** : `mca-411-alleger-et-accelerer` (existante sur `origin`). Aucune autre branche et aucun worktree ne sont créés sans accord explicite (règle n° 6). Les fichiers de suivi de MCA-411 (`issue.md`, `comments.md`, `design.md`, `plan.md`, `supervision.md`, `reviews.md`) vivent sur **`main`** (MCA-341) et **ne figurent pas à jour sur `mca-411-alleger-et-accelerer`** : tout agent d'exécution les lit sur `origin/main` via `git show` après `git fetch origin main`.
-- **Arbitrages fonctionnels ouverts (`design.md` §5.2)** : Q13 (défaut sûr `13.1`), Q14 (défaut sûr `14.1`), Q15 (défaut sûr `15.1`). Aucun ne bloque **L0** ; consigner toute décision de l'utilisateur dans `comments.md` sur `main` avant les lots concernés (Q15 avant L1b, Q13 avant L3a, Q14 avant L6).
+- **Décisions d'arbitrage actées (`design.md` §5.1)** : **13.1** (escalade bloquante simple sans exception manuelle), **14.1** (`Kubeconform` bloquant + courte liste critique `trivy config` qualifiée en L0 bloquante, reste informatif), **15.2** (retrait explicitement autorisé du seul PVC `Pending` `woodpecker/maven-cache` après vérification `Pending`/0 pod consommateur ; tout autre PVC reste strictement protégé). Aucun arbitrage ouvert.
 - **Banc de test autorisé** (valeurs issues de `config/mca.env`, utilisé uniquement sur **L2, L7 et L8b**) : machine `MacStudio2`, cluster `kiac` **`mca-cluster`**, contexte **`mca-cluster-context`** (`kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache`), hôtes **`*.mca.local`**, serveur IA local `http://192.168.64.1:8000/v1` (`oMLX`).
-- **Interdits permanents** : jamais `RECREATE_CLUSTER=1`, `--destroy`, `mca-platform teardown`, `mca-platform reset platform`, `kiac delete cluster`, suppression de PVC (hors autorisation explicite Q15=`15.2` pour le seul PVC `Pending` `woodpecker/maven-cache`), modification de `.local/backups/forgejo-dump.zip`, ni **`container system stop` / `restart` dès qu'un cluster `kiac` existe** (MCA-389).
+- **Interdits permanents** : jamais `RECREATE_CLUSTER=1`, `--destroy`, `mca-platform teardown`, `mca-platform reset platform`, `kiac delete cluster`, suppression de PVC (à la seule exception explicitement autorisée par la décision `15.2` pour l'unique PVC `Pending` `woodpecker/maven-cache` après contrôle préalable `Pending`/0 pod consommateur), modification de `.local/backups/forgejo-dump.zip`, ni **`container system stop` / `restart` dès qu'un cluster `kiac` existe** (MCA-389).
 
 ### 1.2 Message de lancement du superviseur (à coller tel quel pour lancer le mode supervisé)
 
@@ -61,14 +61,14 @@ Une fois le lot vérifié et la session de l'exécuteur close, le superviseur aj
 |---|---|---|---|---|
 | **L0** | §3 L0 : qualification hors ligne `Biome` + `Bearer` (`v0.48.4`, repli `Opengrep v2`) + `Trivy config`/SBOM + `Kubeconform` dans Apple `container` (`arm64` + `amd64`, 3 bases, réseau coupé prouvé, corpus `testdata` versionné, sans reset ni cluster) | Aucun (arbitrage seulement si NO-GO outil obligatoire) | 45–90 min | Sous-agent d'exécution |
 | **L1a** | §3 L1a : parallélisation des tests `internal/platform/ops` (`Runner` injectable, isolation env, `t.Parallel()`, mesure avant/après) | Aucun | 60–90 min | Sous-agent d'exécution |
-| **L1b** | §3 L1b : `mca-build` parallélisé multi-arch + `GOMODCACHE`, dédoublonnage `mca-worker-ui` (`3.4`, 3 navigateurs vérifiés), retrait `woodpecker-agent-0`, PVC `maven-cache` (Q15), `argocd-dex`/`notifications`, nettoyage `.local/test-tmp/` | Aucun | 45–75 min | Sous-agent d'exécution |
+| **L1b** | §3 L1b : `mca-build` parallélisé multi-arch + `GOMODCACHE`, dédoublonnage `mca-worker-ui` (`3.4`, 3 navigateurs vérifiés), retrait `woodpecker-agent-0`, retrait `cache-for-building-pvc.yaml` (`15.2`), `argocd-dex`/`notifications`, nettoyage `.local/test-tmp/` | Aucun | 45–75 min | Sous-agent d'exécution |
 | **L2** | §3 L2 : correctif R15 (`reset acceptance`, `recetteDir`, ordre, pagination, erreurs) + mesure séquentielle puis parallélisée `4.2` (`fstrim` unique), cycle court `day0 --reload <role>` (commit GitOps), `offline-images --only` incrémental, `day0 --verify` parallélisé, `projects test-pr --watch`, `commands.toml` / `all-commands.md` | Aucun (banc réel : attentes) | 60–90 min | **Session ouverte par l'utilisateur** (banc réel) |
-| **L3a** | §3 L3a : contrat `quality.static_analysis`, table de migration `quality.sonar`, rejet double déclaration et bloc invalide (fail-closed), compatibilité historique `state.json` (et Q13) | Aucun | 30–60 min | Sous-agent d'exécution |
+| **L3a** | §3 L3a : contrat `quality.static_analysis`, table de migration `quality.sonar`, rejet double déclaration et bloc invalide (fail-closed), compatibilité historique `state.json` (`13.1`) | Aucun | 30–60 min | Sous-agent d'exécution |
 | **L3b** | §3 L3b : kit hors ligne multi-arch (`arm64` + `amd64` séparés), épinglage SHA-256 L0, image `local/mca-quality-tools`, outils + `mca-ci-step` dans `mca-worker-repair` et `mca-worker-ui`, câblage atomique `MCA_IMAGE_QUALITY_TOOLS` | Aucun | 60–90 min | Sous-agent d'exécution |
-| **L4a** | §3 L4a : porte qualité CI standard (`10.1`, `11.1`, Q13) avant `install`, rapport authentifié avant code candidat, anti-contournement humain+IA, `QualityResult`/`QualityIssue`, dette comparable, `docs/architecture/controller.md` | Aucun | 60–90 min | Sous-agent d'exécution |
+| **L4a** | §3 L4a : porte qualité CI standard (`10.1`, `11.1`, `13.1`) avant `install`, rapport authentifié avant code candidat, anti-contournement humain+IA, `QualityResult`/`QualityIssue`, dette comparable, `docs/architecture/controller.md` | Aucun | 60–90 min | Sous-agent d'exécution |
 | **L4b** | §3 L4b : rejeu local exact (`mca-ci-step quality-check --local`) à l'étape 9 de `RunRepair` dans `repair_node` et `ui_runner` + test `validateTitle('NaN')` dans `code/demo-app/test.js` | Aucun | 45–75 min | Sous-agent d'exécution |
 | **L5** | §3 L5 : couverture LCOV native en Go (`2.1`), découplage SAST, équivalence `demo-app`, mesure initiale idempotente, promotion fast-forward, stockage durable hors `purgeEvidence`, restitution Forgejo, retrait `coverage-main` | Aucun | 45–75 min | Sous-agent d'exécution |
-| **L6** | §3 L6 : `trivy config` (`Dockerfile` + manifestes rendus, Q14), SBOM CycloneDX informatif (inventaire sources/dépendances), `Kubeconform -strict` sur YAML rendus Helm/Kustomize (`12.1`) | Aucun | 45–75 min | Sous-agent d'exécution |
+| **L6** | §3 L6 : `trivy config` (`Dockerfile` + manifestes rendus, `14.1`), SBOM CycloneDX informatif (inventaire sources/dépendances), `Kubeconform -strict` sur YAML rendus Helm/Kustomize (`12.1`) | Aucun | 45–75 min | Sous-agent d'exécution |
 | **L7** | §3 L7 : recette réelle de bascule sur `MacStudio2` (`mca-cluster`) avant retrait Sonar : `offline-images`, `day0 --verify`, CI-5, CI-6 + contre-preuve humaine, `legacy` + `11.1`, PANNE-3 (`fault quality`), `test-pr --watch`, **retour arrière AVANT reset**, puis R15 | Mot de passe Mac uniquement si `/etc/hosts` à corriger | 60–90 min | **Session ouverte par l'utilisateur** (banc réel) |
 | **L8a** | §3 L8a : retrait complet SonarQube dans le code/manifestes/CLI/docs, tests installation neuve + mise à niveau 25.1, rédaction `docs/architecture/security.md`, alignement docs, `merge-tree`, `mca-check --all` final | Aucun | 60–90 min | Sous-agent d'exécution |
 | **L8b** | §3 L8b : bascule réelle sans SonarQube sur `MacStudio2`, arrêt/suppression explicite des charges orphelines Sonar (PVC conservés), `helm upgrade argocd` (C3), preuve exploitation sans Sonar + mesures finales avant/après | Accord éventuel séparé plus tard si purge PVC souhaitée | 45–75 min | **Session ouverte par l'utilisateur** (retrait live) |
@@ -174,7 +174,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, mesures avant/
 
 **Prérequis vérifiés par le superviseur** :
 - Lot L1a validé (`GO`).
-- Vérifier dans `comments.md` si **Q15** a été arbitrée par l'utilisateur (sinon appliquer le défaut sûr `15.1` : zéro suppression de PVC).
+- Décision **`15.2`** actée dans `comments.md` : retrait autorisé de `cache-for-building-pvc.yaml` (pour l'unique PVC `Pending` `woodpecker/maven-cache`).
 
 **Prompt**
 
@@ -186,16 +186,16 @@ Dossier : /Users/fire/code/projects/me/MCA, branche mca-411-alleger-et-accelerer
 Commandes d'entrée obligatoires :
 - git fetch origin main mca-411-alleger-et-accelerer
 - git switch mca-411-alleger-et-accelerer && git branch --show-current
-- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.1 décision 3.4, §5.2 Q15), comments.md (vérifier si Q15 arbitrée) et plan.md (§2.7, §3 L1b).
+- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.1 décisions 3.4 et 15.2) et plan.md (§2.7, §3 L1b).
 
-Accord de l'utilisateur : « J'autorise l'exécution du lot L1b du plan de MCA-411 (parallélisation `mca-build` avec manifeste atomique et respect de GOMODCACHE, alignement `playwright-core` sur `mca-worker-ui` avec vérification réelle des 3 navigateurs, désactivation de `woodpecker-agent-0` + diagnostics, traitement du PVC `maven-cache` selon Q15, désactivation `argocd-dex-server` et `argocd-notifications-controller` dans `RenderArgoCDValues`, et nettoyage `.local/test-tmp/`), avec ses tests, et rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution du lot L1b du plan de MCA-411 (parallélisation `mca-build` avec manifeste atomique et respect de GOMODCACHE, alignement `playwright-core` sur `mca-worker-ui` avec vérification réelle des 3 navigateurs, désactivation de `woodpecker-agent-0` + diagnostics, retrait de `cache-for-building-pvc.yaml` selon la décision `15.2`, désactivation `argocd-dex-server` et `argocd-notifications-controller` dans `RenderArgoCDValues`, et nettoyage `.local/test-tmp/`), avec ses tests, et rien d'autre. »
 
 Règles :
 - Travaille uniquement sur `mca-411-alleger-et-accelerer` (jamais sur `main`). Un sujet réglé et vérifié = un commit `MCA-411 : …` ≤ 72 car., poussé aussitôt.
 - Dans `code/cmd/mca-build` : conserver `-cmds` et `-targets` existants, paralléliser les compilations (worker pool borné), collecter les résultats avant d'écrire atomiquement `MANIFEST.sha256` trié (préserver les cibles non reconstruites, ne jamais écrire un manifeste valide en cas d'échec partiel), et respecter `GOMODCACHE`/`GOPATH` déjà présents dans l'environnement (repli `.local/go-cache`).
 - Dans `code/cmd/mca-worker-ui/Dockerfile`, `code/images/mcp/` et `code/images/mca-browser-check.js` (décision `3.4`) : aligner `playwright-core` entre `@playwright/test` et `@playwright/mcp` (`overrides` npm si nécessaire) pour supprimer uniquement le second Chromium dupliqué ; étendre `mca-browser-check.js` pour lancer réellement Chromium (révision Test ET MCP), Firefox et WebKit ; construire et vérifier l'image dans Apple `container` (jamais `container system stop`/`restart`). En cas d'incompatibilité prouvée de `@playwright/mcp` `0.0.83`, conserver les 3 navigateurs officiels intacts et documenter le dédoublonnage comme non acquis dans `.local/state/mca411-l1b-notes.txt`.
 - Désactiver `agent.enabled: false` dans `code/gitops/infra-gitops/woodpecker/helm-values/woodpecker-values.yaml` (conserver `woodpecker-mca-agent`), et mettre à jour `code/internal/platform/ops/platform.go:32` et `code/internal/tools/diagnostichelper/layers.go:1693`.
-- PVC `woodpecker/maven-cache` (`cache-for-building-pvc.yaml`) : appliquer la décision Q15 consignée dans `comments.md` sur `main` ; sans arbitrage explicite `15.2`, appliquer le défaut sûr `15.1` (zéro suppression automatique de PVC sur banc existant).
+- PVC `woodpecker/maven-cache` (décision `15.2` actée) : retirer le fichier `code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` (l'application effective sur `mca-cluster` se fait en L7 après contrôle préalable `Pending`/0 pod consommateur ; aucun autre PVC ne doit être touché).
 - Désactiver `dex` et `notifications` dans `RenderArgoCDValues()` (`code/internal/platform/day0/render.go`).
 - Supprimer le résidu local `.local/test-tmp/mca-256-go-build` et ajouter une purge des dossiers temporaires obsolètes.
 - Interdits propres au lot : aucune fusion, aucune action sur `mca-cluster`, aucun retrait SonarQube, ne pas lancer `mca-check --all`.
@@ -212,7 +212,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, mesures, résu
 1. `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE="$SESSION_DIR/state.json" go -C "$SESSION_DIR/code" test -race -count=1 ./cmd/mca-build ./internal/platform/day0 ./internal/tools/diagnostichelper` → `PASS`.
 2. `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off go -C "$SESSION_DIR/code" run ./cmd/mca-build && go -C "$SESSION_DIR/code" run ./cmd/mca-build -verify` → `EXIT=0`, 3 architectures présentes dont `linux-amd64`.
 3. `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off go -C "$SESSION_DIR/code" run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` → `EXIT=0`.
-4. Relire `.local/state/mca411-l1b-notes.txt` (preuve Chromium/Firefox/WebKit et conformité Q15).
+4. Relire `.local/state/mca411-l1b-notes.txt` (preuve Chromium/Firefox/WebKit et conformité `15.2`).
 
 ---
 
@@ -266,7 +266,7 @@ Puis arrête-toi et rends un compte rendu en français : commits, mesures avant/
 
 **Prérequis vérifiés par le superviseur** :
 - Lots L0, L1a, L1b, L2 validés (`GO`).
-- Vérifier dans `comments.md` si **Q13** a été arbitrée (sinon défaut sûr `13.1`).
+- Décision **`13.1`** actée : aucune clé d'exception manuelle qualité dans `config/projects.yaml`.
 
 **Prompt**
 
@@ -278,14 +278,14 @@ Dossier : /Users/fire/code/projects/me/MCA, branche mca-411-alleger-et-accelerer
 Commandes d'entrée obligatoires :
 - git fetch origin main mca-411-alleger-et-accelerer
 - git switch mca-411-alleger-et-accelerer && git branch --show-current
-- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.2 Q13), comments.md (vérifier si Q13 arbitrée) et plan.md (§2.1, §3 L3a).
+- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.1 décision 13.1) et plan.md (§2.1, §3 L3a).
 
 Accord de l'utilisateur : « J'autorise l'exécution du lot L3a du plan de MCA-411 (contrat `quality.static_analysis`, compatibilité transitoire `quality.sonar`, rejet explicite des doubles déclarations et blocs invalides en validation et fail-closed côté contrôleur, préservation de l'historique `state.json`), avec ses tests, et rien d'autre. »
 
 Règles :
 - Travaille uniquement sur `mca-411-alleger-et-accelerer` (jamais sur `main`). Un sujet réglé et vérifié = un commit `MCA-411 : …` ≤ 72 car., poussé aussitôt.
 - Écrire d'abord les tests Go pour toute la table de `plan.md` §2.1 : bloc `quality` absent/null (désactivé), `quality.sonar` objet valide (absent `enabled`, `true`, `false`, CSV `sources`/`exclusions`), `quality.sonar` booléen nu (refusé), `quality.static_analysis` (listes et CSV normalisés, chemins `..` ou shell spéciaux refusés), double déclaration `sonar` + `static_analysis` (refusée), bloc invalide en `infra-check`/Day-0 (refusé) et côté contrôleur (fail-closed `unavailable`, jamais désactivation silencieuse), et relecture d'un `state.json` historique avec dette existante.
-- Appliquer Q13 selon `comments.md` sur `main` (défaut sûr `13.1` : aucune clé d'exception manuelle).
+- Appliquer la décision `13.1` : aucune clé d'exception manuelle qualité n'est ajoutée.
 - Interdits propres au lot : aucune fusion, aucune action sur le cluster, ne pas modifier les Dockerfiles ni supprimer SonarQube, ne pas lancer `mca-check --all`.
 - Contrôles ciblés (`GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE=/tmp/mca411-l3a-state.json`) : `go -C code test -race -count=1 ./internal/core ./internal/store ./internal/cistep ./internal/controller` et `go -C code run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules`.
 - À la fin comme à tout arrêt : tout commiter et pousser ; `git status --short` et `git log @{u}..` vides.
@@ -352,16 +352,16 @@ Puis arrête-toi et rends un compte rendu en français : commits, preuves multi-
 **Prompt**
 
 ```text
-Tu es l'IA d'exécution de MCA-411 (Alléger MCA et accélérer les cycles de développement et de test), lot L4a : porte qualité CI standard (10.1), escalade failles graves (11.1, Q13), intégrité anti-contournement humain + IA et contrat contrôleur. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et ton compte rendu de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
+Tu es l'IA d'exécution de MCA-411 (Alléger MCA et accélérer les cycles de développement et de test), lot L4a : porte qualité CI standard (10.1), escalade failles graves (11.1, 13.1), intégrité anti-contournement humain + IA et contrat contrôleur. Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et ton compte rendu de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
 Dossier : /Users/fire/code/projects/me/MCA, branche mca-411-alleger-et-accelerer. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 Commandes d'entrée obligatoires :
 - git fetch origin main mca-411-alleger-et-accelerer
 - git switch mca-411-alleger-et-accelerer && git branch --show-current
-- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; `docs/architecture/controller.md` ; `.local/state/mca411-l0-notes.txt` (table règle → catégorie) ; via `git show origin/main:issues/present/0411/<fichier>` : comments.md (vérifier Q13) et plan.md (§2.3, §3 L4a).
+- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; `docs/architecture/controller.md` ; `.local/state/mca411-l0-notes.txt` (table règle → catégorie) ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.1 décisions 11.1 et 13.1) et plan.md (§2.3, §3 L4a).
 
-Accord de l'utilisateur : « J'autorise l'exécution du lot L4a du plan de MCA-411 (étape unique `quality-gate` après `security-gate` et avant `install`/`regression`, copie lecture seule, envoi authentifié avant exécution du code candidat, anti-contournement humain + IA distinguant commentaires et chaînes littérales, enrichissement `QualityResult`/`QualityIssue`, escalade 11.1 sur tous les chemins selon Q13, solde de dette comparable et mise à jour de `docs/architecture/controller.md`), avec ses tests, et rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution du lot L4a du plan de MCA-411 (étape unique `quality-gate` après `security-gate` et avant `install`/`regression`, copie lecture seule, envoi authentifié avant exécution du code candidat, anti-contournement humain + IA distinguant commentaires et chaînes littérales, enrichissement `QualityResult`/`QualityIssue`, escalade 11.1 bloquante simple sur tous les chemins selon 13.1, solde de dette comparable et mise à jour de `docs/architecture/controller.md`), avec ses tests, et rien d'autre. »
 
 Règles :
 - Travaille uniquement sur `mca-411-alleger-et-accelerer` (jamais sur `main`). Un sujet réglé et vérifié = un commit `MCA-411 : …` ≤ 72 car., poussé aussitôt.
@@ -464,27 +464,27 @@ Puis arrête-toi et rends un compte rendu en français : commits, cas couverts, 
 
 **Prérequis vérifiés par le superviseur** :
 - Lot L5 validé (`GO`).
-- Vérifier dans `comments.md` si **Q14** a été arbitrée (sinon défaut sûr `14.1`).
+- Décision **`14.1`** actée : `Kubeconform` bloquant + courte liste critique `trivy config` qualifiée en L0 bloquante, reste informatif.
 
 **Prompt**
 
 ```text
-Tu es l'IA d'exécution de MCA-411 (Alléger MCA et accélérer les cycles de développement et de test), lot L6 : intégration hors ligne en CI standard de `trivy config` (`Dockerfile` + manifestes rendus, Q14), SBOM CycloneDX informatif (inventaire sources/dépendances) et `Kubeconform -strict` sur les YAML rendus Helm/Kustomize (12.1). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et ton compte rendu de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
+Tu es l'IA d'exécution de MCA-411 (Alléger MCA et accélérer les cycles de développement et de test), lot L6 : intégration hors ligne en CI standard de `trivy config` (`Dockerfile` + manifestes rendus, 14.1), SBOM CycloneDX informatif (inventaire sources/dépendances) et `Kubeconform -strict` sur les YAML rendus Helm/Kustomize (12.1). Tu travailles seul, au premier plan : aucun sous-agent, aucun workflow. Tu signes tes commits et ton compte rendu de ton vrai nom et de ton vrai modèle, quels qu'ils soient.
 
 Dossier : /Users/fire/code/projects/me/MCA, branche mca-411-alleger-et-accelerer. Tu ne lis et n'écris que dans ce dossier et dans /tmp.
 
 Commandes d'entrée obligatoires :
 - git fetch origin main mca-411-alleger-et-accelerer
 - git switch mca-411-alleger-et-accelerer && git branch --show-current
-- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; `.local/state/mca411-l0-notes.txt` ; via `git show origin/main:issues/present/0411/<fichier>` : comments.md (vérifier Q14) et plan.md (§2.6, §3 L6).
+- Lire en entier : AGENTS.md ; PROJECT_RULES.md §4 ; `.local/state/mca411-l0-notes.txt` ; via `git show origin/main:issues/present/0411/<fichier>` : design.md (§5.1 décisions 12.1 et 14.1) et plan.md (§2.6, §3 L6).
 
-Accord de l'utilisateur : « J'autorise l'exécution du lot L6 du plan de MCA-411 (intégration hors ligne de `trivy config` selon Q14, génération SBOM CycloneDX informatif lié au SHA/pipeline/digest promu et validation `Kubeconform -strict` des manifestes rendus dans `infra-check` et `apps-gitops-validate`, sans `trivy image` ni `trivy-db`), avec ses tests, et rien d'autre. »
+Accord de l'utilisateur : « J'autorise l'exécution du lot L6 du plan de MCA-411 (intégration hors ligne de `trivy config` selon 14.1 (courte liste critique L0 bloquante, reste informatif), génération SBOM CycloneDX informatif lié au SHA/pipeline/digest promu et validation `Kubeconform -strict` des manifestes rendus dans `infra-check` et `apps-gitops-validate`, sans `trivy image` ni `trivy-db`), avec ses tests, et rien d'autre. »
 
 Règles :
 - Travaille uniquement sur `mca-411-alleger-et-accelerer` (jamais sur `main`). Un sujet réglé et vérifié = un commit `MCA-411 : …` ≤ 72 car., poussé aussitôt.
 - Zéro `trivy image`, zéro `trivy-db` (suivi dans MCA-413), zéro accès réseau (`--skip-check-update --offline-scan --skip-version-check --disable-telemetry`, schémas locaux pour `Kubeconform`).
 - Appliquer la séparation exacte de `plan.md` §2.6 : `Dockerfile` déclaré + SBOM CycloneDX informatif (inventaire sources/dépendances, état `SBOM indisponible` non bloquant) sur PR applicative ; `kubeconform -strict -summary` bloquant + `trivy config` sur les YAML **rendus** Helm (`infra-check`) et Kustomize (`apps-gitops-validate`).
-- Écrire d'abord les tests Go : `Dockerfile` sain vs fautif (selon Q14), rendu Helm/Kustomize valide vs invalide vs rendu vide vs CRD, SBOM généré et non bloquant en erreur, zéro accès réseau.
+- Écrire d'abord les tests Go : `Dockerfile` sain vs fautif (selon 14.1 : liste critique L0 bloquante vs constat informatif), rendu Helm/Kustomize valide vs invalide vs rendu vide vs CRD, SBOM généré et non bloquant en erreur, zéro accès réseau.
 - Prouver l'exécution hors ligne dans Apple `container` (`arm64` + `amd64`, réseau coupé) et consigner dans `.local/state/mca411-l6-notes.txt`.
 - Interdits propres au lot : aucune fusion, ne pas toucher au cluster, ne pas retirer SonarQube, jamais `container system stop`/`restart`, ne pas lancer `mca-check --all`.
 - Contrôles ciblés (`GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE=/tmp/mca411-l6-state.json`) : `go -C code test -race -count=1 ./internal/core ./internal/cistep ./internal/controller` et `go -C code run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules,controller-doc`.
@@ -525,7 +525,7 @@ Accord de l'utilisateur : « J'autorise l'exécution du lot L7 du plan de MCA-41
 
 Règles :
 - Avant toute action sur le cluster, appliquer `cluster-health` et noter l'état initial (ex. `Pause` ou `Production`) pour le rétablir à la fin. Ne jamais exporter `MCA_STATE_FILE` vers `/tmp` pour les commandes réelles sur le banc.
-- Interdits absolus : jamais `RECREATE_CLUSTER=1`, `--destroy`, `teardown`, `reset platform`, `kiac delete cluster`, suppression de PVC (sauf Q15=`15.2` explicitement actée pour le seul `woodpecker/maven-cache`), modification de `.local/backups/forgejo-dump.zip`, ni `container system stop`/`restart` (MCA-389).
+- Interdits absolus : jamais `RECREATE_CLUSTER=1`, `--destroy`, `teardown`, `reset platform`, `kiac delete cluster`, suppression de PVC (seule exception explicitement actée par la décision `15.2` : avant synchronisation GitOps, vérifier `kubectl --context mca-cluster-context --cache-dir /tmp/mca-kubecache get pvc -n woodpecker maven-cache` est `Pending` avec 0 pod consommateur, puis laisser Argo CD supprimer cet unique PVC ; tout autre PVC reste strictement intact), modification de `.local/backups/forgejo-dump.zip`, ni `container system stop`/`restart` (MCA-389).
 - Livrer d'abord (avec tests Go) la panne réversible `fault quality` et son diagnostic `platform diagnose` pour PANNE-3, puis reconstruire les images locales nécessaires, déployer via `infra-gitops` et exécuter les **9 preuves dans l'ordre exact de `plan.md` §3 L7** : (1) `offline-images --check`, (2) `day0 --verify`, (3) CI-5 (`title === NaN`, rejeu local IA, `'NaN'` littéral préservé, promotion même digest), (4) CI-6 (pipeline applicatif refusé + contre-preuve humaine `biome-ignore`/`bearer:disable` distincte), (5) `legacy-out-of-scope.js` (`security-first` mode dégradé + dette) et escalade `11.1` (`security_critical`), (6) PANNE-3 (`fault quality` strict vs `security-first` + `platform diagnose`), (7) `projects test-pr demo-app --yes --watch`, (8) **retour arrière AVANT reset** (revenir à l'ancienne révision GitOps + contrat/contrôleur compatibles conjointement, prouver 1 pipeline vert sur l'ancienne révision, puis réappliquer la nouvelle révision), (9) R15 (`CONFIRM_RECETTE=1 mca-platform reset acceptance` + `day0 --verify` = 0, trim unique, preuves hors recette intactes).
 - Conserver hors des historiques purgés les références exactes de retour arrière ; annuler toute modification temporaire ; consigner toutes les preuves (machine `scutil --get LocalHostName`, cluster `mca-cluster`, commit exact, durées, digests promus) dans `.local/state/mca411-l7-notes.txt`.
 - Si une correction de code s'impose pendant la recette, commiter sur `mca-411-alleger-et-accelerer` (`MCA-411 : …`, ≤ 72 car.) et pousser aussitôt.

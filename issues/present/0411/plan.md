@@ -4,9 +4,9 @@ Ce document spécifie l'architecture cible, les contrats, les contrôles de séc
 
 ---
 
-## 1. Synthèse des décisions actées, défauts sûrs et invariants
+## 1. Synthèse des décisions actées et invariants
 
-Toutes les décisions de cadrage de MCA-411 sont actées (`design.md` §5.1). Les trois arbitrages fonctionnels résiduels (`design.md` §5.2, questions **13**, **14** et **15**) disposent chacun d'un défaut sûr explicite ci-dessous et ne bloquent aucunement le lot **L0** :
+Toutes les décisions de cadrage et d'arbitrage de MCA-411 (questions **1 à 15**) sont actées (`design.md` §5.1) :
 
 | Décision | Choix retenu | Effet structurant dans ce plan |
 |---|---|---|
@@ -22,9 +22,9 @@ Toutes les décisions de cadrage de MCA-411 sont actées (`design.md` §5.1). Le
 | **11.1** | Escalade failles de code graves en `security-first` | Liste courte et fermée de règles `security_critical` escaladées à l'administrateur dans tous les chemins (`decideQuality`, `repairFailed`, `no_patch`, plafond, relance) ; tolérance dégradée maintenue pour les `bug` (**L4a**) |
 | **12.1** | `trivy config` + SBOM + `Kubeconform` en CI standard | Zéro `trivy-db`, zéro serveur, versions et SHA-256 épinglés (**L6**) ; `trivy image` suivi dans **MCA-413** |
 | **Sécurité** | Document de référence dédié | Rédaction de `docs/architecture/security.md` (4 couches, couvert/non couvert, fonctionnement exact et choix) (**L8a**) |
-| **Q13** *(ouvert)* | Défaut sûr **`13.1`** (escalade bloquante simple) | Aucune dérogation manuelle qualité en L4a sauf si l'utilisateur arbitre `13.2` (exception datée dans `config/projects.yaml`) avant L3a/L4a |
-| **Q14** *(ouvert)* | Défaut sûr **`14.1`** (`Kubeconform` bloquant + courte liste critique `trivy config` bloquante qualifiée en L0) | Si l'utilisateur arbitre `14.2` avant L6, `trivy config` passe en 100 % informatif |
-| **Q15** *(ouvert)* | Défaut sûr **`15.1`** (aucune suppression automatique du PVC `woodpecker/maven-cache`) | Si l'utilisateur arbitre `15.2` avant L1b/L7, le retrait de `cache-for-building-pvc.yaml` est explicitement autorisé |
+| **13.1** | Escalade bloquante simple (`11.1`) | Aucune clé d'exception manuelle qualité dans `config/projects.yaml` ; correction obligatoire du code avant promotion (**L3a, L4a**) |
+| **14.1** | `Kubeconform` bloquant + courte liste critique `trivy config` bloquante | Liste critique `trivy config` qualifiée sans faux positif en L0 ; tous les autres constats publiés en informatif (**L0, L6**) |
+| **15.2** | Retrait explicitement autorisé du seul PVC `woodpecker/maven-cache` | Suppression de `cache-for-building-pvc.yaml` en L1b ; vérification préalable en L7 qu'il est `Pending` avec 0 pod consommateur avant synchronisation GitOps ; tout autre PVC reste strictement protégé (**L1b, L7**) |
 
 Invariants non négociables :
 - Dépôt **100 % Go** (`code/`), zéro `.py`/`.sh`/`.rb` suivi dans Git.
@@ -51,7 +51,7 @@ Invariants non négociables :
     - **Refusé explicitement** lors de la validation GitOps (`mca-ci-step infra-check`) et au Day-0 (`ValidateQuality` / `ValidateProjectQuality`) ;
     - **Échec fermé (`unavailable`)** côté contrôleur (corriger `code/internal/core/pipelines.go:47` qui désactive aujourd'hui silencieusement l'analyse quand `ValidateProjectQuality` remonte des erreurs).
   - **Historique** : conserver intacte la désérialisation de `state.json` existant (`SonarProject`, `QualityResult`, `QualityDebt` dans `code/internal/store/state.go`).
-  - **Arbitrage Q13** : sous le défaut sûr `13.1`, aucune clé d'exception manuelle n'est ajoutée ; si l'utilisateur arbitre `13.2`, ajouter `allowed_findings: [{rule, file, reason, expires}]` validé et vérifié côté contrôleur.
+  - **Décision `13.1`** : aucune clé d'exception manuelle qualité n'est ajoutée au contrat.
 - **Console** : aucun écran ni commande de bascule de modules (décision `9`).
 
 ### 2.2 Outils tiers épinglés, kit hors ligne multi-architectures (`arm64` + `amd64`) et câblage atomique
@@ -93,7 +93,7 @@ Invariants non négociables :
 - **Validation contrôleur (`routes_ci.go`, `candidate_result.go`, `promote.go`, `workers.go`)** :
   - `qualityGate` vérifie dépôt, PR ouverte, `headSHA == sha`, `pipeline == activePipeline` et `policy_digest == expectedPolicyDigest` (calculé/fourni par la plateforme). Toute réponse tardive ou doublon divergent d'un ancien pipeline est rejetée sans écraser un verdict plus récent.
   - `validatedConditions` (`candidate_result.go:654-740`) vérifie `q.SHA == sha && q.PipelineNumber == pipeline && q.PolicyDigest == expectedPolicyDigest` **et** l'étape Woodpecker `quality-gate == success`, ainsi que `install` et `regression == success` (ainsi une tolérance accordée en amont de `regression` ne permet jamais de fusionner avec des tests unitaires rouges).
-  - **Escalade `11.1`** : une table fermée et versionnée (figée à l'issue de L0) classe chaque règle SAST bloquante en `security_critical` (injection de commande, injection SQL/NoSQL, exécution de code arbitraire `eval`, traversée de chemin, XSS critique) vs `security` (bloquant en mode strict, traité avec la règle ci-dessous en `security-first` : seuls les constats `bug` — et `security` non critiques explicitement listés si qualifiés — sont éligibles à `degraded` ; **tout constat `security_critical` interdit `degraded` et `quality-waived`** dans `decideQuality`, `repairFailed`, `no_patch`, plafond de tentatives et relance → escalade immédiate selon défaut sûr **`13.1`**).
+  - **Escalade `11.1`** : une table fermée et versionnée (figée à l'issue de L0) classe chaque règle SAST bloquante en `security_critical` (injection de commande, injection SQL/NoSQL, exécution de code arbitraire `eval`, traversée de chemin, XSS critique) vs `security` (bloquant en mode strict, traité avec la règle ci-dessous en `security-first` : seuls les constats `bug` — et `security` non critiques explicitement listés si qualifiés — sont éligibles à `degraded` ; **tout constat `security_critical` interdit `degraded` et `quality-waived`** dans `decideQuality`, `repairFailed`, `no_patch`, plafond de tentatives et relance → escalade immédiate selon la décision actée **`13.1`**).
   - **Politique de dette (`promote.go:461-482`)** : enregistrer `ScopeDigest` et `PolicyDigest` avec la dette ; ne solder `QualityDebt[projName]` que sur `Verdict == "pass"` avec périmètre comparable (`ScopeDigest` non rétréci) et jamais sur `disabled`, `skipped`, `unavailable` ou `unanalyzed`.
 
 ### 2.4 Rejeu local exact dans les deux workers IA (`code/internal/worker/`, `code/internal/controller/workers.go`)
@@ -127,7 +127,7 @@ Invariants non négociables :
 
 - **Séparation exacte des cibles** (le dépôt applicatif `demo-app` ne contient pas ses manifestes K8s, qui vivent dans `apps-gitops` et `infra-gitops`) :
   1. **Sur PR applicative (`RenderCandidatePipeline`)** :
-     - **`trivy config`** exécuté hors ligne (`--skip-check-update --offline-scan --skip-version-check --disable-telemetry --config-check /etc/mca-quality/trivy-checks`) dans `quality-gate` sur le `Dockerfile` déclaré par le projet (`project.Dockerfile`). Politique selon défaut sûr **`14.1`** : bloquant uniquement sur la courte liste critique qualifiée en L0 (sans faux positif sur `demo-app`), les autres constats publiés en informatif dans le commentaire PR.
+     - **`trivy config`** exécuté hors ligne (`--skip-check-update --offline-scan --skip-version-check --disable-telemetry --config-check /etc/mca-quality/trivy-checks`) dans `quality-gate` sur le `Dockerfile` déclaré par le projet (`project.Dockerfile`). Politique selon la décision actée **`14.1`** : bloquant uniquement sur la courte liste critique qualifiée en L0 (sans faux positif sur `demo-app`), les autres constats publiés en informatif dans le commentaire PR.
      - **SBOM CycloneDX** généré hors ligne par Trivy (`trivy fs --format cyclonedx --skip-db-update --skip-version-check --disable-telemetry --scanners ""` ou commande exacte qualifiée en L0 sans `trivy-db`) sur le dépôt candidat : clairement qualifié d'**inventaire sources/dépendances** (l'inventaire/scan OS de l'image produite relève de **MCA-413**), **100 % informatif** (état `SBOM indisponible` signalé sans jamais bloquer), lié au SHA candidat, au numéro de pipeline et rattaché dans les preuves au digest `sha256:` promu.
   2. **Sur PR GitOps (`infra-check` et `apps-gitops-validate` dans `code/internal/cistep/checks.go:55-155`)** :
      - **`infra-check`** : valider le YAML **rendu** par `helm template` (`mca-root` et `mca-services` avec leurs fichiers de valeurs) via **`kubeconform -strict -summary`** (schémas locaux K3s `v1.37` + CRD `argoproj.io`/`gateway.networking.k8s.io`) **bloquant** sur tout schéma invalide, schéma manquant ou rendu vide, complété par `trivy config` hors ligne sur ces manifestes rendus.
@@ -145,7 +145,7 @@ Invariants non négociables :
   - **Repli explicite** : si `@playwright/mcp` `0.0.83` échoue avec la révision alignée, conserver les 3 navigateurs officiels (R4 intacte) et déclarer le dédoublonnage non acquis sans bloquer le reste du chantier.
 - **Empreinte plateforme (`C2`, `C3`, `C5`, lot L1b)** :
   - Désactiver l'agent générique dans `code/gitops/infra-gitops/woodpecker/helm-values/woodpecker-values.yaml:31-45` (`agent.enabled: false`), conserver `woodpecker-mca-agent`, et aligner la liste des services (`code/internal/platform/ops/platform.go:32`) et le diagnostic (`code/internal/tools/diagnostichelper/layers.go:1693`).
-  - PVC `woodpecker/maven-cache` (`cache-for-building-pvc.yaml`) : sous le défaut sûr **`15.1`**, ne plus le déployer sur une installation neuve tout en préservant le PVC existant contre le `prune` de `woodpecker-resources-app.yaml` (`Prune=false` / conservation sur banc existant) ; sous **`15.2`** (si autorisé par l'utilisateur), retirer le fichier après vérification que le PVC est `Pending` sans consommateur.
+  - PVC `woodpecker/maven-cache` (`cache-for-building-pvc.yaml`, décision actée **`15.2`**) : retirer le fichier `code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` en L1b ; en L7, vérifier avant synchronisation GitOps que le PVC `woodpecker/maven-cache` est bien `Pending` et sans aucun pod consommateur, puis laisser Argo CD le supprimer lors de la mise à niveau (tout autre PVC demeure strictement protégé).
   - Désactiver `dex.enabled: false` et `notifications.enabled: false` dans `RenderArgoCDValues()` (`code/internal/platform/day0/render.go`), et documenter la commande `helm upgrade argocd ...` appliquée en L8b sur le banc existant.
   - Nettoyer `.local/test-tmp/mca-256-go-build` et purger automatiquement les répertoires temporaires obsolètes.
 - **Cycle court multi-rôles & `offline-images` (`B1`, `B2`, `C4`, lot L2)** :
@@ -223,8 +223,8 @@ Chaque lot tient dans une session d'exécution, laisse `git status --short` et `
 
 ### Lot L1b — `mca-build` parallélisé, dédoublonnage `mca-worker-ui` (`3.4`) et empreinte (`C2`, `C3`, `C5`)
 
-- **Fichiers visés** : `code/cmd/mca-build/*`, `code/cmd/mca-worker-ui/Dockerfile`, `code/images/mcp/*`, `code/images/mca-browser-check.js`, `code/gitops/infra-gitops/woodpecker/helm-values/woodpecker-values.yaml`, `code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` (selon **Q15**), `code/internal/platform/ops/platform.go:32`, `code/internal/tools/diagnostichelper/layers.go:1693`, `code/internal/platform/day0/render.go`, nettoyage `.local/test-tmp/`.
-- **Travaux** : parallélisation `mca-build` (worker pool borné, manifeste atomique trié préservant les cibles non reconstruites, respect `GOMODCACHE` externe), alignement `playwright-core` (`3.4`) avec test réel Chromium (Test + MCP) + Firefox + WebKit (et repli documenté), désactivation `woodpecker-agent-0` + mise à jour diagnostics, traitement PVC `maven-cache` selon **Q15** (défaut `15.1` : zéro suppression PVC), désactivation `argocd-dex-server` + `argocd-notifications-controller` dans `RenderArgoCDValues()`, purge `.local/test-tmp/`.
+- **Fichiers visés** : `code/cmd/mca-build/*`, `code/cmd/mca-worker-ui/Dockerfile`, `code/images/mcp/*`, `code/images/mca-browser-check.js`, `code/gitops/infra-gitops/woodpecker/helm-values/woodpecker-values.yaml`, `code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` (suppression actée `15.2`), `code/internal/platform/ops/platform.go:32`, `code/internal/tools/diagnostichelper/layers.go:1693`, `code/internal/platform/day0/render.go`, nettoyage `.local/test-tmp/`.
+- **Travaux** : parallélisation `mca-build` (worker pool borné, manifeste atomique trié préservant les cibles non reconstruites, respect `GOMODCACHE` externe), alignement `playwright-core` (`3.4`) avec test réel Chromium (Test + MCP) + Firefox + WebKit (et repli documenté), désactivation `woodpecker-agent-0` + mise à jour diagnostics, retrait de `cache-for-building-pvc.yaml` (décision `15.2` autorisant la suppression de ce seul PVC `Pending`), désactivation `argocd-dex-server` + `argocd-notifications-controller` dans `RenderArgoCDValues()`, purge `.local/test-tmp/`.
 - **Contrôles** : tests `./cmd/mca-build ./internal/platform/day0 ./internal/tools/diagnostichelper`, `mca-build` 3 cibles + `-verify`, build & exécution `mca-browser-check.js` sur les 3 navigateurs dans Apple `container`.
 - **Retour arrière** : réversion des commits du lot.
 
@@ -242,7 +242,7 @@ Chaque lot tient dans une session d'exécution, laisse `git status --short` et `
 ### Lot L3a — Contrat projet `quality.static_analysis` et migration fail-closed
 
 - **Fichiers visés** : `code/internal/core/types.go`, `contract.go`, `pipelines.go`, `code/internal/store/state.go`, `code/internal/cistep/checks.go`, `config/projects.yaml`.
-- **Travaux** : migration exacte selon §2.1 (absent = désactivé, `quality.sonar` transitoire accepté et normalisé, double déclaration refusée, contrat invalide refusé en `infra-check`/Day-0 et fail-closed côté contrôleur, historique `state.json` préservé ; ajout éventuel `allowed_findings` uniquement si **Q13 = `13.2`**).
+- **Travaux** : migration exacte selon §2.1 (absent = désactivé, `quality.sonar` transitoire accepté et normalisé, double déclaration refusée, contrat invalide refusé en `infra-check`/Day-0 et fail-closed côté contrôleur, historique `state.json` préservé ; aucune clé d'exception manuelle qualité selon décision `13.1`).
 - **Tests Go écrits d'abord** : tous les cas de la table §2.1, conflit ancien/nouveau, bloc invalide fail-closed, lecture d'un `state.json` historique.
 - **Contrôles** : `go -C code test -race -count=1 ./internal/core ./internal/store ./internal/cistep` + `mca-check --only go-vet,golangci-lint,check-project-rules`.
 - **Retour arrière** : réversion du lot.
@@ -259,7 +259,7 @@ Chaque lot tient dans une session d'exécution, laisse `git status --short` et `
 ### Lot L4a — Porte qualité CI standard (`10.1`, `11.1`), intégrité et contrat contrôleur
 
 - **Fichiers visés** : `code/internal/core/pipelines.go`, `classify.go`, `diff.go`, `code/internal/cistep/*`, `code/internal/controller/routes_ci.go`, `candidate_result.go`, `promote.go`, `workers.go`, `code/internal/store/state.go`, `docs/architecture/controller.md`.
-- **Travaux** : étape unique `quality-gate` après `security-gate` et avant `install`/`regression`, copie lecture seule des fichiers suivis, config plateforme exclusive, envoi authentifié avant `install`, vérification complétude fichiers attendus, anti-contournement humain + IA (commentaire vs chaîne littérale), enrichissement `QualityResult` (`PipelineNumber`, `PolicyDigest`, `ScopeDigest`) + `QualityIssue` (`Category`, `Engine`), escalade `11.1` dans tous les chemins (selon **Q13**, défaut `13.1`), solde de dette uniquement sur `pass` comparable, mise à jour `docs/architecture/controller.md`.
+- **Travaux** : étape unique `quality-gate` après `security-gate` et avant `install`/`regression`, copie lecture seule des fichiers suivis, config plateforme exclusive, envoi authentifié avant `install`, vérification complétude fichiers attendus, anti-contournement humain + IA (commentaire vs chaîne littérale), enrichissement `QualityResult` (`PipelineNumber`, `PolicyDigest`, `ScopeDigest`) + `QualityIssue` (`Category`, `Engine`), escalade `11.1` bloquante simple dans tous les chemins (décision `13.1`), solde de dette uniquement sur `pass` comparable, mise à jour `docs/architecture/controller.md`.
 - **Tests Go écrits d'abord** : strict et `security-first` (`bug` vs `security_critical` vs `security`, résultats mixtes), rapport absent/illisible/0 fichier/fichier omis (`unavailable`), directive de contournement en commentaire (humain + IA → `integrity_violation`) vs chaîne littérale innocente (`pass`), fausse preuve candidate, réponse tardive, 2 exécutions même SHA, dette conservée sur `disabled`/`unavailable`/périmètre rétréci, tests unitaires rouges toujours bloquants même après tolérance qualité.
 - **Contrôles** : `go -C code test -race -count=1 ./internal/core ./internal/store ./internal/cistep ./internal/controller` + `mca-check --only go-vet,golangci-lint,check-project-rules,controller-doc`.
 - **Retour arrière** : réversion du lot.
@@ -283,7 +283,7 @@ Chaque lot tient dans une session d'exécution, laisse `git status --short` et `
 ### Lot L6 — Contrôles complémentaires CI standard (`12.1`) : `trivy config`, SBOM CycloneDX et `Kubeconform`
 
 - **Fichiers visés** : `code/internal/core/pipelines.go`, `code/internal/cistep/*`, `code/internal/controller/routes_ci.go`, `code/internal/platform/day0/verify_images.go`.
-- **Travaux** : `trivy config` hors ligne sur `Dockerfile` applicatif (selon **Q14**, défaut `14.1`) et manifestes rendus GitOps ; génération SBOM CycloneDX informatif (inventaire sources/dépendances, jamais bloquant, état `SBOM indisponible` géré, lié au SHA/pipeline/digest promu) ; `kubeconform -strict -summary` bloquant sur les YAML **rendus** Helm (`infra-check`) et Kustomize (`apps-gitops-validate`) ; restitution claire dans Forgejo.
+- **Travaux** : `trivy config` hors ligne sur `Dockerfile` applicatif et manifestes rendus GitOps (décision `14.1` : courte liste critique L0 bloquante, le reste informatif) ; génération SBOM CycloneDX informatif (inventaire sources/dépendances, jamais bloquant, état `SBOM indisponible` géré, lié au SHA/pipeline/digest promu) ; `kubeconform -strict -summary` bloquant sur les YAML **rendus** Helm (`infra-check`) et Kustomize (`apps-gitops-validate`) ; restitution claire dans Forgejo.
 - **Tests Go écrits d'abord** : `Dockerfile` sain vs fautif, manifeste Helm/Kustomize rendu valide vs invalide vs rendu vide vs schéma CRD, SBOM généré et non bloquant en échec, exécution 100 % hors ligne (zéro `trivy-db`).
 - **Contrôles** : tests ciblés `./internal/core ./internal/cistep ./internal/controller` + essai Apple `container` (`arm64` + `amd64`, réseau coupé) consigné dans `.local/state/mca411-l6-notes.txt`.
 - **Retour arrière** : retrait des 3 appels CLI sans impact sur le reste.
@@ -293,7 +293,7 @@ Chaque lot tient dans une session d'exécution, laisse `git status --short` et `
 - **Objet** : prouver de bout en bout sur `MacStudio2` (`mca-cluster`, `mca-cluster-context`, `*.mca.local`) la nouvelle chaîne complète **avant** de retirer SonarQube, avec `fault quality` réversible pour PANNE-3 et preuve réelle de retour arrière **avant** la remise à zéro.
 - **Preuves exigées** (appliquer `cluster-health` d'abord ; consigner machine, cluster, commit, digests et durées dans `.local/state/mca411-l7-notes.txt`) :
   1. `mca-platform offline-images --check` = 0 ;
-  2. Déploiement via `infra-gitops` et `mca-platform day0 --verify` = 0 ;
+  2. Contrôle préalable `kubectl get pvc -n woodpecker maven-cache` (`Pending`, 0 pod consommateur) avant synchronisation GitOps (décision `15.2`), déploiement via `infra-gitops` (constatant la disparition de ce seul PVC et l'intégrité de tous les autres PVC) et `mca-platform day0 --verify` = 0 ;
   3. **CI-5** (`title === NaN`) : blocage PR → réparation IA avec rejeu local → `validateTitle('NaN')` préservé → préproduction → fusion fast-forward → promotion même digest ;
   4. **CI-6** : refus du pipeline applicatif + contre-preuve humaine distincte de directive `biome-ignore`/`bearer:disable` escaladée ;
   5. **`security-first`** : défaut hors périmètre IA (`legacy-out-of-scope.js`, mode dégradé sur bug + dette) + escalade `11.1` sur faille `security_critical` ;

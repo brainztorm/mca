@@ -131,3 +131,16 @@ Revue consignée dans `reviews.md` (commit `1a97825`).
 Spécifications d'implémentation réécrites dans `plan.md` et `supervision.md` (lots L0 à L8b) et complétées dans `design.md` (corrections factuelles et trois arbitrages ouverts Q13, Q14 et Q15 en §5.2, aucun ne bloquant L0). Aucune implémentation de code ni action sur le cluster engagée.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-03 21:24 — utilisateur
+
+> 13. 1
+> 14. 1
+> 15. 2
+> Si pas d'autres arbitrages, donne le prompt executeur
+
+## 2026-12-03 21:25 — Antigravity
+
+Arbitrages `13.1` (escalade bloquante simple sans exception manuelle), `14.1` (`Kubeconform` bloquant + courte liste critique `trivy config` qualifiée en L0 bloquante, le reste informatif) et `15.2` (retrait explicitement autorisé du seul PVC `Pending` `woodpecker/maven-cache` après vérification `Pending`/0 pod consommateur, tout autre PVC demeurant protégé) consignés dans `design.md`, `plan.md` et `supervision.md`. Plus aucun arbitrage ouvert avant L0.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).

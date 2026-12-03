@@ -1,6 +1,6 @@
 # MCA-411 — Conception : pistes d'allègement, étude de marché qualité et arbitrages
 
-Ce document rassemble les pistes d'allègement et d'accélération issues des mesures de `research.md`, l'ensemble des décisions actées et les trois arbitrages fonctionnels résiduels (questions 13 à 15) qui cadrent les spécifications d'implémentation (`plan.md` et `supervision.md`), sans engager aucune implémentation avant accord explicite (règles n° 1 et n° 3 d'`AGENTS.md`).
+Ce document rassemble les pistes d'allègement et d'accélération issues des mesures de `research.md` et l'ensemble des décisions actées (questions 1 à 15) qui cadrent les spécifications d'implémentation (`plan.md` et `supervision.md`), sans engager aucune implémentation avant accord explicite (règles n° 1 et n° 3 d'`AGENTS.md`).
 
 ---
 
@@ -62,7 +62,7 @@ Architecture retenue (données vérifiées le 03/12/2026) :
 | # | Piste | Effet attendu | Effort | Effet sur les tests | Réversibilité |
 |---|---|---|---|---|---|
 | **C1** | **Image navigateur `local/mca-worker-ui` (décision `3.4`)** : garder les 3 navigateurs officiels (Chromium + Firefox + WebKit) préparés par défaut (R4 intacte) et aligner `playwright-core` entre `@playwright/test` (`1.64.0`) et `@playwright/mcp` (`1.64.0-alpha`) pour supprimer uniquement le **second Chromium en double** (avec contrôle réel des 3 navigateurs et repli documenté si `@playwright/mcp` casse) | Supprime la duplication de Chromium dans l'image sans rien perdre | Faible | Aucun retrait de capacité UI | Totale |
-| **C2** | **Supprimer l'agent Woodpecker générique redondant (`woodpecker/woodpecker-agent-0`)** et traiter le PVC orphelin `woodpecker/maven-cache` (5 Gi `Pending`, arbitrage Q15) | -1 pod, arrêt/démarrage et diagnostic plus propres | Très faible | Aucun (tous les pipelines MCA tournent sur `mca-ci/woodpecker-mca-agent-0`) | Totale (hors suppression PVC) |
+| **C2** | **Supprimer l'agent Woodpecker générique redondant (`woodpecker/woodpecker-agent-0`)** et retirer le PVC orphelin `woodpecker/maven-cache` (5 Gi `Pending`, retrait explicitement autorisé : décision `15.2`) | -1 pod, arrêt/démarrage et diagnostic plus propres | Très faible | Aucun (tous les pipelines MCA tournent sur `mca-ci/woodpecker-mca-agent-0`) | Totale (hors suppression PVC) |
 | **C3** | **Désactiver `argocd-dex-server` et `argocd-notifications-controller`** dans `RenderArgoCDValues()` (avec commande `helm upgrade` documentée pour banc existant) | -2 pods permanents, -44 MiB RAM, -30 Mo d'image | Très faible | Aucun (ni Dex ni notifications utilisés par MCA) | Immédiate |
 | **C4** | **Ne pas injecter dans les nœuds K3s les images de base de build** (`renovate`, `python`, base navigateur) qui ne tournent jamais telles quelles en pod (tout en les gardant dans le kit de build) | Moins de données injectées dans les VM au Day-0 | Faible | Aucun à l'exécution cluster | Totale |
 | **C5** | **Nettoyer `.local/test-tmp/`** (et purger automatiquement les répertoires temporaires obsolètes comme `mca-256-go-build`, 3,6 Go) | Récupération immédiate de 3,6 Go sur le disque local | Trivial | Aucun | Immédiate |
@@ -111,10 +111,13 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 - **Question 11 — Mise à jour de dépendance vulnérable avec faille de code grave** : **tranchée (`11.1`)** — escalader à l'administrateur sur une courte liste de failles de code graves qualifiées, tout en conservant le mode dégradé pour les petits bugs fonctionnels.
 - **Question 12 — Ajouts rapides complémentaires en CI standard** : **tranchée (`12.1`)** — intégrer en CI standard `Trivy` statique (`trivy config` sur `Dockerfile` et manifestes) + génération d'un SBOM CycloneDX informatif en preuve + `Kubeconform` (schémas Kubernetes), tous épinglés par SHA-256 / digest `sha256:`. L'option `12.2` (`trivy image` pour les CVE OS/runtime de l'image produite) est consignée dans **MCA-413** (`future/`).
 - **Documentation sécurité dédiée** : ajout explicite de la rédaction de **`docs/architecture/security.md`** (couverture effective des 4 couches, angles morts assumés dont renvoi MCA-413, fonctionnement MCA et choix d'architecture).
+- **Question 13 — Action de l'administrateur après escalade d'une faille de code grave (`11.1`)** : **tranchée (`13.1`)** — escalade bloquante simple jusqu'à correction effective du code ; aucun mécanisme d'exception manuelle qualité.
+- **Question 14 — Politique de blocage de `trivy config` (`12.1`)** : **tranchée (`14.1`)** — `Kubeconform` bloquant sur les schémas Kubernetes invalides + courte liste critique `trivy config` bloquante qualifiée sans faux positif en L0 ; tous les autres constats publiés en informatif.
+- **Question 15 — Sort du PVC `woodpecker/maven-cache` (5 Gi `Pending`) sur le cluster existant** : **tranchée (`15.2`)** — retrait explicitement autorisé de cet unique PVC `Pending` sans pod consommateur (`code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` retiré en L1b, contrôle préalable `Pending`/0 pod consommateur avant synchronisation GitOps en L7). Tout autre PVC demeure strictement protégé (`AGENTS.md` §2).
 
-### 5.2 Arbitrages ouverts (issus des revues de spécifications — aucun ne bloque L0)
+### 5.2 Arbitrages ouverts
 
-Les trois points suivants changent concrètement ce que l'administrateur ou le développeur voit à l'usage (ou touchent un volume persistant existant). En attendant une réponse explicite, `plan.md` applique l'option recommandée (défaut sûr, réversible et conforme à `AGENTS.md` §2).
+Aucun arbitrage ouvert (toutes les questions 1 à 15 sont tranchées ; seul un éventuel `NO-GO` d'un outil obligatoire en L0 ouvrirait un arbitrage de repli). Le dossier de décision des questions 13 à 15 est conservé ci-dessous pour traçabilité.
 
 #### Question 13 — Action de l'administrateur après escalade d'une faille de code grave (`11.1`)
 
