@@ -273,3 +273,140 @@ Non vérifié : aucune commande sur `mca-cluster` ; aucun fait externe au dépô
   - **Q13** : pouvoir de l'administrateur après escalade d'une faille de code grave (`11.1`) — blocage simple jusqu'à correction (`13.1`, recommandé et défaut sûr) vs exception datée dans `config/projects.yaml` par règle/fichier sur le modèle d'`allowed_vulnerabilities` (`13.2`).
   - **Q14** : politique de blocage de `trivy config` (`12.1`) — `Kubeconform` bloquant + courte liste critique `trivy config` bloquante qualifiée en L0 (`14.1`, recommandé et défaut sûr) vs `Kubeconform` bloquant et tout `trivy config` informatif (`14.2`).
   - **Q15** : sort du PVC `woodpecker/maven-cache` (5 Gi `Pending`) sur le cluster existant — ne plus le créer en neuf tout en protégeant l'existant contre le `prune` Argo CD (`15.1`, recommandé et défaut sûr, conforme à `AGENTS.md` §2) vs autorisation explicite de retirer ce seul PVC `Pending` inutilisé lors de la mise à niveau (`15.2`).
+
+## 2026-12-03 — Claude (Opus 5.5), revue critique de l'étude SAST et des distributions Linux (Q16)
+
+**Verdict : ÉTUDE À CORRIGER AVANT ARBITRAGE.** Le diagnostic de fond tient : `Bearer` est à écarter et le moteur `Opengrep` reste le meilleur candidat SAST libre. Mais l'Option A repose sur un paquet de règles qui, une fois retirée sa partie sous `Commons Clause`, ne contient aucune règle pour 4 des 5 familles du corpus. Plusieurs faits amont sont inexacts ou incomplets, et la conclusion sur l'image de base s'inverse dès que tous les outils retenus sont statiques. Recommandation pour la Question 16 : **Option B** (`Opengrep` 2.1.0 + règles propres à MCA), sous un L0 bis aux critères fermés du §7, avec repli décidé d'avance sur l'Option E. Pour `mca-quality-tools`, retenir une **Alpine maintenue** épinglée par digest, et non `debian:bookworm-slim`.
+
+Revue menée seul, en lecture seule, le 2026-12-03 entre 22:00 et 22:35, sur `main` au commit `3e33852` : `sast-and-base-image-study.md`, `design.md`, `reviews.md`, `.local/state/mca411-l0-notes.txt`, corpus `351d6e0` lu par `git show`, `Dockerfile` du dépôt et tailles de `.local/offline-images/`. Les faits amont proviennent de l'API GitHub (`gh api`) et de l'API GitLab v4, au même moment. Les textes de licence ont été lus aux sources : `LICENSE` des dépôts, page `semgrep.dev/legal/rules-license`. Le binaire `opengrep_linux_aarch64` v2.1.0 a été téléchargé dans `/tmp`, sans être exécuté, pour mesurer sa taille compressée ; son SHA-256 `3abfc87d…6092` est identique à celui de L0. Aucun code, manifeste, cluster, issue ni branche touchés.
+
+### 1. Faits amont : vérification indépendante
+
+| Affirmation de l'étude | Constat au 2026-12-03 | Verdict |
+|---|---|---|
+| `semgrep/semgrep` 18 174 ★, v1.188.0 du 2026-12-02, LGPL-2.1 | Identique | Confirmé |
+| `Semgrep Rules License v1.0` : usage interne, ni distribution ni service | Texte exact sur `semgrep.dev/legal/rules-license` : *« You may use the rules only for your own internal business purposes. This license does not allow you to distribute the rules, or to make them available to others as a service. »* | Confirmé |
+| `opengrep/opengrep` 3 433 ★, v2.1.0 du 2026-11-25, actif le 2026-12-03 | 3 434 ★, 302 forks, dernier commit `81c51479` du 2026-12-03. La ligne v2 (retrait de Python, `#827`) date de la **v2.0.0 du 2026-11-13** : elle a trois semaines, et la v1.33.1 (2026-10-29) est maintenue en parallèle. Depuis le 2026-09-01, 100 commits sur `main` pour **3 auteurs** (Hoffman 51, Mostrous 27, Piróg 21) | Confirmé ; jeunesse de la v2 et facteur bus de 3 non dits |
+| `--enable-interfile` « expérimental, en développement actif » | Livré en v2.0.0 (`#779`). Il n'agit que sur les règles de taint portant `options.taint_interfile: true` (`docs/interfile/05-cli-and-tools.md`) | **Inexact.** Le test inter-fichiers de L0 ne prouvait rien : les règles `innerHTML` du paquet n'ont pas cette option, donc il ne dit rien du moteur |
+| Binaire 158,23 / 154,20 MiB brut | 165 911 416 / 161 695 104 octets | Confirmé |
+| « ~50–60 MiB compressé » | Mesuré sur `arm64` : **35,1 MiB** (`gzip -6`), **32,4 MiB** (`zstd -3`) | **Inexact**, et l'étude omet le facteur ×3 (voir §5) |
+| Binaire statique | Construit dans `alpine:3.22` (`.github/workflows/build-test-core-aarch64.yml`), donc **statique `musl`** | Confirmé ; conséquence au §6 |
+| « signé Cosign » | `.sig` et `.cert` publiés, mais les relevés L0 notent : *« Les signatures annexes n'ont pas été validées »* | Provenance Cosign **non vérifiée** |
+| `opengrep/opengrep-rules` archivé le 2025-11-28 | Créé **et** archivé le 2025-11-28. Description : *« Fork of semgrep-rules (December 13, 2024) »*. README : *« intended for research, testing & benchmarking »* | Incomplet : L0 a qualifié un **instantané de recherche figé en décembre 2024**, jamais maintenu. Son échec ne dit rien de l'écosystème `Opengrep` |
+| Adoption par Codacy et Qodana | `codacy/codacy-opengrep` actif le 2026-12-03 ; `qodana/opengrep-sast-rules` existe. Le financement « principalement par Aikido » n'a pas de source primaire consultée | Adoption confirmée ; financement non vérifié |
+| `qodana/opengrep-sast-rules` : MIT + LGPL-3.0 hors `jetbrains/` | 1 ★, 0 fork, créé le 2026-04-18, dernier commit `ef50bd41` du 2026-11-12. Licences exactes : `LICENSE` MIT GitLab, `rules/lgpl/LICENSE` LGPL-3.0, `jetbrains/LICENSE` LGPL-3.0-or-later + Commons Clause. Le README affirme que les règles `Commons Clause` *« have been intentionally excluded »* alors que `jetbrains/` en contient | Confirmé, mais le dépôt se contredit lui-même. **Couverture : voir ligne suivante** |
+| Option A « prête », couverture « à vérifier » | Hors `jetbrains/`, les règles JS sont `javascript/` (9 règles MIT) et `rules/lgpl/javascript/` (~75 règles issues de `njsscan`). On n'y trouve **aucune règle `child_process`** (seulement `shelljs`), **aucune règle `fs` non littérale** (la règle MIT `javascript/pathtraversal` de GitLab n'a pas été reprise), **aucun puits `innerHTML` DOM** (seulement moteurs de gabarits et React). La seule règle SQL (`rule-node_sqli_injection.yml`) déclare `languages: javascript` (le `.ts` n'est jamais analysé) et exige `require('$LIB')`. `java-basic` a été retiré le 2026-11-11 (`26351300`) : **plus aucune règle Java** | **Erreur bloquante** : à la lecture des règles, au plus `eval.js` serait détecté (1/5, non exécuté). « Prêt MCA-160 » est faux pour Java |
+| `gitlab-org/security-products/sast-rules` actif | Dernière activité le 2026-12-02, 32 ★, 49 forks, depuis 2021. **Deux pièges omis** : `rules/gitlab/` est sous **licence GitLab EE** (propriétaire, souscription requise en production) et `rules/lgpl-cc/` sous **LGPL-2.1 + Commons Clause** (issu de `semgrep-rules`). Contient `java/` (MIT) et `javascript/pathtraversal/rule-non-literal-fs-filename.yml` (MIT), qui accepte `node:fs/promises` mais seulement en `import $MOD from` ou `require` suivi de `$MOD.readFile` | Actif confirmé ; licences incomplètes |
+| `AikidoSec/opengrep-rules` (MIT), alternative active | 43 ★, **2 règles en tout** (injection de prompt dans les workflows GitHub, publication npm sans étape), dernier commit du 2026-06-04 | **Erreur** : ce n'est pas une source de règles SAST applicatives |
+| `Bearer/bearer` : commits « quasi exclusivement Dependabot/Go » | Correctifs fonctionnels de l'équipe Cycode **après** la v2.1.3 : `#2065` (2026-10-30, `--only-rule` avec règles externes) et `#2078` (2026-11-16). Le second corrige ceci : une règle personnalisée qui importe une règle partagée d'un autre `--external-rule-dir` était **ignorée en silence**, signalée seulement au niveau `debug`. `main` a 6 commits d'avance sur v2.1.3, sans version publiée | **Inexact**, et décisif pour l'Option C (§4) |
+| `Bearer/bearer-rules` : aucune règle depuis le 2025-11-10 | Dernier commit de règle `30a6919a` du 2025-11-10, puis 2 commits Dependabot le 2026-03-13 | Confirmé |
+| Causes des échecs de `Bearer` | Vérifiées dans `v0.48.4` : regex `\A(?i)fs(\/promises)?\z` et forme `$<FS>.$<METHOD>` ; `innerHTML` limité à `$<UNSANITIZED_INPUT:identifier>` avec `$<RECEIVER>()` comme assainisseur ; client `pg` détecté par son instanciation | Confirmé |
+| Causes des échecs d'`Opengrep` | `command.js` : `detect-child-process.yaml` attend `$CP = require('child_process')`, `import * as $CP` ou `import $CP from 'child_process'`, puis `$CP.exec`. Il y a donc **deux causes**, le préfixe `node:` **et** l'import nommé. `path.ts` : l'étude incrimine `path-join-resolve-traversal`, mais la règle pertinente est `javascript/lang/security/audit/detect-non-literal-fs-filename.yaml`, présente dans le paquet et ratée pour les mêmes deux causes | Incomplet |
+| Critère « Go ou Rust privilégié » (`comments.md`, décision 6.1) | Absent de l'étude. `Bearer` est en Go, `Biome` et `ast-grep` en Rust, `Opengrep` en OCaml | **Oubli** d'un critère acté par l'utilisateur |
+| Autres candidats sérieux | Non évalués : **règles `security` de `Biome`** (par exemple `noGlobalEval`) et **greffons GritQL de Biome 2** (annonce Biome 2.0 du 2025-06-17 : *« first iteration of Linter Plugins … match code snippets and report diagnostics »*), dans un binaire Rust déjà qualifié GO ; **`ast-grep`** (MIT, Rust, 16 856 ★, v0.51.3 du 2026-11-16, archive `musl` de ~8,7 Mo, motifs sans taint). `Joern` (Apache-2.0, actif, JVM lourde) est justement écarté. `eslint-plugin-security` (Apache-2.0, actif le 2026-10-30) et `njsscan` (LGPL-3.0, actif le 2026-10-27) : la « maintenance irrégulière » n'est pas sourcée | Oublis à mentionner ; pas de candidat qui changerait le verdict |
+| §1.1 : « OWASP, OpenSSF convergent sur quatre principes » | Aucun document ni section n'est cité. Le principe 4 (SonarQube Community) ne vient pas de l'OWASP ni de l'OpenSSF : c'est une déduction tirée de la grille commerciale de SonarSource | Attribution non sourcée |
+
+### 2. Audit du `NO-GO` L0 et du corpus de 32 fichiers
+
+**Le `NO-GO` est valide pour ce qui a été essayé, à savoir un paquet brut sur ce corpus.** Ce n'est pas un verdict sur les moteurs. Pour `Bearer`, il est solide sur trois points : `glibc`, règles gelées, 2/5. Pour `Opengrep`, c'est le `NO-GO` d'un instantané de recherche de 2024, pas celui du moteur.
+
+Représentativité des cinq positifs :
+
+1. **Syntaxe moderne légitime.** Le préfixe `node:` est d'usage courant : le témoin MCA lui-même l'emploie (`require('node:test')` dans `demo-app/test.js`). Les imports nommés et `import type` sont la norme en TypeScript. Le corpus ne triche pas.
+2. **Mais une seule variante par famille, choisie dans l'angle mort commun à tous les paquets.** Deux des cinq fichiers cumulent préfixe `node:` **et** import nommé (`command.js`, `path.ts`), ce qu'aucun paquet communautaire inspecté ne couvre (`Bearer`, `opengrep-rules`, GitLab, `njsscan`). Le seuil 5/5 était donc inatteignable sans règles écrites par MCA. C'est une exigence défendable, mais elle doit être dite comme telle. Le corpus mesure une forme syntaxique, pas une capacité.
+3. **Le style du vrai témoin n'est pas mesuré.** `demo-app` est en CommonJS (`require('fs')`), et aucun positif n'est en CommonJS.
+4. **Sources artificielles pour certains paquets.** Dans `command.js` et `eval.js`, `req` est le paramètre unique d'une fonction ordinaire, pas un gestionnaire Express `(req, res)`. Les règles qui définissent la source comme `function ($REQ, $RES, ...)` sont pénalisées sans raison (GitLab `rule-generic_path_traversal`, règles `njsscan`). `Bearer` et `opengrep-rules` ne le sont pas dans ces cas, car ils acceptent tout paramètre.
+5. **`xss.js` et `sql.ts` sont équitables.** Le premier révèle une vraie faiblesse de `Bearer` (identifiant simple seulement), le second un vrai trou des règles déclarées `javascript` seul.
+6. **La catégorie « faux positif » sur `demo-app` est contestable.** `express-check-csurf-middleware-usage` est **vrai** : le formulaire `POST /tasks` n'a pas de protection CSRF. `javascript_express_helmet_missing` est également vrai. Ce sont des vrais positifs de durcissement, de catégorie non critique. `html-in-template-string` ×5 (`escapeHtml` est appliqué) et `javascript_lang_logger_leak` (journal du port) sont, eux, de vrais faux positifs. Le critère utile est « 0 constat `security_critical` sur les témoins », pas « 0 faux positif ».
+7. **Défauts de relevé.** `Opengrep` a été lancé une seule fois sur tout le corpus : le code `1` est recopié sur chaque fichier, y compris les sains, ce qui rend la colonne trompeuse. Aucune mesure de durée ni de RSS pour `Opengrep` (§5 de L0 : `biome` et `bearer` seuls). `Biome` n'a tourné qu'avec le groupe `correctness` : ses règles `security` ne sont pas mesurées. Côté SonarQube, seuls les *issues* figurent (`javascript:S2688`). Les *security hotspots* de SonarJS (règles `eval` et commande OS) ne sont pas interrogés dans la sortie consignée, donc « 0/5 pour SonarQube » est **peut-être sous-estimé** (non vérifié).
+
+### 3. Licences et modèle MCA (kit hors ligne distribuable, rejeu local oMLX)
+
+| Licence (objet) | Distribution dans le kit | Restriction déterminante | Verdict |
+|---|---|---|---|
+| ELv2 (`Bearer` + `bearer-rules`) | Permise, licence et notices jointes | Interdit de fournir le logiciel à des tiers **en service hébergé ou géré** donnant accès à une part substantielle de ses fonctions. La clause ne se limite pas à un service « concurrent », contrairement à ce qu'écrit l'étude. Interdit aussi de contourner une clé de licence | Acceptable pour une installation sur site ; bloquerait une future offre MCA hébergée ; non OSI |
+| LGPL-2.1 (moteur `Opengrep`) | Permise, mais distribuer le binaire dans trois images OCI revient à distribuer du code objet. Il faut joindre le **code source complet correspondant** de la v2.1.0 ou une offre écrite valable 3 ans, en plus du texte de licence | Aucune restriction d'usage | L'étude ne parle que de « notices conservées », ce qui est **incomplet**. Archiver l'archive source v2.1.0 épinglée par SHA dans le kit. Les notices des bibliothèques liées statiquement restent à inventorier (non vérifié ici) |
+| MIT (GitLab, racine Qodana) | Permise | Conserver la mention « Copyright GitLab Inc. » | Sans risque |
+| LGPL-3.0 (règles issues de `njsscan`) | Permise : le YAML est sa propre source, joindre les textes LGPL-3.0 et GPL-3.0 | Une règle modifiée reste LGPL-3.0, modification signalée. Pas d'incompatibilité avec le moteur LGPL-2.1 : ce sont des données, non liées | Sans risque |
+| Commons Clause 1.0 (`opengrep-rules`, `jetbrains/`, `rules/lgpl-cc/`) | La distribution gratuite d'une preuve de concept n'est pas interdite en soi | Interdit de « vendre », y compris l'hébergement ou le support payant dont la valeur vient substantiellement du logiciel | L'exclusion se justifie par le produit visé et le statut non OSI, pas par une infraction de la preuve de concept actuelle |
+| Licence GitLab EE (`rules/gitlab/`) | Soumise à souscription | Propriétaire | **Omise par l'étude**, à exclure |
+| `Semgrep Rules License v1.0` | **Interdite** | Usage interne seul | Incompatible avec le kit, confirmé |
+| Règles écrites par MCA | Le dépôt n'a **aucun fichier `LICENSE`** : la mention « MIT/Apache-2.0 » de l'étude n'a pas de base | À décider par l'utilisateur si le kit doit être distribué | Point à signaler |
+
+Rejeu par IA locale (oMLX) : aucune de ces licences ne restreint le traitement local des constats ou des règles par un modèle, contrairement à SSALv1 pour SonarJS. Ce n'est donc pas un critère discriminant.
+
+### 4. Les cinq options
+
+| Option | Faisabilité réelle | Coûts cachés | Preuve de concept (règle n° 4) | MCA-160 | Verdict |
+|---|---|---|---|---|---|
+| **A** (`Opengrep` + Qodana hors `jetbrains/` + appoint MCA) | Le sous-ensemble autorisé ne couvre ni commande, ni chemin, ni DOM-XSS, ni SQL en TS (§1). L'« appoint MCA » devient l'essentiel du travail | Dépendance à un dépôt à 1 ★ qui contredit sa propre licence ; tri de ~85 règles JS bruyantes | Plus lourd que B pour le même résultat | Pas de Java ; Go et Python présents en MIT | **À retirer de la Q16.** Un paquet tiers reste possible plus tard, de préférence GitLab en amont en excluant `rules/gitlab/` et `rules/lgpl-cc/` : perfectionnement à proposer, pas à inclure |
+| **B** (`Opengrep` + règles MCA) | Réaliste : syntaxe Semgrep connue des LLM, taint intra-fichier, `opengrep --test` | (1) **Effet « réviser l'examen »** : des règles écrites pour 5 fichiers donnent 5/5 par construction, donc l'argument « 5/5 contre 0/5 pour SonarQube » de `design.md` (16.1) est tautologique et doit être reformulé. (2) **Contournement par l'IA de réparation** : une règle étroite se « corrige » par une variante (alias, `import * as`, `execSync`), d'où des puits larges et des variantes d'évasion au L0 bis. (3) Moteur v2 vieux de 3 semaines, 3 auteurs, OCaml hors préférence Go/Rust. (4) ~35 MiB compressés ×3 images par architecture. (5) Obligation de source LGPL. (6) `opengrep --test` hors du garde-fou 100 % Go : binaire `osx_arm64` à installer sur le Mac (accord requis) ou test en conteneur | Bonne : périmètre maîtrisé, zéro dépendance de règles tierces | Même moteur et même syntaxe pour Go, Python et Java ; règles MIT GitLab `go/`, `python/`, `java/` réutilisables après tri | **Recommandée, sous L0 bis (§7)** |
+| **C** (`Bearer` sur Debian) | Règles gelées ; en v2.1.3, des surcharges MCA dans un répertoire séparé qui importent `javascript_shared_*` seraient **ignorées en silence** (`#2078`, non publié) | Format propriétaire, ELv2, `glibc` qui impose Debian, corrections attendues d'un amont inactif | Mauvaise | 7 langages, sans taint inter-fonctions | **À écarter.** Seuls atouts : Go, binaire compact, détection PII |
+| **D** (spécialistes par langage) | Possible | Node ou Python dans l'image, un contrat par langage, contraire au « minimum d'abord » | Mauvaise | Fragmentée | **À écarter** |
+| **E** (sans SAST dédié) | Immédiate | Sous-estimée : groupe `security` de `Biome` non mesuré (`noGlobalEval` détecterait probablement `eval.js` et suffirait peut-être à démontrer l'escalade `11.1`) ; comparaison SonarQube biaisée (hotspots, §2) | Excellente ; l'utilisateur a admis « une petite régression » face au périmètre de SonarQube (6.1) | Aucune | **À garder comme repli explicite.** Variante **E+** à proposer : groupe `security` + 3 à 5 greffons GritQL de `Biome`, en Rust, sans nouveau binaire, motifs sans taint, greffons en « première itération » donc non qualifiés |
+
+### 5. Risques propres à `Opengrep`
+
+- **Poids réel** : les outils vont dans `mca-quality-tools`, `mca-worker-repair` et `mca-worker-ui` (`plan.md` lignes 69-70). Les archives de `.local/offline-images/` étant une par image, sans partage de couches, cela fait ~3 × 35 MiB, soit **~105 MiB compressés par architecture**, contre ~1 115 Mo retirés avec SonarQube. Le gain net reste net, mais l'étude, qui ne compte qu'une copie, sous-estime ce poids d'environ moitié.
+- **Mémoire** : le rejeu tourne dans un worker limité à `repair_memory: "2Gi"` (`config/projects.yaml:95`), partagé avec OpenHands. Par défaut, `Opengrep` parallélise selon le nombre de CPU visibles : fixer `--jobs` et mesurer sous limite. Les étapes CI n'ont pas de limite mémoire (`code/internal/core/pipelines.go`).
+- **`amd64`** : Rosetta ne prouve pas la compatibilité avec le processeur réel. Le serveur `miniserver` réel (décision 7.1) n'est ni mesuré ni vérifié : `opengrep --version` et une analyse native y sont à faire avant L7.
+- **Pérennité des règles** : règles MCA (maîtrise totale, maintenance par MCA), puis GitLab en amont (institutionnel depuis 2021, mais pièges EE et Commons Clause), puis Qodana (une entreprise, usage interne, 7 mois, contradictions de licence). Pour une preuve de concept : règles MCA.
+
+### 6. Distribution Linux de base
+
+- **Séparation par rôle : d'accord** (services Go statiques sur Alpine, workers déjà en `glibc`).
+- **La conclusion pour `mca-quality-tools` s'inverse avec B, E ou E+.** Tous les outils sont alors statiques. `Opengrep` est un binaire `musl` statique construit dans `alpine:3.22`. `Biome-musl` démarre sur les 6 bases en L0 (`Biome musl=0` partout). `Trivy` et `Kubeconform` sont en Go statique. La base n'a alors plus d'effet sur l'ABI ni sur les performances :
+  - L'argument « allocateur `musl` 3 à 10× plus lent » ne s'applique pas : `Opengrep` embarque déjà la `malloc` de `musl` quelle que soit la base, et Go a son propre allocateur.
+  - « `Biome-glibc` 20 % plus rapide (48 ms contre 60 ms) » repose sur **une seule exécution** par combinaison (§5 de L0), qui change à la fois de base et de variante du binaire. Ce chiffre n'est pas exploitable.
+  - **Utiliser `Biome-musl` dans les trois images** donne les mêmes binaires et le même `policy.digest` partout : parité stricte par construction, indépendante de la base.
+- **« `bookworm-slim` déjà en cache » est un argument qui disparaît** : son seul consommateur est `code/images/Dockerfile.sonar-scanner`, retiré en L8a.
+- **Cycles de vie** (`alpinelinux.org/releases.json`, `endoflife.date`) :
+  - `alpine:3.19` est hors support depuis le **2025-11-01**, soit depuis 13 mois, et non pas « proche de la fin de support ».
+  - `3.21` est aussi hors support depuis le 2026-11-01 : la fourchette « 3.21–3.24 » de l'étude est fausse. Versions maintenues : 3.22 (jusqu'au 2027-05-01), 3.23 (jusqu'au 2027-11-01), **3.24** (jusqu'au 2028-06-01, 3.24.4 du 2026-11-05).
+  - `bookworm` est en LTS jusqu'au 2028-06-30. `trixie` a un support standard jusqu'au 2028-08-09 et une LTS jusqu'au 2030-06-30.
+- **Recommandation** : `mca-quality-tools` sur **`alpine:3.24.x` épinglée par digest**, jamais sur `alpine:3.19.1` en fin de vie. `debian:trixie-slim`, plutôt que `bookworm-slim` déjà en LTS, seulement si un outil `glibc` est retenu (Option C). La montée des quatre images existantes en `alpine:3.19.1` est un perfectionnement à proposer à l'utilisateur (règle n° 4), hors Q16.
+- **CVE OS (MCA-413)** : MCA-413 vise les images produites par la CI des applications, pas l'outillage de MCA. Le choix de base pour `mca-quality-tools` y pèse peu ; Alpine garde de toute façon la plus petite surface.
+- **Constat signalé, sans issue créée (règle n° 5)** : `node:20.12.2-bookworm-slim` sert d'image Node de la CI (`code/internal/core/pipelines.go:17`), de base à `demo-app` et de source Node pour `mca-worker-repair`. Or Node 20 est en fin de vie depuis le 2026-04-30. C'est à rapprocher de MCA-413.
+- **Distroless et Wolfi** : d'accord, hors besoin de la preuve de concept.
+
+### 7. Verdict et formulation recommandée de la Question 16
+
+**Corrections à apporter à l'étude avant de soumettre la Q16** :
+
+1. Retirer l'Option A, ou la requalifier avec sa couverture réelle de 1/5 à la lecture des règles.
+2. Retirer `AikidoSec/opengrep-rules`.
+3. Ajouter les pièges de licence de GitLab (`rules/gitlab/` EE, `rules/lgpl-cc/` Commons Clause).
+4. Corriger le statut d'`--enable-interfile`, la taille compressée et l'activité du moteur `Bearer` (`#2065`, `#2078`).
+5. Ajouter le critère Go/Rust (6.1).
+6. Reformuler l'argument « 5/5 contre 0/5 ».
+7. Compléter l'obligation de source LGPL-2.1.
+8. Signaler l'absence de licence du dépôt MCA.
+9. Inverser la conclusion d'image de base pour les options entièrement statiques.
+
+**Options à soumettre** :
+
+- **16.1 (recommandée) — Option B** : `Biome` + `Opengrep` 2.1.0 + règles MCA, sous L0 bis. Si le L0 bis est `NO-GO`, application de 16.3 décidée **dès maintenant** par l'utilisateur, pour éviter un troisième cycle d'étude.
+- **16.2 — Option E+** : groupe `security` de `Biome` + quelques greffons GritQL. Rust, sans nouveau binaire, motifs sans taint, sous L0 bis allégé.
+- **16.3 — Option E** : sans SAST dédié, angle mort documenté dans `docs/architecture/security.md`.
+- **Image de base** : `alpine:3.24.x` par digest pour `mca-quality-tools` avec 16.1, 16.2 ou 16.3.
+
+**Critères go/no-go du L0 bis (Option B)** : tous obligatoires. L'échec de l'un des points 1 à 7 vaut `NO-GO`.
+
+1. **Provenance** : SHA-256 v2.1.0 identiques à L0. Signature Cosign (`.sig`, `.cert`) vérifiée avec l'identité attendue du workflow de publication `opengrep/opengrep`. Archive source v2.1.0 épinglée par SHA, jointe au kit (LGPL-2.1).
+2. **Variantes figées avant les règles** : un commit poussé **antérieur** au premier commit de règle (preuve par `git log`) ajoute au corpus, pour chaque famille, au moins :
+   - les formes CommonJS `require`, import nommé avec `node:`, import d'espace de noms ou par défaut ;
+   - un gestionnaire Express `(req, res)` et une fonction ordinaire ;
+   - une variante d'évasion : alias, `execSync` ou `spawn` avec `shell: true`, `readFileSync`, `outerHTML` ou `insertAdjacentHTML`, `pool.query`.
+
+   Ce sont aussi les syntaxes que l'IA pourrait utiliser pour contourner une règle.
+3. **Détection** : 5/5 sur `sast/positive/` et 100 % des variantes déclarées. Toute syntaxe non couverte est listée comme angle mort dans `docs/architecture/security.md`.
+4. **Témoins** : 0 constat `security_critical` sur `sast/fixed/`, `sast/innocent/`, `demo-app/` du corpus et l'arbre réel `code/demo-app/`. Seul le fichier de règles MCA est chargé (`--config` explicite, aucun registre).
+5. **Règles** : `opengrep validate` sans erreur et `opengrep --test` vert, avec annotations `ruleid:` et `ok:`.
+6. **Hors ligne** : même sonde négative IP et DNS qu'en L0, `HOME` et cache vides. Codes de sortie distingués : 0 sans constat, 1 constat, 2 et plus erreur. Une invocation par fichier, ou une lecture JSON par fichier.
+7. **Ressources** : 5 exécutions par base et architecture, médiane et maximum de durée et de RSS (`wait4`), `--taint-intrafile` actif puis inactif, sous `container run --cpus 1 --memory 2g` (limite du worker) avec `--jobs 1`.
+   - `NO-GO` en cas d'`OOM`.
+   - `NO-GO` si la médiane `arm64` dépasse la référence SonarQube mesurée (13 224 ms).
+
+   Aucun autre seuil chiffré : consigne du 2026-12-03 contre les seuils arbitraires.
+8. **Bases** : `alpine:3.24.x` (digest), `python:3.12-bookworm` et `playwright:v1.64.0-noble`, en `arm64` et en `amd64` sous Rosetta, ce dernier étant une preuve fonctionnelle seulement. Mesure native sur `miniserver` exigée avant L7.
+9. **Relevés** : `.local/state/mca411-l0bis-notes.txt`, matrice par fichier et par variante, verdict par critère.

@@ -166,3 +166,7 @@ Question 16 ajoutée dans `design.md` (options `16.1` recommandée : `Opengrep 2
 Question 16 dans `design.md` mise en pause avant arbitrage dans l'attente d'une revue indépendante consignée exclusivement dans `reviews.md` (`PROJECT_RULES.md` §4.3). Aucune implémentation, aucune modification de code ni aucune intervention sur le cluster engagée.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-03 22:36 — Claude (Opus 5.5)
+
+Revue critique de l'étude SAST et des distributions Linux avant arbitrage de la Question 16 consignée dans `reviews.md` (section du 2026-12-03, Claude (Opus 5.5)).
