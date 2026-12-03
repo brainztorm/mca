@@ -32,7 +32,7 @@ const (
 var (
 	// §3 : la racine est une liste fermée. Dossiers suivis d'un « / ».
 	racinePermise = map[string]bool{
-		"README.md": true, "AGENTS.md": true, "PROJECT_RULES.md": true,
+		"README.md": true, "README.fr.md": true, "AGENTS.md": true, "PROJECT_RULES.md": true,
 		"code/": true, "config/": true, "issues/": true, "docs/": true,
 		"legacy/": true, ".claude/": true, ".local/": true,
 		".git/": true, ".gitignore": true,
@@ -45,7 +45,8 @@ var (
 
 	// §7 : fichiers en majuscules, liste fermée.
 	majusculesRacine = map[string]bool{
-		"AGENTS.md": true, "PROJECT_RULES.md": true, "LICENSE": true,
+		"README.fr.md": true,
+		"AGENTS.md":    true, "PROJECT_RULES.md": true, "LICENSE": true,
 		"CHANGELOG.md": true, "CONTRIBUTING.md": true, "SECURITY.md": true,
 	}
 	majusculesPartout = regexp.MustCompile(`^(README\.md|Dockerfile(\.[a-z0-9-]+)?|Brewfile)$`)
@@ -71,6 +72,8 @@ var (
 	ancienNomCourt        = string([]byte{97, 105, 114})
 	ancienNomLong         = string([]byte{97, 105, 114, 109, 99, 115})
 	motifAncienNomLong    = regexp.MustCompile(`(?i)` + ancienNomLong)
+	ancienNomAuteur       = string([]byte{103, 105, 108, 98, 101, 114, 116})
+	motifAncienNomAuteur  = regexp.MustCompile("(?i)" + ancienNomAuteur)
 	motifYAMLNonTexte     = regexp.MustCompile(`\A(?i)(?:y|n|yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?|0x[0-9a-f]+|0o[0-7]+|[-+]?\.(?:inf|nan)|\d{4}-\d{1,2}-\d{1,2}(?:[t ]\d{1,2}:\d{2}:\d{2}(?:\.\d*)?\s*(?:z|[-+]\d{1,2}(?::\d{2})?)?)?)\z`)
 	motifAncienneRef      = regexp.MustCompile(`\b(?:[TD]\d{2}|U[1-7]|RF-\d+)\b`)
 	motifRefDansReprise   = regexp.MustCompile(`\b[A-Z]{1,4}-?\d{1,3}\b`)
@@ -1173,6 +1176,32 @@ func controlerAncienNomProjet(racine string, chemins []string, ecarts *[]string)
 	}
 }
 
+func controlerAncienNomAuteur(racine string, chemins []string, ecarts *[]string) {
+	for _, chemin := range chemins {
+		cheminAffiche := motifAncienNomAuteur.ReplaceAllString(chemin, "[masqué]")
+		if cheminAffiche != chemin {
+			*ecarts = append(*ecarts, fmt.Sprintf("%s : ancien nom de l'auteur interdit dans le chemin (auteur : Brainztorm)", cheminAffiche))
+		}
+		texte, ok := lireTexte(racine, chemin)
+		if !ok {
+			continue
+		}
+		const limite = 5
+		trouvees := 0
+		for idx, ligne := range strings.Split(texte, "\n") {
+			if motifAncienNomAuteur.MatchString(ligne) {
+				trouvees++
+				if trouvees <= limite {
+					*ecarts = append(*ecarts, fmt.Sprintf("%s:%d : ancien nom de l'auteur interdit (auteur : Brainztorm)", cheminAffiche, idx+1))
+				}
+			}
+		}
+		if trouvees > limite {
+			*ecarts = append(*ecarts, fmt.Sprintf("%s : … et %d autres lignes avec l'ancien nom de l'auteur", cheminAffiche, trouvees-limite))
+		}
+	}
+}
+
 func controlerSecrets(racine string, chemins []string, ecarts *[]string) {
 	for _, chemin := range chemins {
 		if !strings.HasPrefix(chemin, "issues/") && !strings.HasPrefix(chemin, "docs/") {
@@ -1234,6 +1263,7 @@ func VerifierAvecExceptions(racine string, exc Exceptions) ([]string, error) {
 	reprises := controlerIssues(abs, chemins, &ecarts)
 	controlerContenuVivant(abs, chemins, reprises, exc, &ecarts, utilisees)
 	controlerAncienNomProjet(abs, chemins, &ecarts)
+	controlerAncienNomAuteur(abs, chemins, &ecarts)
 	controlerSecrets(abs, chemins, &ecarts)
 	controlerAgentsMD(abs, exc, &ecarts, utilisees)
 
@@ -1259,6 +1289,10 @@ func VerifierAvecExceptions(racine string, exc Exceptions) ([]string, error) {
 	}
 	if exc.AgentsMD != "" && !utilisees[excCle{"agents_md", "AGENTS.md"}] {
 		ecarts = append(ecarts, fmt.Sprintf("exception devenue inutile (agents_md) : %s : la retirer de EXCEPTIONS", exc.AgentsMD))
+	}
+	// Les autres contrôles peuvent eux aussi citer un chemin ou un extrait.
+	for i, ecart := range ecarts {
+		ecarts[i] = motifAncienNomAuteur.ReplaceAllString(ecart, "[masqué]")
 	}
 	return ecarts, nil
 }

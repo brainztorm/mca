@@ -2,6 +2,8 @@
 
 Ce guide permet de démarrer une plateforme MCA de zéro sur un Mac Apple Silicon, de vérifier sa conformité et d'observer une boucle complète de Maintenance Continue Automatisée (MCO / MCS).
 
+Présentation de MCA en [anglais](../../README.md) et en [français](../../README.fr.md).
+
 ---
 
 ## 1. Amorcer Homebrew et Go (Mac neuf)
@@ -24,14 +26,13 @@ go -C code run ./cmd/mca-build
 export PATH="$PWD/.local/bin/mca/darwin-arm64:$PATH"
 ```
 
-Vérifier la console et les prérequis du Mac :
+Vérifier les prérequis du Mac :
 
 ```bash
-mca-console --verify
 mca-platform setup --check
 ```
 
-Attendu : `GO` sur la console ; le tableau de `setup --check` indique ce qui est déjà prêt et ce qui sera complété.
+Le tableau de `setup --check` indique ce qui est déjà prêt et ce qui sera complété.
 
 ---
 
@@ -66,7 +67,7 @@ Sortir de la Pause et ouvrir une PR de régression contrôlée sur `demo-app` :
 
 ```bash
 mca-platform platform production
-mca-platform projects test-pr demo-app --yes --json
+mca-platform projects test-pr demo-app
 ```
 
 Observez ensuite dans votre navigateur :
@@ -88,5 +89,6 @@ mca-platform platform start        # redémarre les VM et met à jour /etc/hosts
 Pour piloter toutes ces actions depuis une interface terminal guidée :
 
 ```bash
+mca-console --verify
 mca-console
 ```

@@ -247,6 +247,9 @@ func TestPasUnDepotGit(t *testing.T) {
 
 func TestRacineEtExceptions(t *testing.T) {
 	dir := nouveauDepotConforme(t)
+	ecrireFichier(t, dir, "README.fr.md", "x\n")
+	assertAucunEcart(t, dir)
+
 	ecrireFichier(t, dir, "notes.md", "x\n")
 	assertEcart(t, dir, "notes.md : hors de la liste fermée de la racine")
 	_ = os.Remove(filepath.Join(dir, "notes.md"))
@@ -311,6 +314,7 @@ func TestNoms(t *testing.T) {
 	}{
 		{"docs/MANUEL.md", "docs/MANUEL.md : majuscules hors de la liste fermée"},
 		{"docs/AGENTS.md", "n'existe qu'à la racine"},
+		{"docs/README.fr.md", "ce nom en majuscules n'existe qu'à la racine"},
 		{"docs/SKILL.md", "SKILL.md n'existe que dans .claude/skills/<nom>/"},
 		{"CLAUDE.local.md", "nom interdit"},
 		{"docs/business_rules.md", "document : minuscules et tirets"},
@@ -533,6 +537,49 @@ func TestAncienNomProjetDansLesFichiersIndexes(t *testing.T) {
 		indexerPourControle(t, dir, chemin)
 		assertAucunEcart(t, dir)
 	})
+}
+
+func TestAncienNomAuteurDansLesFichiersIndexes(t *testing.T) {
+	ancien := string([]byte{103, 105, 108, 98, 101, 114, 116})
+	mixte := ancien[:2] + strings.ToUpper(ancien[2:4]) + ancien[4:]
+	for _, tc := range []struct {
+		nom, chemin, contenu, attendu string
+	}{
+		{"majuscules", "README.md", strings.ToUpper(ancien), "README.md:1 : ancien nom de l'auteur interdit"},
+		{"minuscules", "code/exemple.go", "// " + ancien, "code/exemple.go:1 : ancien nom de l'auteur interdit"},
+		{"casse mixte", "docs/exemple.md", mixte, "docs/exemple.md:1 : ancien nom de l'auteur interdit"},
+		{"courriel", "docs/exemple.md", "prenom" + ancien + "42@example.org", "docs/exemple.md:1 : ancien nom de l'auteur interdit"},
+		{"chemin", "docs/" + mixte + "-guide.md", "Texte conforme.", "docs/[masqué]-guide.md : ancien nom de l'auteur interdit dans le chemin"},
+		{"ticket", "issues/past/0002/annexe.txt", ancien, "issues/past/0002/annexe.txt:1 : ancien nom de l'auteur interdit"},
+		{"résumé", "docs/exemple.md", strings.Repeat(ancien+"\n", 7), "docs/exemple.md : … et 2 autres lignes avec l'ancien nom de l'auteur"},
+	} {
+		t.Run(tc.nom, func(t *testing.T) {
+			dir := nouveauDepotConforme(t)
+			ecrireFichier(t, dir, tc.chemin, tc.contenu+"\n")
+			indexerPourControle(t, dir, tc.chemin)
+			ecarts, err := Verifier(dir)
+			if err != nil {
+				t.Fatal("le contrôle du dépôt a échoué")
+			}
+			var attenduTrouve bool
+			var lignesSignalees int
+			for _, ecart := range ecarts {
+				if strings.Contains(strings.ToLower(ecart), ancien) {
+					t.Fatal("un écart réaffiche l'ancien nom de l'auteur")
+				}
+				attenduTrouve = attenduTrouve || strings.Contains(ecart, tc.attendu)
+				if strings.HasPrefix(ecart, "docs/exemple.md:") && strings.Contains(ecart, "ancien nom de l'auteur interdit") {
+					lignesSignalees++
+				}
+			}
+			if !attenduTrouve {
+				t.Fatalf("écart attendu %q, obtenu %v", tc.attendu, ecarts)
+			}
+			if tc.nom == "résumé" && lignesSignalees != 5 {
+				t.Fatalf("5 lignes détaillées attendues, obtenu %d", lignesSignalees)
+			}
+		})
+	}
 }
 
 func indexerPourControle(t *testing.T, dir, chemin string) {

@@ -110,3 +110,18 @@ mca-platform setup           # installe ou complète jusqu'au verdict et à la P
 ## 7. Propriété de la plateforme
 
 L'installation enregistre un reçu local `.local/state/platform-installation.json` comparé à la ConfigMap `mca-system/mca-installation` avant toute opération destructive afin d'éviter toute confusion de dossier ou de cluster.
+
+---
+
+## Ce que contient `.local/`
+
+Le Finder macOS masque les dossiers commençant par un point (`Cmd + Maj + .` pour l'afficher). `.local/` contient uniquement des données propres à la machine :
+
+- `secrets/` : mots de passe administrateur (`mca.secrets.env`) et jetons locaux (`woodpecker-token.txt`) — **jamais versionnés ni lus par un agent** ;
+- `offline-images/` : cache d'images OCI (`images.txt`, archives, `MANIFEST`) ;
+- `bin/mca/` : binaires Go compilés (`darwin-arm64/`, `linux-arm64/`, `linux-amd64/`, `MANIFEST.sha256`) et références d'images `*-image.ref` ;
+- `go-cache/` : cache hors ligne des modules Go (`GOMODCACHE`) ;
+- `downloads/` : téléchargements volumineux de l'installation (`.dmg` oMLX, modèle IA) ;
+- `backups/` : sauvegardes Forgejo (`forgejo-dump.zip`, `forgejo-db.sql`) ;
+- `state/` : état de la plateforme (`mca-state.json`) et journaux locaux ;
+- `build/`, `test-tmp/` : répertoires temporaires régénérables.
