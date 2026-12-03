@@ -100,3 +100,15 @@ Extraction des liens Markdown relatifs, sans URL externes ni ancres, puis `test 
 Les commandes Go de validation ont utilisé le cache du dépôt, les caches de travail dans `/tmp` et `GOPROXY=off`. Le lot L4 reste en attente.
 
 `go -C code run ./cmd/mca-tools check-project-rules` sur `main` avec le fil → `EXIT=0`, `RÈGLES DU PROJET : CONFORMES`.
+
+## 2026-12-03 18:48 — Codex (GPT-6, exécution)
+
+Accord de l’utilisateur : « J'autorise l'exécution du lot L4 du plan de MCA-412 : fusion de mca-412-readme dans main, suppression de la branche locale et distante, mise à jour de AGENTS.md §4 et .claude/skills/doc-check/SKILL.md (décision 3.1), contrôle final, nettoyage de /tmp et clôture de l'issue dans issues/past/0412/. »
+
+Le superviseur a validé `mca-check --all` hors sandbox sur `69aaaf8` (`EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS`). Le contrôle documentaire du lot L4 est `mca-tools check-project-rules`.
+
+La fusion sans avance rapide `cc23f75` a été poussée sur `main`. Les suppressions locale et distante de `mca-412-readme` ont réussi. La décision 3.1 est appliquée dans les deux rappels documentaires (`b74ab6c`). Le repérage de `README.fr.md` donne deux correspondances. `AGENTS.md` compte 69 lignes et 13 231 octets.
+
+Contrôles « nulle part » avant clôture : `git grep -i -l -E 'gil[b]ert'` ne renvoie aucune correspondance (`EXIT=1`). L’historique accessible par les refs contient une seule identité d’auteur et de validateur, Brainztorm avec l’adresse `347085+brainztorm@users.noreply.github.com`. Les configurations Git globale et locale donnent ces mêmes valeurs.
+
+Après le commit de déplacement et le contrôle des règles, le lot prévoit de pousser `main`, de répéter les contrôles « nulle part » et de confirmer la concordance de `main` avec GitHub et l’absence de la branche distante. Le nettoyage de `/tmp` supprime les artefacts MCA-412 après ces vérifications. Le compte rendu final consigne leurs résultats ainsi que l’état de l’arbre de travail et les commits éventuellement en attente de poussée.

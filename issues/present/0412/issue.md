@@ -1,6 +1,6 @@
 ---
 title: README orienté utilisateur, en français et en anglais, et auteur Brainztorm partout
-labels: [documentation, in progress]
+labels: [documentation]
 ---
 ## Contexte
 
@@ -14,10 +14,10 @@ L'auteur du projet est Brainztorm : son ancien nom civil ne doit plus apparaîtr
 
 - [x] Conception validée par l'utilisateur (`design.md`)
 - [x] Plan d'exécution (`plan.md`, `supervision.md`) accepté
-- [ ] README orienté utilisateur : bénéfices, périmètre exact et limites, intérêt de la stack, démarrage rapide, au moins trois schémas Mermaid
-- [ ] Version anglaise et version française, reliées entre elles
-- [ ] Le contenu technique retiré du README reste accessible dans `docs/` ; `docs/quickstart/mca-quick-start.md` aligné sur le nouveau démarrage rapide
-- [ ] Identité git du dépôt réglée sur Brainztorm et historique réécrit : plus aucun commit ni configuration portant l'ancien nom, contrôle de recherche sans résultat
-- [ ] Notifications GitHub du dépôt reçues par courriel : adresse de notification et abonnement vérifiés
-- [ ] Contrôle anti-régression de l'ancien nom de l'auteur dans `check-project-rules`, avec test Go
-- [ ] `mca-check --all` vert
+- [x] README orienté utilisateur : bénéfices, périmètre exact et limites, intérêt de la stack, démarrage rapide, au moins trois schémas Mermaid
+- [x] Version anglaise et version française, reliées entre elles
+- [x] Le contenu technique retiré du README reste accessible dans `docs/` ; `docs/quickstart/mca-quick-start.md` aligné sur le nouveau démarrage rapide
+- [x] Identité git du dépôt réglée sur Brainztorm et historique réécrit : plus aucun commit ni configuration portant l'ancien nom, contrôle de recherche sans résultat
+- [x] Notifications GitHub du dépôt reçues par courriel : adresse de notification et abonnement vérifiés
+- [x] Contrôle anti-régression de l'ancien nom de l'auteur dans `check-project-rules`, avec test Go
+- [x] `mca-check --all` vert
