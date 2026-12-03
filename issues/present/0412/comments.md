@@ -48,3 +48,21 @@ Décisions 1.1, 2.1 et 3.1 appliquées au plan : les deux fichiers de suivi de M
 ## 2026-12-03 18:23 — Codex (GPT-6, exécution)
 
 Accord de l’utilisateur : « J'autorise l'exécution du lot L1 du plan de MCA-412 (passage dans present/, identité git Brainztorm, notifications, réécriture de l'historique sur toutes les branches, relevés selon décisions 1.1 et 2.1), et rien d'autre. »
+
+## 2026-12-03 18:28 — Codex (GPT-6, exécution)
+
+Lot L1, décisions 1.1 et 2.1. `git status --short`, `git fetch origin`, `git ls-remote --heads origin`, `git ls-remote --tags origin`, `git tag -l` et relevé des branches locales → arbre propre sur `main`, deux branches aux mêmes empreintes localement et sur GitHub, zéro étiquette. L’issue a été déplacée puis activée par deux commits distincts.
+
+`git config --show-origin --get-all user.name` et `user.email` → `Brainztorm` et `347085+brainztorm@users.noreply.github.com` dans les configurations globale et locale.
+
+`gh api user/emails` → adresse principale réelle et vérifiée. Le premier `GET` d’abonnement a renvoyé HTTP 404. Après le `PUT` prévu, le `GET` confirme `subscribed=true ignored=false`. L’utilisateur a confirmé le réglage de l’adresse réelle et les cases « Email » pour « Participating » et « Watching ».
+
+`git bundle verify /tmp/mca-412-avant-reecriture.bundle` → historique complet. Le mailmap comportait une ligne. `git filter-repo` → 20 commits traités. `git log --all` → identité unique Brainztorm pour les auteurs et validateurs. Recherche du motif `gil[b]ert` → zéro dans les messages et aucune sortie dans les fichiers de l’historique. `diff` des relevés d’arbres → aucune différence sur les deux branches.
+
+Sur confirmation explicite de l’utilisateur, Codex a exécuté `git push --force origin --all` avec succès. Après `git fetch origin` et rattachement des branches, `git ls-remote --heads origin` et les têtes locales concordaient sur `2881ebda0d5dacaa1d6d2894ea41f5f4ece05567` pour `main` et `1fa59aa0f12df1390bade899cef36f8467921ba5` pour `mca-411-alleger-et-accelerer`. `git log --remotes` → `Brainztorm Brainztorm`. Le mailmap a été supprimé après ce contrôle. Le bundle et les deux relevés d’arbres restent dans `/tmp` jusqu’à L4.
+
+Sur `MacStudio2`, `kubectl get nodes` → deux nœuds Ready dans `mca-cluster`. Le pod `forgejo-0` indiqué par le plan est absent. Dans le pod actif `forgejo-cd46b94f9-qpv6g`, le test du chemin prévu et la recherche sous `/data` n’ont pas trouvé `ci-admin/mca.git`. Aucun commit Forgejo à relever. `test -d .local/backups` → absent.
+
+1. Souhaitez-vous faire vérifier l’ancien dossier `/Users/fire/code/projects/arm/mca` ? Ce dossier a seulement été signalé.
+
+2. Souhaitez-vous demander au support GitHub la purge des vues en cache et de l’accès par empreinte aux anciens commits ?
