@@ -60,6 +60,7 @@ Attendu : `EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS` (`go-vet`, `go-test`, `gola
 6. Répondre en français ; **commandes et options CLI en anglais US standard** (28/10/2026) ; lister chaque fichier modifié et sa raison ; dire ce qui a été vérifié ou non.
 7. Documentation à jour au même commit (skill `doc-check`).
 8. **Règle énoncée par l'utilisateur : écrite, commitée et poussée aussitôt, sans lui demander s'il faut la reporter** (MCA-321) ; décision fonctionnelle : `docs/manuals/administrator/business-rules.md` (skill `doc-check`).
+   **Revue demandée** : écrire l'avis uniquement dans `reviews.md`, selon `PROJECT_RULES.md` §4.3.
 9. Préflight (MCA-97) : chaque fonctionnalité d'exploitation livre son contrôle (`--verify`, `--check`) et si possible une mise en service en 1 commande go/no-go.
 10. Avec l'utilisateur : ne revenir que lorsque tout ce qui peut l'être est fonctionnel ; aucune action hors du contrat sans demander ; étape manuelle = URL, identifiants et commande exacte.
 

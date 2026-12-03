@@ -26,7 +26,7 @@ Cette procédure reprend les gestes d'une issue (créer, décider, commencer, te
 
 - **Une entrée par commentaire**, ajoutée à la fin, **jamais modifiée ni supprimée**. Chaque entrée commence par `## AAAA-MM-JJ HH:MM — utilisateur` ou `## AAAA-MM-JJ HH:MM — <agent>`.
 - On y écrit : l'accord de l'utilisateur cité mot pour mot (et l'option retenue) ; les preuves de vérification (commande → résultat, sans secret) ; les modifications temporaires du cluster et leur annulation ; les blocages ; la raison d'une fermeture.
-- **On n'y écrit pas un simple avis demandé par une question** (27/11/2026) : il reste dans la conversation, sans entrée de fil ni commit, sauf demande ; seule une relecture, un avis commandé ou une étude s'enregistre dans son ticket (**tous les avis et revues dans `reviews.md`** pour les tickets présents et futurs, sans toucher aux anciens tickets ni aux avis déjà consignés ; 03/12/2026).
+- Un simple avis donné en réponse à une question reste dans la conversation, sauf demande de l'utilisateur. Pour chaque revue demandée, consigner l'avis uniquement dans `reviews.md`, conformément à `PROJECT_RULES.md` §4.3.
 - Chaque entrée fait au plus **65 536 caractères** et suit les règles de rédaction du §4.6 (un paragraphe = une seule ligne, aucun chemin `issues/<temps>/<num>`).
 
 ## Discipline de travail (`AGENTS.md` §6, points 0, 1, 3, 4 et 5)

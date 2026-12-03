@@ -118,7 +118,7 @@ Pourquoi cette issue existe, un paragraphe par ligne.
 - Les documents (`research.md`, `design.md`, `plan.md`, avis, images) sont des **fichiers du dépôt**.
 - Une question à trancher suit les rubriques d'`AGENTS.md` §7 et le skill `user-arbitration` (MCA-330).
 - **Un plan d'implémentation s'accompagne de son `supervision.md`** (MCA-342) : dès qu'un agent planifie l'implémentation de l'issue en cours, il rédige `plan.md` et `supervision.md` sans qu'on le lui demande (gabarit : skill `supervision-plan`).
-- **Tous les avis et revues vont dans `reviews.md`** (03/12/2026) : chaque avis ou revue demandé sur un ticket est rassemblé dans le `reviews.md` du dossier de l'issue, une section par avis (titre : date, auteur et modèle) ; `comments.md` ne garde éventuellement qu'une courte mention renvoyant vers `reviews.md`. Cette règle s'applique aux nouveaux avis et aux tickets présents et futurs, sans réécriture rétroactive des anciens tickets ni des avis déjà consignés.
+- **Les revues demandées par l'utilisateur font partie intégrante du ticket.** Quand l'utilisateur demande plusieurs avis sur un sujet, il demande des revues. L'agent consigne chaque revue demandée exclusivement dans le `reviews.md` du ticket, avec une section par avis dont le titre indique la date, l'auteur et le modèle. Il ne reproduit ni ne résume la revue dans la discussion ou dans le fil du ticket. La règle s'applique aux nouveaux avis des tickets présents et futurs, sans réécriture rétroactive.
 - Le modèle de fiche est `issues/template.md`.
 
 ### 4.4 Le fil : `comments.md`
