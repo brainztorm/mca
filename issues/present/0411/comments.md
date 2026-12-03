@@ -89,3 +89,13 @@ Angles morts relevés :
 - candidat manquant : `eslint-plugin-sonarjs` 4.2.3 (LGPL-3.0).
 
 Recommandation : retirer SonarQube entièrement ; Biome (bugs) + Bearer (failles) lancés par `mca-ci-step quality-gate`, Opengrep v2 en repli ; interrupteur par projet dans le contrat (`quality.static_analysis.enabled`) basculé par PR sur `infra-gitops`, sans cadre de modules ; couverture lue en Go dans `mca-ci-step`, découplée de Sonar, sans `coverage-main` (fusion fast-forward) ; octocov écarté. Proposé comme critère de vérification : essai comparatif dans Apple `container` (arm64 et amd64) sur `demo-app`, `demo-vuln`, l'injection NaN et 4 failles plantées, soumis à accord. Aucun fichier de code ni cluster touché.
+
+## 2026-12-03 17:42 — utilisateur
+
+> enregistre tes resultats  dans le ticket !
+
+## 2026-12-03 17:46 — Codex (GPT-6, revue indépendante)
+
+Le troisième avis est enregistré dans `reviews.md`. Il donne les sources amont vérifiées, les conditions de retrait de SonarQube, les lots proposés avec leurs contrôles et retours arrière, les risques de recette et les questions d’arbitrage. Les essais sur les deux architectures et les mesures de performance y figurent comme travaux de qualification.
+
+`mca-tools check-project-rules --root "$PWD"` a terminé avec le code 0 et a déclaré les règles du projet conformes (0 exception).
