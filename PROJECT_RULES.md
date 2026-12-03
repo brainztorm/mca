@@ -253,6 +253,7 @@ Le contrôle des règles (`mca-tools check-project-rules`) est intégré à `mca
   - `MCA-n` sans zéro de tête ; aucune mention résiduelle du préfixe historique ;
   - aucun chemin d'issue précise (`issues/<temps>/<num>`) dans les issues ni dans les documents Markdown hors blocs de code ;
   - aucune ancienne référence de fiche antérieure à la numérotation `MCA-n` hors lignes « Reprise de » ;
+- **l’ancien nom de l’auteur** : aucune mention dans les chemins et les contenus des fichiers visibles par Git ;
 - **les étiquettes** : format du §4.7, noms uniques ;
 - **les secrets** : aucun motif de jeton (dont JWT), de clé privée ou de mot de passe dans `issues/` et `docs/` ;
 - **`AGENTS.md`** : strictement moins de 200 lignes et moins de 15 000 octets.
