@@ -44,3 +44,7 @@ Consigne et réponses aux trois arbitrages de la relecture, citées mot pour mot
 
 ## 2026-12-03 18:03 — Antigravity (Gemini)
 Décisions 1.1, 2.1 et 3.1 appliquées au plan : les deux fichiers de suivi de MCA-411 restés non commités ont été commités et poussés sur `main` (commit `f8e1bf1`, signé `Brainztorm`, arbre de travail propre) ; `plan.md` et `supervision.md` intègrent les trois décisions, plus aucun arbitrage ouvert. Documentation seule : contrôle `go -C code run ./cmd/mca-tools check-project-rules` → `EXIT=0`, `RÈGLES DU PROJET : CONFORMES`.
+
+## 2026-12-03 18:23 — Codex (GPT-6, exécution)
+
+Accord de l’utilisateur : « J'autorise l'exécution du lot L1 du plan de MCA-412 (passage dans present/, identité git Brainztorm, notifications, réécriture de l'historique sur toutes les branches, relevés selon décisions 1.1 et 2.1), et rien d'autre. »

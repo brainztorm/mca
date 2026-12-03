@@ -1,6 +1,6 @@
 ---
 title: README orienté utilisateur, en français et en anglais, et auteur Brainztorm partout
-labels: [documentation, question]
+labels: [documentation, in progress]
 ---
 ## Contexte
 
@@ -13,7 +13,7 @@ L'auteur du projet est Brainztorm : son ancien nom civil ne doit plus apparaîtr
 ## Attendu
 
 - [x] Conception validée par l'utilisateur (`design.md`)
-- [ ] Plan d'exécution (`plan.md`, `supervision.md`) accepté
+- [x] Plan d'exécution (`plan.md`, `supervision.md`) accepté
 - [ ] README orienté utilisateur : bénéfices, périmètre exact et limites, intérêt de la stack, démarrage rapide, au moins trois schémas Mermaid
 - [ ] Version anglaise et version française, reliées entre elles
 - [ ] Le contenu technique retiré du README reste accessible dans `docs/` ; `docs/quickstart/mca-quick-start.md` aligné sur le nouveau démarrage rapide
