@@ -25,3 +25,9 @@ Citation mot pour mot : « " Incident" corrige et termine ton travail. "Autorise
 
 ## 2026-12-03 16:36 — Claude (Sonnet 5.5)
 Incident corrigé : la branche locale `mca-411-alleger-et-accelerer` est ramenée sur sa tête distante (`git update-ref refs/heads/mca-411-alleger-et-accelerer 408c9d5 9fdd0e7`, branche non extraite, arbre de travail intact) ; `git branch -vv` → `408c9d5 [origin/mca-411-alleger-et-accelerer]`, plus aucune avance. Le commit `9fdd0e7` n'existe plus sur aucune branche ; son contenu est sur `main` (`dad634c`). La mention de ce commit est retirée de `plan.md` §2.4. Le plan et sa supervision sont terminés ; l'issue reste dans `future/` avec l'étiquette `question` jusqu'à la décision de l'utilisateur, sans demande de feu vert de la part de l'agent.
+
+## 2026-12-03 16:28 — utilisateur
+Citation mot pour mot : « "L'agent MCA-411 partage ce dossier et change de branche. " c'est plus le cas je l'ai arrêté donc termine ton travail et dis-moi c'est quoi la suite »
+
+## 2026-12-03 16:28 — Claude (Sonnet 5.5)
+`plan.md` §2.1 mis à jour : agent MCA-411 arrêté ; relevé `git branch -vv` et `git ls-remote --heads origin` → `main` `568bafb` et `mca-411-alleger-et-accelerer` `408c9d5`, chacune égale à sa copie distante ; la branche MCA-411 a un commit au-delà de `main` (`git log main..mca-411-alleger-et-accelerer` → `408c9d5`, auteur à l'ancien nom), réécrit avec `main` au lot L1. Le plan est complet : l'exécution commence quand l'utilisateur le décide, par le message de lancement de `supervision.md` §1.2.

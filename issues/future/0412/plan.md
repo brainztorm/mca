@@ -20,8 +20,8 @@ Valeurs fixées :
 
 ### 2.1 Préalables (gestes de l'utilisateur)
 
-- Arrêter tout autre agent qui travaille dans `/Users/fire/code/projects/me/MCA` et ne pas le relancer avant la fin du lot. Au 2026-12-03 16:25, un agent MCA-411 partage ce dossier, l’a basculé sur sa branche `mca-411-alleger-et-accelerer` (poussée sur GitHub, commits à l’ancien nom) et y travaille encore.
-- Recommandé : terminer ou fusionner MCA-411 avant le lot L1, pour n’avoir que `main` à réécrire. Sinon, toutes les branches sont réécrites ensemble et l’agent MCA-411 reprend sur sa branche réécrite.
+- Aucun autre agent ne travaille dans `/Users/fire/code/projects/me/MCA` pendant le lot. Au 2026-12-03 16:28, l’agent MCA-411 est arrêté par l’utilisateur ; ne pas le relancer avant la fin du lot.
+- Branches au 2026-12-03 16:28 : `main` et `mca-411-alleger-et-accelerer` (`408c9d5`, un commit au-delà de `main` : `docs/architecture/options/static-analysis-market-study.md`), toutes deux sur GitHub, chacune à jour avec sa copie distante. Le lot L1 les réécrit ensemble ; l’agent MCA-411 reprendra ensuite sur sa branche réécrite.
 - Approuver à l'écran la commande `git filter-repo` (rangée parmi les gestes à confirmer par `.claude/settings.json`).
 - Lancer lui-même la poussée forcée du §2.4 (interdite aux agents).
 
