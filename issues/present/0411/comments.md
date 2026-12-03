@@ -119,3 +119,7 @@ Décision `12.1` actée (`trivy config` + SBOM CycloneDX informatif + `Kubeconfo
 ## 2026-12-03 20:41 — Claude (Opus 5.5)
 
 Revue critique de `plan.md` et `supervision.md` consignée dans `reviews.md` (verdict : à revoir avant exécution).
+
+## 2026-12-03 21:00 — utilisateur
+
+« Je veux que ces règles soient appliquées est-ce que tu peux les renforcer ? Si oui fais-le » — La destination des revues et la confirmation préalable en cas de consignes contradictoires sont précisées dans `PROJECT_RULES.md` §4.3 et rappelées dans `AGENTS.md`.
