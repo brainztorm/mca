@@ -107,3 +107,11 @@ Le troisième avis est enregistré dans `reviews.md`. Il donne les sources amont
 ## 2026-12-03 19:56 — Antigravity
 
 Arbitrages `1.1`, `2.1`, `9` (abandon de la bascule de modules depuis la console), `10.1` (analyse standard en CI sur le périmètre déclaré, sans mécanique différentielle custom) et `11.1` actés dans `design.md`. Seule la question `12` reste reformulée sans notion de module activable (intégration en standard dans la CI vs report hors MCA-411) avant rédaction de `plan.md`, `supervision.md` et du prompt de revue externe. Aucune implémentation engagée.
+
+## 2026-12-03 20:12 — utilisateur
+
+> "Ce qui reste couvert ... " rajoute dans le ticket le la documentation ce sujet. Il faut un document précis qui concerne la sécurité : qu'est-ce qui est qu'est-ce qui est pas couvert etc ... Comment on fait dans ce projet qu'elles choix ont été faits etc. etc. ; ok 12.1 . Mettre 12.2 dans un nouveau ticket dans futur
+
+## 2026-12-03 20:18 — Antigravity
+
+Décision `12.1` actée (`trivy config` + SBOM CycloneDX informatif + `Kubeconform` en CI standard, sans `trivy-db`), ticket MCA-413 créé dans `future/` pour `12.2` (`trivy image`), et exigence de documentation sécurité dédiée (`docs/architecture/security.md`) ajoutée dans `issue.md` et `design.md`. Spécifications d'implémentation et planification complète rédigés dans `plan.md` et `supervision.md` (lots L0 à L8), sans aucune exécution ni modification de code.
