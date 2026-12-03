@@ -18,22 +18,22 @@ En cohérence avec `docs/vision.md` et la règle n° 4 (MCA est une preuve de co
 
 ---
 
-## 2. Synthèse de l'étude de marché (analyse statique, couverture et modularité console)
+## 2. Synthèse de l'étude de marché et des revues (analyse statique, couverture et modularité console)
 
-L'étude de marché complète demandée par l'utilisateur (cadrée par les décisions `6.1`, `7.1` + compatibilité x86 `miniserver`, `8.1`) est publiée dans **`docs/architecture/options/static-analysis-market-study.md`** (sur la branche `mca-411-alleger-et-accelerer`).
+L'étude de marché complète demandée par l'utilisateur (cadrée par les décisions `6.1`, `7.1` + compatibilité x86 `miniserver`, `8.1`) est publiée dans **`docs/architecture/options/static-analysis-market-study.md`** (sur la branche `mca-411-alleger-et-accelerer`). Deux avis indépendants ont ensuite complété cette étude : le 2e avis (Claude, consigné dans `comments.md`) et le 3e avis (Codex / GPT-6, consigné dans `reviews.md`).
 
-Principaux enseignements (données vérifiées fin 2026) :
+Consensus dégagé par les trois avis (données vérifiées le 03/12/2026) :
 
-- **Limites réelles de SonarQube Community Build** : au-delà de ses **2,9 Go de RAM** et **81 s de démarrage**, la version Community Build ne propose **ni analyse de PR native** (MCA contourne cela en créant/supprimant un projet temporaire par PR), **ni analyse de flux/taint SAST** (réservée à l'édition payante Developer), et n'est **pas rejouable en local par le worker IA**.
-- **Meilleurs remplaçants légers (Go/Rust privilégiés, 100 % locaux, `linux/arm64` + `linux/amd64`, rejouables par l'IA)** :
-  - **Cœur bugs + qualité par langage (Rust / Go)** : **Biome** (Rust, MIT/Apache-2.0, 750+ règles JS/TS/HTML/CSS/JSON + groupe `security`, inter-fichiers, millisecondes), **golangci-lint + gosec** (Go, déjà utilisé par MCA), **Ruff** (Rust, Python + règles Bandit).
-  - **SAST multi-langages (sécurité OWASP/CWE)** :
-    - **Bearer CLI v2.1** (**Go**, binaire unique, 470+ règles OWASP/CWE + secrets + PII embarquées hors ligne, 7 langages ; binaires `arm64`+`amd64`, image MCA à construire depuis les binaires officiels ; licence ELv2 source-available, gratuit en usage interne) ;
-    - **Opengrep v2.x** (OCaml 5, binaire unique **zéro Python**, pure licence OSI LGPL-2.1, `arm64`+`amd64` glibc & musl, **taint inter-fichiers** intégré ; nécessite d'embarquer un pack de règles local versionné) ;
-    - **Semgrep CE** (OCaml 5 + Python 3.10+, registre communautaire prêt à l'emploi, mais wrapper Python et licence de règles source-available) ;
-    - *Autres outils Go/Rust évalués* : **Datadog Static Analyzer** (Rust, Apache-2.0, mais glibc/Deno et outillage orienté Datadog), **Globstar** (Go, MIT, encore jeune v0.7), **ast-grep** (Rust, MIT, sans règles SAST intégrées ni taint).
-  - **Couverture des tests sans serveur** : parsing LCOV / Go coverprofile directement en Go dans `mca-ci-step` ou via **`octocov`** (Go, MIT, `arm64`+`amd64`, multi-formats, résumés Markdown PR).
-- **Modularité activable/désactivable via la console (`8.1`)** : séparation nette entre modules éphémères CI (0 RAM / 0 s de démarrage au repos) et modules persistants (ex. SonarQube, à `0` réplica / désactivé dans `infra-gitops` quand `OFF`, activable à la carte depuis `mca-console` via commit GitOps sans casser R12).
+- **Limites majeures de SonarQube Community Build** : au-delà de ses **2 897 MiB de RAM au repos (81,3 %)** et **81 s de démarrage**, la version Community Build ne propose **ni analyse de PR native**, **ni analyse de flux/taint SAST**, n'est **pas rejouable en local par le worker IA**, et son analyseur **SonarJS 10.20** embarqué dans la 25.1 est sous licence **SSALv1** (qui exclut l'interprétation des diagnostics par une IA externe comme oMLX).
+- **Remplacement léger à qualifier en lot 0 (dans Apple `container`, `arm64` + `amd64`, réseau coupé)** :
+  - **Biome** (`v2.6.10`, Rust, MIT/Apache-2.0) pour les **bugs JS/TS** (y compris `useIsNan` pour le cas de recette `title === NaN`), avec une liste courte de règles bloquantes (hors style/formatage) ;
+  - **Bearer CLI** (`v2.1.3`, Go, ELv2) pour le **SAST** (en embarquant et épinglant le paquet de règles hors ligne `v0.48.4` à éprouver sans Internet), avec **Opengrep v2** (`v2.1.0`, OCaml 5 sans Python, LGPL-2.1, taint inter-fichiers) comme repli/arbitre si Bearer ne satisfait pas la qualification ;
+  - **Lecture de couverture LCOV directement en Go dans `mca-ci-step`** (sans serveur et sans `octocov`, qui ne commente nativement que sur GitHub).
+- **Sécurité et intégrité de la chaîne** : analyse statique exécutée **avant** `install`/tests sur le code suivi en lecture seule avec une configuration imposée par la plateforme ; verrouillage des directives de contournement (`biome-ignore`, `bearer:disable`, etc.) pour les PR humaines et les patches IA ; rattachement du verdict au numéro de pipeline et à l'empreinte des moteurs/règles.
+- **Compléments rapides MCO/MCS étudiés (`Trivy`, SBOM, `Kubeconform`)** :
+  - **Trivy** (`v0.77.0`, Go, Apache-2.0, `trivy.dev` / `github.com/aquasecurity/trivy`, à épingler par digest `sha256:` suite à `CVE-2026-33634` et la panne DNS `get.trivy.dev` de nov. 2026) couvre les misconfigurations `Dockerfile`/Kubernetes (`trivy config`, zéro base CVE, ~1–2 s), la génération de **SBOM** CycloneDX/SPDX informatif, et optionnellement les CVE OS de l'image produite (`trivy image`, qui nécessite une base locale `trivy-db`).
+  - **Kubeconform** (Go, Apache-2.0, < 1 s) valide les schémas OpenAPI/CRD des manifestes Kubernetes/Helm avant déploiement Argo CD.
+  - **Gitleaks** (en maintenance, successeur Betterleaks) et les opérateurs permanents en cluster (`Trivy Operator`, `Kubescape`) sont écartés à ce stade (risque de bruit en itération ou pods permanents en RAM).
 
 ---
 
@@ -105,11 +105,179 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 
 ---
 
-### 5.2 Arbitrages restants (questions 1 et 2)
+### 5.2 Arbitrages ouverts avant planification (questions 1, 2, 9, 10, 11 et 12)
 
-En attente de l'avis demandé à un second agent et de votre retour sur l'étude de marché `docs/architecture/options/static-analysis-market-study.md` :
+#### Présentation fonctionnelle d'ensemble
 
-- **Question 1** : choix du remplacement (ou mode optionnel) de SonarQube et du schéma de modularité pilotée par la console (`mca-console`).
-- **Question 2** : choix de restitution de la couverture des tests (`mca-ci-step` natif en Go, `octocov`, ou autre).
+1. **De quoi parle-t-on fonctionnellement ?**
+   Lorsqu'une demande de modification (PR humaine ou mise à jour automatique de dépendance) arrive sur une application gérée par MCA, la plateforme contrôle la qualité et la sécurité du code, affiche le taux de couverture des tests dans la forge, déclenche si besoin l'IA locale pour réparer, puis décide si la modification peut passer en production. L'administrateur pilote ces contrôles depuis la console de gestion.
 
-Une fois ces deux points tranchés, la case 5/5 d'Attendu sera clôturée et la phase de planification (`plan.md` + `supervision.md`) pourra commencer avant toute implémentation.
+2. **Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?**
+   - **Problème A (lourdeur et blocage licence de SonarQube)** : à chaque démarrage, arrêt, remise à zéro ou simple attente au repos, le serveur SonarQube consomme plus des quatre cinquièmes de la mémoire des services, impose près d'une minute trente d'attente au démarrage, interdit à l'IA de vérifier localement ses corrections, et embarque une licence JS qui restreint l'interprétation de ses diagnostics par une IA externe.
+   - **Problème B (couverture des tests couplée à SonarQube)** : aujourd'hui, un projet qui n'a pas encore de mesure affiche `0 %` (ce qui se confond avec un projet sans aucun test), et chaque fusion sur la branche principale relance une seconde fois les tests uniquement pour envoyer la couverture au serveur Sonar.
+   - **Problème C (portée de l'interrupteur dans la console)** : on veut pouvoir activer ou désactiver l'analyse statique depuis la console sans pénaliser les performances quand elle est coupée, mais la portée du geste (un projet à la fois ou toute la plateforme d'un coup) n'est pas encore fixée.
+   - **Problème D (défauts anciens présents dès l'import d'un projet)** : lorsqu'une équipe modifie un fichier propre dans un dépôt qui contient déjà un vieux bug ailleurs, il faut savoir si la plateforme bloque toute PR tant que le vieux bug existe ou seulement si la PR en introduit un nouveau.
+   - **Problème E (conflit entre deux risques de sécurité sur la même mise à jour)** : si une mise à jour corrige une faille connue dans une bibliothèque mais qu'une faille de code grave existe dans l'application, la règle actuelle traite de la même manière un petit bug fonctionnel et une faille de code grave (elle laisse passer en mode dégradé).
+   - **Problème F (couverture conteneur et manifestes Kubernetes)** : MCA vérifie les failles des bibliothèques applicatives, mais ne vérifie pas encore les erreurs de sécurité dans la recette de construction du conteneur, les manifestes Kubernetes, ni ne produit la liste des composants embarqués (SBOM).
+
+3. **Quel problème veut-on résoudre ?**
+   Obtenir une chaîne qualité et sécurité légère (zéro serveur permanent au repos), rapide, rejouable localement par l'IA, pilotable proprement depuis la console, avec des règles claires pour les développeurs et l'administrateur, tout en renforçant la crédibilité de la démonstration MCO/MCS sans ralentir ni gêner nos itérations de développement.
+
+4. **Quelles sont, fonctionnellement, les réponses proposées ?**
+   Les six décisions indépendantes ci-dessous (questions **1, 2, 9, 10, 11 et 12**) fixent le comportement attendu avant la rédaction du plan d'implémentation (`plan.md` + `supervision.md`). Dans tous les cas, aucun changement ne sera déployé avant une qualification préalable (lot 0) vérifiant que les outils légers détectent bien les bugs et failles attendus hors ligne sur Mac ARM et sur `miniserver` x86.
+
+---
+
+#### Question 1 — Exploitation après remplacement de SonarQube
+
+- **Situation actuelle** : SonarQube et sa base PostgreSQL tournent en permanence sur le cluster, même si un projet désactive l'analyse. Les résultats sont résumés en commentaire de PR dans Forgejo et consultables dans l'interface web SonarQube.
+  - *Détails techniques pour l'agent* : 2 897 MiB / 3 564 MiB de RAM au repos, 81 s `PodScheduled → Ready`, 1,115 Go dans `.local/offline-images/`, 736 occurrences dans 79 fichiers (`research.md` §1.1 et §3), SonarJS `10.20.0.29356` sous licence `SSALv1` (`reviews.md`).
+- **Question précise (architecture, coût, licence)** : **Une fois les analyseurs légers qualifiés et la bascule (plus le retour arrière) démontrée, faut-il retirer complètement le serveur SonarQube de MCA ou le garder comme tableau de bord optionnel activable depuis la console ?**
+- **Options réalistes** :
+  - **1.1 — Retirer complètement SonarQube après qualification et preuve de bascule/retour arrière** *(recommandé — consensus des 3 avis)*
+    - *Ce qui se passe* : on qualifie d'abord les outils légers (lot 0), on prouve la bascule complète et le retour arrière, puis on retire le serveur SonarQube, sa base et ses manifestes. Les diagnostics et la couverture vivent dans Forgejo (commentaires PR + preuves).
+    - *Pour les développeurs* : même verdict clair dans Forgejo, plus rapide, et l'IA peut rejouer l'analyse avant de proposer son correctif (moins d'allers-retours). Plus d'interface web Sonar séparée.
+    - *Pour l'administrateur* : plus aucun serveur lourd à démarrer, sauvegarder, mettre à jour ni maintenir ; mémoire libérée et démarrages/remises à zéro nettement plus rapides ; plus de risque de licence `SSALv1` avec l'IA locale.
+    - *Pour les applications qui passent dans la chaîne* : contrôle statique exécuté en quelques secondes dans le pipeline de PR, 0 ressource consommée entre deux PR.
+    - *Coût et réversibilité* : effort de nettoyage unique mais gain durable de maintenance ; réversible pendant la transition tant que l'ancienne révision GitOps et les volumes ne sont pas purgés.
+  - **1.2 — Remplacer par défaut par les outils légers, mais garder SonarQube comme module optionnel éteint par défaut dans la console**
+    - *Ce qui se passe* : par défaut, SonarQube est éteint (0 pod, 0 RAM au repos), mais l'administrateur peut le rallumer depuis la console si une équipe veut retrouver le tableau de bord historique.
+    - *Pour les développeurs* : accès ponctuel possible à l'interface Sonar si l'administrateur l'active, mais sans rejeu local IA dans ce mode.
+    - *Pour l'administrateur* : zéro RAM tant que c'est éteint, mais charge permanente de maintenir les deux mécanismes (manifestes, jeton, diagnostics, tests) et nécessité de clarifier la licence `SSALv1` avant tout usage avec l'IA.
+    - *Pour les applications qui passent dans la chaîne* : deux comportements possibles selon le module actif, plus complexes à tester et à expliquer.
+    - *Coût et réversibilité* : coût de maintenance le plus élevé (double chaîne) ; très facile de passer ensuite à `1.1`.
+- **Si l'utilisateur ne décide pas** : SonarQube reste actif en l'état (2,9 Go de RAM au repos, 81 s de boot, dette de licence `SSALv1` non résolue).
+- **Recommandation** : **1.1** (unanime dans les 3 avis : cohérent avec la preuve de concept sobre, l'objectif d'allègement et le point juridique `SSALv1`).
+- **Tâches bloquées / pouvant avancer** : bloque les lots de retrait Sonar et le schéma console ; les optimisations de tests Go (`A1`), de cycle court (`B1`–`B4`), d'image UI (`C1`) et de remise à zéro (`D4`) restent indépendantes.
+
+---
+
+#### Question 2 — Affichage de la couverture des tests à l'inscription d'un projet
+
+- **Situation actuelle** : la couverture est informative (jamais bloquante). Elle est produite sur la branche principale par un second passage des tests après chaque fusion, puis affichée dans SonarQube. Lorsqu'aucune mesure n'existe, l'affichage indique `0 %`. Avec la suppression du serveur Sonar, la lecture du rapport de couverture se fera directement dans la chaîne Go (sans outil tiers ni serveur), avec restitution dans Forgejo (commentaire PR + détail par fichier/ligne en preuve) et distinction claire entre « non mesurée » et un vrai `0 %`.
+  - *Détails techniques pour l'agent* : `code/internal/core/pipelines.go:200`, `coverage-main` relance `npm ci` + tests après fusion fast-forward ; `docs/manuals/administrator/business-rules.md` assimile aujourd'hui absence et `0 %` ; `octocov` écarté car publication PR limitée à GitHub (`comments.md`, `reviews.md`).
+- **Question précise (comportement visible)** : **Pour la branche principale d'un projet, quand doit apparaître la première mesure de couverture des tests ?**
+- **Options réalistes** :
+  - **2.1 — Réutiliser le rapport de la PR fusionnée, et mesurer une seule fois le commit initial lorsqu'un projet vient d'être inscrit** *(recommandé)*
+    - *Ce qui se passe* : dès qu'un projet est inscrit, une mesure initiale donne sa couverture de départ sur la branche principale. Ensuite, à chaque fusion, on réutilise directement le rapport déjà calculé par la PR fusionnée sans relancer les tests une deuxième fois. En l'absence de rapport valide, la plateforme affiche « non mesurée » (et non `0 %`).
+    - *Pour les développeurs* : ils voient un taux de couverture fiable dès le premier jour, puis à chaque fusion, sans confusion entre « non mesurée » et `0 %`.
+    - *Pour l'administrateur* : préserve le comportement habituel à l'inscription tout en supprimant le double passage de tests après chaque PR.
+    - *Pour les applications qui passent dans la chaîne* : une exécution unique à l'inscription, puis zéro exécution supplémentaire après fusion.
+    - *Coût et réversibilité* : faible ; réversible facilement vers `2.2`.
+  - **2.2 — Réutiliser uniquement le rapport de la PR fusionnée, et afficher « non mesurée » jusqu'à la première PR**
+    - *Ce qui se passe* : aucune exécution de couverture n'est lancée à l'inscription d'un projet ; la branche principale affiche « non mesurée » tant qu'aucune PR n'a été fusionnée.
+    - *Pour les développeurs* : l'état initial est explicite (« non mesurée »), mais aucun chiffre n'est disponible avant la première PR.
+    - *Pour l'administrateur* : inscription de projet plus rapide et plus simple (aucun cas initial particulier à déclencher).
+    - *Pour les applications qui passent dans la chaîne* : zéro exécution à l'inscription et zéro après fusion.
+    - *Coût et réversibilité* : minimal ; réversible facilement vers `2.1`.
+- **Si l'utilisateur ne décide pas** : le pipeline post-fusion actuel reste couplé à l'existant et l'absence continue de s'afficher comme `0 %`.
+- **Recommandation** : **2.1** (conserve la visibilité immédiate dès l'inscription tout en éliminant le doublon de tests à chaque fusion).
+- **Tâches bloquées / pouvant avancer** : bloque le lot 5 (couverture consultable) et la suppression de l'étape `coverage-main`.
+
+---
+
+#### Question 9 — Portée de l'interrupteur d'activation dans la console
+
+- **Situation actuelle** : l'activation de l'analyse qualité est déjà configurée projet par projet dans le fichier de contrats de la plateforme, mais il n'existe pas encore de geste dédié dans la console pour la basculer par demande GitOps.
+  - *Détails techniques pour l'agent* : `quality.sonar.enabled` dans `config/projects.yaml` → `mca/services/files/projects.yaml` dans `infra-gitops` ; le rechargement passe par le checksum de `code/gitops/infra-gitops/mca/services/templates/controller.yaml` (`reviews.md`).
+- **Question précise (exploitation console et périmètre d'action)** : **Lorsque l'administrateur active ou désactive un module d'analyse depuis la console, son action doit-elle porter sur un projet choisi ou sur tous les projets de la plateforme d'un seul coup ?**
+- **Options réalistes** :
+  - **9.1 — Activer ou désactiver projet par projet depuis la console** *(recommandé)*
+    - *Ce qui se passe* : dans la console, l'administrateur choisit le projet et le module à activer/désactiver ; la console propose la modification GitOps correspondante et distingue clairement « demande en attente » et « actif ». Quand un module est éteint pour un projet, aucune étape ni image dédiée n'est lancée pour lui.
+    - *Pour les développeurs* : un projet prêt bénéficie des contrôles pendant qu'un projet en cours d'intégration peut les activer progressivement sans bloquer les autres équipes.
+    - *Pour l'administrateur* : contrôle fin et prévisible, cohérent avec le fichier de contrats actuel ; un geste sur un projet ne surprend pas les autres.
+    - *Pour les applications qui passent dans la chaîne* : chaque application applique uniquement les contrôles déclarés dans son propre contrat.
+    - *Coût et réversibilité* : aligné sur l'existant, effort faible ; une action globale pourra toujours s'ajouter plus tard si besoin.
+  - **9.2 — Basculer tous les projets de la plateforme en une seule action globale**
+    - *Ce qui se passe* : un seul interrupteur de plateforme allume ou coupe l'analyse pour tous les projets hébergés en même temps.
+    - *Pour les développeurs* : toutes les applications ont exactement les mêmes contrôles, sans exception possible pour un projet en onboarding.
+    - *Pour l'administrateur* : geste ultra-simple tant qu'il n'y a qu'un ou deux projets de démonstration, mais trop brutal dès qu'un projet a besoin d'un réglage propre.
+    - *Pour les applications qui passent dans la chaîne* : tout ou rien sur l'ensemble du parc.
+    - *Coût et réversibilité* : effort équivalent, mais impose ensuite une migration si on veut revenir à un réglage par projet.
+- **Si l'utilisateur ne décide pas** : la configuration reste manuelle par projet dans le dépôt d'infrastructure, sans bascule dédiée dans la console.
+- **Recommandation** : **9.1** (conforme à la granularité actuelle du contrat et prévisible pour plusieurs projets).
+- **Tâches bloquées / pouvant avancer** : bloque le lot 6 (console et administration GitOps).
+
+---
+
+#### Question 10 — Traitement des défauts déjà présents dans un projet avant une PR
+
+- **Situation actuelle** : la porte qualité examine tout le périmètre de code déclaré pour le projet et exige zéro bug et zéro vulnérabilité sur l'ensemble. Si un défaut ancien existe dans un fichier non modifiable par l'IA, une PR ordinaire est bloquée (et une mise à jour de sécurité peut passer en mode dégradé avec inscription en dette).
+  - *Détails techniques pour l'agent* : `code/gitops/infra-gitops/sonarqube/resources/quality-gate.yaml`, `code/internal/controller/promote.go` (efface la dette sur `pass`), `tests/legacy.js` dans les recettes (`reviews.md`).
+- **Question précise (comportement de la porte qualité)** : **Si un projet contient déjà un bug ou une faille avant l'ouverture d'une PR, cette PR doit-elle être bloquée tant que le défaut existe sur le périmètre déclaré, ou uniquement si la PR introduit un nouveau défaut ?**
+- **Options réalistes** :
+  - **10.1 — Examiner tout le périmètre déclaré et garder la dette visible jusqu'à sa résolution réelle** *(recommandé)*
+    - *Ce qui se passe* : la porte analyse tous les fichiers du périmètre déclaré avec une courte liste de règles fiables et bloquantes. Tant qu'un défaut bloquant existe, il reste visible (et la dette n'est soldée que lorsqu'une analyse complète constate sa disparition).
+    - *Pour les développeurs* : règle simple et déterministe (« zéro défaut bloquant sur le projet »), sans surprise ni écart lié à l'historique Git ; l'IA peut rejouer exactement le même contrôle localement sur l'archive du projet.
+    - *Pour l'administrateur* : aucune base de référence par commit de départ à maintenir ; les recettes actuelles (dont le défaut dans un fichier figé) restent directement valides.
+    - *Pour les applications qui passent dans la chaîne* : niveau d'exigence constant sur tout le code déclaré ; les fichiers hérités peuvent être exclus explicitement dans le contrat si nécessaire.
+    - *Coût et réversibilité* : le plus simple et le plus fiable ; évolution ultérieure vers un mode différentiel toujours possible.
+  - **10.2 — Ne bloquer que les nouveaux constats introduits par la PR**
+    - *Ce qui se passe* : la plateforme compare les défauts de la PR à ceux du commit de base (analysé avec exactement les mêmes versions d'outils et de règles) et laisse passer une PR qui n'ajoute pas de nouveau défaut, en conservant la dette antérieure séparément.
+    - *Pour les développeurs* : permet de livrer une évolution sur un fichier propre même si un vieux défaut traîne ailleurs dans le dépôt.
+    - *Pour l'administrateur* : plus complexe à fiabiliser (gestion de la référence absente, stabilité des constats quand des lignes bougent, absence d'historique Git dans l'archive du worker IA).
+    - *Pour les applications qui passent dans la chaîne* : un projet hérité peut entrer plus vite dans MCA sans tout corriger d'un coup, mais la dette ancienne risque de stagner.
+    - *Coût et réversibilité* : effort nettement plus élevé et plus de cas limites à tester ; réversible vers `10.1`.
+- **Si l'utilisateur ne décide pas** : le comportement actuel sur tout le périmètre déclaré (`10.1`) reste la référence.
+- **Recommandation** : **10.1** (simple, fiable sans historique Git dans le worker, aligné sur les recettes existantes et la sobriété d'une preuve de concept).
+- **Tâches bloquées / pouvant avancer** : bloque le lot 3 (porte PR et politique de dette) et le lot 4 (rejeu IA).
+
+---
+
+#### Question 11 — Mise à jour d'une dépendance vulnérable quand le code contient aussi une faille de code grave
+
+- **Situation actuelle** : en application du principe *security-first*, lorsqu'une mise à jour corrige une faille connue dans une bibliothèque et que la réparation IA échoue sur un problème qualité, la plateforme autorise quand même la mise en production en mode dégradé et ouvre une dette. Elle ne distingue pas un petit bug fonctionnel d'une faille de code critique (ex. injection SQL ou exécution de code arbitraire).
+  - *Détails techniques pour l'agent* : `docs/vision.md` (« Principe directeur 14/10/2026 »), `code/internal/controller/promote.go` et dérogation `quality-waived` (`reviews.md`).
+- **Question précise (arbitrage sécurité)** : **Lorsqu'une mise à jour automatique corrige une faille de dépendance mais que l'analyse statique révèle aussi une faille de code grave dans l'application, faut-il escalader à l'administrateur ou laisser passer en mode dégradé ?**
+- **Options réalistes** :
+  - **11.1 — Escalader à l'administrateur pour une courte liste de failles de code graves, et garder la tolérance dégradée pour les bugs fonctionnels** *(recommandé)*
+    - *Ce qui se passe* : un petit bug fonctionnel ne bloque toujours pas un correctif de dépendance vulnérable (mode dégradé + dette, fidèle au principe directeur). En revanche, une faille de code grave issue d'une liste courte et qualifiée (ex. injection de commande/SQL, XSS critique) demande un feu vert explicite de l'administrateur avant déploiement.
+    - *Pour les développeurs* : même fluidité pour les bugs ordinaires ; alerte nette lorsqu'une faille applicative grave est en jeu.
+    - *Pour l'administrateur* : évite de déployer automatiquement une faille applicative critique sous couvert d'un patch de dépendance, tout en gardant la main par dérogation manuelle.
+    - *Pour les applications qui passent dans la chaîne* : meilleure cohérence sécurité (on n'échange pas une faille contre une autre sans validation humaine).
+    - *Coût et réversibilité* : effort faible (simple distinction de gravité/catégorie dans le verdict) ; immédiatement réversible vers `11.2`.
+  - **11.2 — Garder la priorité absolue au correctif de dépendance dans tous les cas**
+    - *Ce qui se passe* : dès qu'une mise à jour retire une faille de dépendance et que les tests passent, elle est promue en mode dégradé même en présence d'une faille de code grave, qui est simplement consignée en dette.
+    - *Pour les développeurs* : aucune différence de parcours entre bug fonctionnel et faille de code.
+    - *Pour l'administrateur* : aucune escalade supplémentaire sur les mises à jour de sécurité, mais exposition possible si une faille de code grave passe en production automatiquement.
+    - *Pour les applications qui passent dans la chaîne* : délai minimal pour patcher les dépendances vulnérables, au prix d'une tolérance large sur les failles applicatives.
+    - *Coût et réversibilité* : aucun changement de règle métier ; réversible vers `11.1`.
+- **Si l'utilisateur ne décide pas** : la règle actuelle (`11.2`, priorité systématique au correctif de dépendance avec dette consignée) reste en vigueur.
+- **Recommandation** : **11.1** (protège le MCS contre les failles applicatives critiques sans remettre en cause le passage rapide des correctifs de dépendances face aux petits bugs fonctionnels).
+- **Tâches bloquées / pouvant avancer** : bloque la finalisation des règles de verdict du lot 3 et la mise à jour de `docs/manuals/administrator/business-rules.md`.
+
+---
+
+#### Question 12 — Ajouts rapides complémentaires de sécurité et conformité (Trivy, SBOM, Kubeconform)
+
+- **Situation actuelle** : MCA contrôle les vulnérabilités des bibliothèques applicatives (`osv-scanner`), mais ne contrôle ni les erreurs de sécurité dans les `Dockerfile` et manifestes Kubernetes, ni les schémas OpenAPI/CRD Kubernetes avant déploiement, ni les failles système de l'image produite, et ne génère pas encore de SBOM (inventaire des composants embarqués) dans les preuves de mise en production. Les outils Go candidats (`Trivy` `v0.77.0` épinglé par digest `sha256:` suite à `CVE-2026-33634`, et `Kubeconform`) tournent en CLI éphémère (0 RAM au repos, `arm64` + `amd64`).
+  - *Détails techniques pour l'agent* : `trivy.dev` / `github.com/aquasecurity/trivy` (`v0.77.0`, Go, Apache-2.0) ; `trivy config` et SBOM CycloneDX sans base CVE (~1–2 s) ; `trivy image` impose une base locale `trivy-db` rafraîchie périodiquement ; `Kubeconform` (Go, Apache-2.0, < 1 s). `Gitleaks` (en maintenance) et les opérateurs permanents sont écartés.
+- **Question précise (périmètre MCA-411 et valeur MCO/MCS vs charge en itération)** : **Souhaitez-vous intégrer dès MCA-411 des contrôles complémentaires rapides en modules activables/désactivables (Trivy, SBOM, Kubeconform), et jusqu'à quel niveau ?**
+- **Options réalistes** :
+  - **12.1 — Ajouter en modules activables `Trivy` statique (`Dockerfile` / manifestes) + génération d'un SBOM informatif en preuve + `Kubeconform` (schémas Kubernetes), sans scan CVE d'image pour l'instant** *(recommandé)*
+    - *Ce qui se passe* : zéro base CVE supplémentaire à synchroniser, zéro serveur permanent ; chaque PR vérifie la sécurité du `Dockerfile`/manifestes (`trivy config`), la validité des schémas Kubernetes (`Kubeconform`) et archive un SBOM CycloneDX dans les preuves de la release (informatif, jamais bloquant). Tout est activable/désactivable sans coût à l'arrêt.
+    - *Pour les développeurs* : quasiment aucune gêne (~1 à 3 s), pas de faux positifs de secrets, et les erreurs de `Dockerfile` ou de YAML Kubernetes sont attrapées avant Argo CD (et réparables).
+    - *Pour l'administrateur* : démonstration MCO/MCS nettement enrichie (sécurité conteneur + manifestes + traçabilité SBOM) sans alourdir l'exploitation ni gérer une seconde base de vulnérabilités.
+    - *Pour les applications qui passent dans la chaîne* : garantie supplémentaire sur l'emballage conteneur et le déploiement, avec inventaire SBOM attaché au digest promu.
+    - *Coût et réversibilité* : effort modéré, 2 petits binaires Go épinglés par digest `sha256:` dans le kit hors ligne ; totalement réversible et désactivable par module.
+  - **12.2 — Idem `12.1`, en ajoutant aussi le scan des CVE système de l'image construite (`trivy image`)**
+    - *Ce qui se passe* : après la construction de l'image par Kaniko, Trivy scanne en plus les paquets OS de l'image (Debian/Alpine, `openssl`, `glibc`…) grâce à une base locale `trivy-db` rafraîchie périodiquement (comme la base OSV).
+    - *Pour les développeurs* : détection complète des failles OS en plus des dépendances applicatives, mais risque de blocages liés à l'image de base pendant nos itérations si configuré bloquant (ou informatif au départ).
+    - *Pour l'administrateur* : couverture MCS maximale, mais ajoute une 2e base hors ligne (`trivy-db`) à embarquer, rafraîchir et diagnostiquer.
+    - *Pour les applications qui passent dans la chaîne* : temps de PR légèrement allongé (+ quelques secondes après Kaniko) et visibilité complète des CVE système.
+    - *Coût et réversibilité* : effort sensiblement plus élevé (gestion de la base `trivy-db` hors ligne + renouvellement) ; réversible en désactivant le module.
+  - **12.3 — Ajouter uniquement `Trivy` statique (`Dockerfile` / manifestes) + SBOM informatif, sans `Kubeconform`**
+    - *Ce qui se passe* : un seul binaire complémentaire (`Trivy`), couvrant les erreurs de sécurité conteneur/K8s et le SBOM, sans validation stricte de schémas OpenAPI/CRD.
+    - *Pour les développeurs* : même confort que `12.1`, sans validation de schéma YAML avant Argo CD.
+    - *Pour l'administrateur* : un seul nouvel outil tiers à épingler et mettre à jour.
+    - *Pour les applications qui passent dans la chaîne* : sécurité `Dockerfile`/K8s + SBOM, sans garde-fou sur les champs Kubernetes dépréciés ou mal orthographiés.
+    - *Coût et réversibilité* : effort faible ; `Kubeconform` reste ajoutable plus tard.
+  - **12.4 — Ne rien ajouter dans MCA-411 et concentrer tout l'effort sur l'allègement et le remplacement de SonarQube d'abord**
+    - *Ce qui se passe* : MCA-411 se concentre uniquement sur la performance, le cycle court et le remplacement de SonarQube ; Trivy, le SBOM et Kubeconform seront envisagés après stabilisation.
+    - *Pour les développeurs* : livraison plus rapide des gains de vitesse de dev et de test.
+    - *Pour l'administrateur* : chantier plus court et moins risqué à qualifier d'un coup, mais les angles morts conteneur/SBOM restent ouverts en attendant.
+    - *Pour les applications qui passent dans la chaîne* : périmètre sécurité identique à aujourd'hui (OSV + nouveau contrôle statique de code).
+    - *Coût et réversibilité* : effort minimal ; tout reste ajoutable ensuite grâce à l'interrupteur modulaire posé par MCA-411.
+- **Si l'utilisateur ne décide pas** : aucun outil complémentaire n'est ajouté (`12.4` par défaut) ; seul le remplacement de SonarQube et les gains de performance sont planifiés.
+- **Recommandation** : **12.1** (forte cohérence avec l'objectif MCO/MCS — sécurité conteneur + manifestes + SBOM informatif — pour un surcoût quasi nul, zéro base supplémentaire et zéro gêne en itération ; planifiable en lot dédié après la bascule Sonar pour ne pas retarder les premiers gains).
+- **Tâches bloquées / pouvant avancer** : détermine la présence ou non d'un lot dédié dans `plan.md` et `supervision.md` ; ne bloque pas le lot 0 de qualification qualité.
