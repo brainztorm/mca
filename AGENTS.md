@@ -36,7 +36,7 @@ Attendu : `EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS` (`go-vet`, `go-test`, `gola
 - **Deux `.md` sont lus par le code**. Pour un ticket purement documentaire qui touche `docs/manuals/commands/all-commands.md` ou `docs/architecture/controller.md`, exécuter uniquement les tests ciblés du document et `check-project-rules` selon `.claude/rules/docs-read-by-code.md` (MCA-407).
 
 ## 4. Où sont les choses
-- Travail : `issues/` (`labels.yaml`, `template.md`). Présentation : `README.md`.
+- Travail : `issues/` (`labels.yaml`, `template.md`). Présentation : `README.md`, `README.fr.md`.
 - Fabrication (15 binaires Go × 3 cibles et 7 images `linux/arm64`) : `go -C code run ./cmd/mca-build` (`-images-only`, `-verify`).
 - Installation et exploitation : `mca-platform setup` (`--check`), `mca-platform offline-images` (`--check`), `mca-platform day0` (`--finalize`, `--verify`), `mca-platform platform status|diagnose|start|pause|production|stop|stop-and-reset|force-stop`, `mca-platform projects status|remove-declared|test-pr`.
 - Sauvegarde / restauration Forgejo : `mca-platform dump`, `mca-platform restore`, `mca-restore` ; la restauration **remplace les données** : cluster de test seul, sauvegarde prise juste avant dans `/tmp`, jamais `.local/backups/forgejo-dump.zip`.
