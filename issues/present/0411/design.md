@@ -119,7 +119,9 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 
 La **Question 16** est ouverte suite au verdict `NO-GO` sur le volet SAST du lot L0 (les questions 13 à 15 tranchées restent conservées ci-dessous pour traçabilité).
 
-#### Question 16 — Choix du moteur d'analyse de sécurité de code (SAST) et de ses règles après le `NO-GO` de `Bearer` en L0
+> **Mise en pause avant arbitrage (2026-12-03)** : à la demande de l'utilisateur, la proposition initiale ci-dessous (`16.1`/`16.2`/`16.3`) n'est **pas** soumise au vote en l'état. Une étude approfondie (consensus du marché SAST 2025–2026, évaluation complète `Bearer` vs `Opengrep` vs `Semgrep CE` vs spécialistes, et comparatif des distributions Linux de base `Alpine` vs `Debian slim` vs alternatives minimales `glibc`) est publiée dans `sast-and-base-image-study.md` et soumise à **revue indépendante** dans `reviews.md`. La formulation définitive de la Question 16 (moteur SAST, règles et image de base `mca-quality-tools`) sera arrêtée après cette revue.
+
+#### Question 16 — Choix du moteur d'analyse de sécurité de code (SAST), de ses règles et de la distribution Linux de base après le `NO-GO` de `Bearer` en L0
 
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on fonctionnellement ?* Avant de retirer SonarQube, MCA remplace son analyse sur les PR par des outils rapides lancés directement dans le pipeline CI et rejouables par l'IA de réparation : un contrôle des bugs JavaScript/TypeScript, un contrôle des failles de sécurité dans le code (injections, exécution arbitraire, traversée de fichiers, XSS), un contrôle des `Dockerfile` et manifestes Kubernetes, et un inventaire SBOM. Le lot L0 vient d'éprouver tous ces outils sur le terrain, hors ligne, sur Mac (`arm64`) et en émulation x86 (`amd64`).
