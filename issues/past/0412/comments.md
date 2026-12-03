@@ -103,7 +103,7 @@ Les commandes Go de validation ont utilisé le cache du dépôt, les caches de t
 
 ## 2026-12-03 18:48 — Codex (GPT-6, exécution)
 
-Accord de l’utilisateur : « J'autorise l'exécution du lot L4 du plan de MCA-412 : fusion de mca-412-readme dans main, suppression de la branche locale et distante, mise à jour de AGENTS.md §4 et .claude/skills/doc-check/SKILL.md (décision 3.1), contrôle final, nettoyage de /tmp et clôture de l'issue dans issues/past/0412/. »
+Accord de l’utilisateur : « J'autorise l'exécution du lot L4 du plan de MCA-412 : fusion de mca-412-readme dans main, suppression de la branche locale et distante, mise à jour de AGENTS.md §4 et .claude/skills/doc-check/SKILL.md (décision 3.1), contrôle final, nettoyage de /tmp et clôture de l'issue dans [past/, chemin abrégé selon PROJECT_RULES.md §4.6]. »
 
 Le superviseur a validé `mca-check --all` hors sandbox sur `69aaaf8` (`EXIT=0`, `TOUS LES CONTRÔLES SONT VERTS`). Le contrôle documentaire du lot L4 est `mca-tools check-project-rules`.
 
@@ -111,4 +111,4 @@ La fusion sans avance rapide `cc23f75` a été poussée sur `main`. Les suppress
 
 Contrôles « nulle part » avant clôture : `git grep -i -l -E 'gil[b]ert'` ne renvoie aucune correspondance (`EXIT=1`). L’historique accessible par les refs contient une seule identité d’auteur et de validateur, Brainztorm avec l’adresse `347085+brainztorm@users.noreply.github.com`. Les configurations Git globale et locale donnent ces mêmes valeurs.
 
-Après le commit de déplacement et le contrôle des règles, le lot prévoit de pousser `main`, de répéter les contrôles « nulle part » et de confirmer la concordance de `main` avec GitHub et l’absence de la branche distante. Le nettoyage de `/tmp` supprime les artefacts MCA-412 après ces vérifications. Le compte rendu final consigne leurs résultats ainsi que l’état de l’arbre de travail et les commits éventuellement en attente de poussée.
+Le commit correctif abrège le chemin dans la citation conformément au §4.6. Avant sa publication, la recherche de l’ancien nom est vide (`EXIT=1`) et l’historique accessible par les refs contient uniquement l’identité Brainztorm indiquée ci-dessus. Après la poussée de `main`, le compte rendu final consigne la répétition de ces deux contrôles et les résultats des vérifications de clôture attendues (`OK` pour la concordance avec GitHub, absence de `mca-412-readme` sur `origin`, recherche vide des artefacts MCA-412 dans `/tmp`, sorties vides de `git status --short` et de `git log @{u}..`).
