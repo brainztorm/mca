@@ -469,7 +469,7 @@ Un fichier à part contient quatre opérations dont toutes les données sont fix
 | Lire un chemin construit avec une constante | Signalée | 0 |
 | Construire une requête avec un nom de table constant | Signalée | 0 |
 
-Sur ces règles, le surcroît de précision d'Opengrep est mesurable dès que le projet autorise ces opérations sur des données sûres. Biome reste adapté si MCA veut interdire ces motifs en tant que conventions. Il économise ici environ 190 ms et 308 Mio sur Alpine ARM64 et réutilise le binaire déjà prévu pour les contrôles de bugs. Les deux jeux de règles ont été ajustés au corpus visible. Leur rappel sur des variantes vulnérables indépendantes reste à établir. Pour un blocage fondé sur la provenance de la donnée, l'essai favorise **16.1**. Pour un blocage fondé sur des conventions d'écriture, **16.2** fonctionne avec le périmètre et le bruit mesurés ici.
+Les deux jeux de règles ont été ajustés au corpus visible. La détection sur des variantes vulnérables indépendantes reste à mesurer.
 
 ### 7.4 Rejouer l'essai
 
@@ -593,3 +593,22 @@ export function listLabels(db) {
 - **Bearer** : [Supported Languages](https://docs.bearer.com/reference/supported-languages/), [Bearer CLI v2.1.3](https://github.com/Bearer/bearer/releases/expanded_assets/v2.1.3), [Bearer Rules](https://github.com/Bearer/bearer-rules), [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license)
 - **Biome** : [Règle `noGlobalEval`](https://biomejs.dev/linter/rules/no-global-eval/), [Linter Plugins (GritQL)](https://biomejs.dev/linter/plugins/)
 - **Dossier du projet** : `MCA-411` (`sast-and-base-image-study.md`, `design.md`, `reviews.md`, `comments.md`), `docs/architecture/options/static-analysis-market-study.md`
+
+---
+
+## 9. Bilan pour MCA-411
+
+**Recommandation pour la question 16 — retenir l'option 16.1, Biome pour les bugs et Opengrep pour les failles applicatives.** MCA doit pouvoir livrer rapidement une mise à jour de sécurité proposée par Renovate et escalader lorsqu'une faille grave est détectée dans le code applicatif. Dans cette boucle, une alerte est utile si elle signale une faille à examiner ou à corriger. Une alerte sur un usage sain peut retarder le correctif et envoyer le worker IA modifier du code qui fonctionne déjà.
+
+| Ce que MCA attend de la porte qualité | Biome avec quatre greffons | Opengrep avec les règles MCA |
+|---|---|---|
+| Signaler les cinq failles du corpus | 5 sur 5 | 5 sur 5 |
+| Laisser passer les cinq corrections du corpus | 5 sur 5 | 5 sur 5 |
+| Laisser passer quatre usages supplémentaires à données fixes | 0 sur 4. Chaque greffon a signalé un motif. | 4 sur 4. Aucune entrée non fiable n'alimentait les opérations. |
+| Expliquer le constat XSS entre fichiers | Le greffon signale l'écriture dans `innerHTML`. | Le moteur suit la donnée depuis sa source dans l'autre fichier jusqu'à `innerHTML`. |
+
+Le cas XSS montre la différence. Les deux outils alertent quand l'application insère en HTML une valeur qui vient de l'URL. Sur le témoin qui insère un titre HTML écrit en dur, le greffon Biome alerte aussi, car il voit la même affectation. Opengrep laisse passer le titre fixe. Ses règles permettent de demander si une entrée non fiable atteint l'opération sensible, ce qui correspond au type de constat dont MCA a besoin pour motiver un blocage et orienter la réparation. Les quatre alertes `noSecrets` de la démo viennent d'une règle native distincte. Leur désactivation dans le profil ciblé ne change pas les quatre signalements des greffons sur les usages sains.
+
+**Quand choisir 16.2** — Si la politique voulue est d'interdire systématiquement certaines écritures, par exemple toute affectation à `innerHTML`, même avec un contenu fixe, alors l'alerte Biome est justifiée et le greffon applique cette politique. Cette option réutilise le binaire déjà prévu pour les bugs et prend 60 ms sur le banc Alpine ARM64. Opengrep prend 250 ms et nécessite un binaire supplémentaire ainsi que des règles YAML à maintenir. Pour une porte qui vise les failles graves tout en laissant avancer les mises à jour de sécurité, la précision observée sur les usages sains justifie ce coût sur le banc.
+
+L'essai confirme la faisabilité sur ces exemples. Le rejeu par le worker IA, le blocage et l'escalade dans MCA, et la couverture de variantes indépendantes restent à vérifier.
