@@ -231,3 +231,7 @@ Réorganisation complète de la documentation d'analyse statique et rédaction d
 ## 2026-12-04 19:53 — Claude (Opus 5.5)
 
 Revue indépendante des choix tech et des trois études Qualité / SAST / SCA (`fa6f152`) déposée dans `reviews.md`, section « 2026-12-04 — Claude (Opus 5.5, `claude-opus-5-5`), revue indépendante — choix tech et études Qualité / SAST / SCA ».
+
+## 2026-12-04 20:25 — Codex (GPT-6)
+
+Avis déposé dans `reviews.md`, section « 2026-12-04 — Codex (GPT-6) (revue indépendante — Choix tech & études Qualité / SAST / SCA) ».
