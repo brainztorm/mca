@@ -2,7 +2,7 @@
 
 Ce document explique les problèmes rencontrés sur le contrôle de sécurité du code applicatif (SAST) lors du remplacement de SonarQube (`MCA-411`), l'état réel du marché open source en 2025–2026, les raisons structurelles qui rendent ce sujet difficile et les solutions les plus adaptées au modèle de MCA.
 
-> **Statut** — L0 bis a confirmé hors ligne la détection des cinq cas JS/TS de référence avec des règles MCA en YAML. Les résultats et les limites de l'essai figurent au §6.1. La question 16 reste ouverte.
+> **Statut** — Hors ligne, Opengrep et Biome avec quatre greffons ont chacun signalé les cinq cas JS/TS de référence. Sur quatre usages supplémentaires dont les entrées sont fixes, les greffons Biome ont signalé quatre opérations et Opengrep zéro. Les protocoles et résultats figurent aux §6.1 et §6.2. La question 16 reste ouverte.
 
 ---
 
@@ -235,9 +235,9 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
 
 - **Atouts** :
   - **100 % Rust/Go**, zéro binaire supplémentaire, zéro surcoût disque, zéro obligation LGPL-2.1.
-  - Latence quasi instantanée (~50 ms).
+  - Sur le banc Alpine ARM64, 60 ms de temps médian avec le groupe complet et les quatre greffons (§6.2).
 - **Limites structurantes** :
-  - **Greffons fondés sur des motifs** — Un greffon peut appliquer précisément une interdiction d'API. Pour détecter une injection à travers des fonctions, le choix du motif peut conduire à signaler des appels sûrs ou à manquer une faille. Le taux de faux positifs de cette option n'a pas été mesuré sur le corpus MCA.
+  - **Greffons fondés sur des motifs** — Les quatre greffons signalent les formes dangereuses du corpus, y compris quatre usages à données fixes du témoin complémentaire. Ce résultat décrit les règles testées et ne permet pas de déduire un taux de faux positifs sur d'autres applications.
   - Greffons GritQL de Biome 2 encore en **première itération** (maturité limitée).
   - **Limité à JS/TS** : ne pose aucun socle réutilisable pour Go, Python ou Java (`MCA-160`).
 
@@ -257,7 +257,7 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
 
 | Critère | Solution 1 (`16.1`) : `Opengrep 2.1.0` + règles MCA | Solution 2 (`16.2`) : `Biome security` + greffons GritQL | Solution 3 (`16.3`) : Aucun SAST applicatif |
 |---|---|---|---|
-| **Détection des 5 cas de référence JS/TS** | **5/5 observés** avec les règles d'essai | À mesurer avec les greffons | **Non** (angle mort documenté) |
+| **Détection des 5 cas de référence JS/TS** | **5/5 observés** avec les règles d'essai | **1/5** avec `security` seul, **5/5** avec quatre greffons | **Non** (angle mort documenté) |
 | **Suivi de flux (*taint*)** | **Oui**, y compris le cas XSS entre fichiers avec l'option activée | Non pour les greffons GritQL | Sans objet |
 | **Résistance au contournement par l'IA** | À vérifier sur un corpus indépendant et des variantes | Dépend des motifs choisis | Sans objet |
 | **Escalade `11.1` sur le code** | À valider après intégration du verdict | Possible pour les interdictions retenues | **Non** |
@@ -265,7 +265,7 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
 | **Poids disque ajouté (par arch)** | ~105 Mo compressés (3 images, contre -1 115 Mo Sonar) | **0 Mo** | **0 Mo** |
 | **Licence & distribution kit** | **LGPL-2.1** (source complète + notices à joindre) | **MIT / Apache-2.0** | **MIT / Apache-2.0** |
 | **Extensible Go / Python / Java (`MCA-160`)** | **Oui** (même moteur + règles MIT amont triées / règles MCA) | Non (JS/TS seul) | À concevoir plus tard |
-| **Effort avant implémentation** | Faisabilité démontrée au §6.1 | Qualification des greffons à faire | **Immédiat (0 délai)** |
+| **Effort avant implémentation** | Faisabilité démontrée au §6.1 | Faisabilité et bruit mesurés au §6.2 | **Immédiat (0 délai)** |
 
 ### 5.5 Trajectoire cible à moyen terme (multi-langages, `MCA-160`)
 
@@ -420,7 +420,169 @@ rules:
 
 ---
 
-## 7. Sources et références
+## 7. Essai hors ligne de Biome 2.6.10 (option 16.2)
+
+**Résultat — 1/5 avec le groupe `security` seul, 5/5 avec quatre greffons GritQL.** Sur le témoin sain complémentaire aux entrées fixes, les greffons ont signalé quatre usages et les règles Opengrep du §6.1 n'en ont signalé aucun.
+
+### 7.1 Protocole commun
+
+Même banc `MacStudio1`, même corpus et même démo au commit `723f985`, exactement les 32 fichiers JS/TS analysés au §6.1. Même exécution avec Apple `container` en lecture seule, sans réseau ni DNS, avec 1 CPU et 2 Gio. Biome a utilisé un fil Rayon. Les sondes IP et DNS ont échoué sur Alpine ARM64. Les deux binaires musl de la [publication officielle Biome 2.6.10](https://github.com/biomejs/biome/releases/tag/@biomejs%2Fbiome@2.6.10) concordaient avec les empreintes SHA-256 publiées par GitHub.
+
+Trois configurations ont été passées trois fois sur chacun des quatre environnements du §6.1, soit 36 scans.
+
+1. **Groupe complet** — Les sept règles natives du groupe `security` sont activées en erreur, avec la base de règles générales désactivée.
+2. **Option 16.2** — Même configuration avec quatre greffons GritQL pour les requêtes SQL interpolées, les commandes interpolées, les chemins interpolés et les écritures dans `innerHTML`. La règle native `noGlobalEval` couvre le cinquième cas.
+3. **Comparaison ciblée** — Même option avec `noSecrets` désactivée dans le profil d'essai afin de mesurer séparément les cinq familles. Le résultat du groupe complet est conservé dans le comparatif.
+
+### 7.2 Résultats sur le corpus commun
+
+| Cas | Opengrep §6.1 | Biome `security` seul | Biome `security` + quatre greffons |
+|---|---|---|---|
+| Injection SQL, `sql.ts:6` | Détectée | Aucun signalement | Signalée par `sql.grit` |
+| Commande système, `command.js:4` | Détectée | Aucun signalement | Signalée par `command.grit` |
+| Exécution dynamique, `eval.js:2` | Détectée | Signalée par `noGlobalEval` | Signalée par `noGlobalEval` |
+| Traversée de chemin, `path.ts:5` | Détectée | Aucun signalement | Signalée par `path.grit` |
+| XSS DOM, `xss.js:2` | Détectée | Aucun signalement | Signalée par `dom-xss.grit` |
+| Les cinq témoins corrigés et les entrées innocentes | 0 | 0 | 0 |
+| Démo et sa copie dans le corpus | 0 | 4 signalements `noSecrets` | Les mêmes 4 signalements |
+| Témoin XSS entre fichiers, `sast/interfile/sink.js:4` | Détecté avec le suivi entre fichiers | Aucun signalement | Signalé sur l'écriture `innerHTML` |
+
+Les quatre signalements `noSecrets` correspondent à deux lignes présentes chacune dans la démo et sa copie. La règle a indiqué un fragment HTML généré dans `app.js:29` et le corps d'une requête de test dans `test.js:86`. L'essai ciblé a rendu exactement les mêmes six constats applicatifs (cinq références et un XSS entre fichiers) et zéro signalement sur la démo. Le diagnostic GritQL dans `sink.js` dépend de l'affectation visible dans ce fichier. Le diagnostic Opengrep dépend du flux depuis l'autre fichier, ce qu'a vérifié le scan de contrôle au §6.1.
+
+| Environnement isolé | Groupe complet | Groupe + greffons | Comparaison ciblée | Opengrep §6.1 |
+|---|---:|---:|---:|---:|
+| Alpine 3.19.1, ARM64 natif | 30 ms / 99,5 Mio | 60 ms / 105,7 Mio | 50 ms / 100,3 Mio | 250 ms / 414 Mio |
+| Python 3.12 Bookworm, ARM64 natif | 5 constats | 10 constats | 6 constats | 6 constats |
+| Playwright 1.64.0 Noble, ARM64 natif | 5 constats | 10 constats | 6 constats | 6 constats |
+| Alpine 3.19.1, AMD64 émulé | 250 ms / 164,3 Mio | 300 ms / 178,8 Mio | 280 ms / 169,3 Mio | 660 ms / 527 Mio |
+
+Les mesures Alpine indiquent la durée médiane du processus et son RSS maximal sur trois passages, hors démarrage du conteneur. Les nombres de constats du tableau sont identiques sur les quatre environnements. Biome a analysé 32 fichiers à chaque passage, avec zéro fichier marqué ignoré ou diagnostic tronqué dans le résumé JSON. La sortie 1 de Biome correspond à la présence de diagnostics de linter de sévérité erreur. Les 36 rapports concordent par configuration, jusque dans les fichiers et lignes signalés.
+
+### 7.3 Témoin sain supplémentaire pour les deux moteurs
+
+Un fichier à part contient quatre opérations dont toutes les données sont fixées dans le source. Le profil Biome centré sur les cinq familles a remonté quatre diagnostics, un par greffon, et Opengrep a rendu zéro constat avec le YAML du §6.1. Les deux moteurs ont analysé le même fichier sous Alpine ARM64.
+
+| Opération saine | Biome avec greffons | Opengrep |
+|---|---|---|
+| Insérer du HTML littéral | Signalée | 0 |
+| Lancer une commande construite avec une constante | Signalée | 0 |
+| Lire un chemin construit avec une constante | Signalée | 0 |
+| Construire une requête avec un nom de table constant | Signalée | 0 |
+
+Sur ces règles, le surcroît de précision d'Opengrep est mesurable dès que le projet autorise ces opérations sur des données sûres. Biome reste adapté si MCA veut interdire ces motifs en tant que conventions. Il économise ici environ 190 ms et 308 Mio sur Alpine ARM64 et réutilise le binaire déjà prévu pour les contrôles de bugs. Les deux jeux de règles ont été ajustés au corpus visible. Leur rappel sur des variantes vulnérables indépendantes reste à établir. Pour un blocage fondé sur la provenance de la donnée, l'essai favorise **16.1**. Pour un blocage fondé sur des conventions d'écriture, **16.2** fonctionne avec le périmètre et le bruit mesurés ici.
+
+### 7.4 Rejouer l'essai
+
+Reprendre le répertoire temporaire du §6.1, y ajouter le binaire musl ARM64 sous `biome-arm64` et placer les fichiers de configuration et les greffons ci-dessous dans le sous-répertoire `biome-l0/`.
+
+```bash
+mkdir -p biome-l0
+find corpus demo-mca -type f \( -name '*.js' -o -name '*.ts' \) \
+  | sed 's@^@/bench/@' | sort > biome-l0/targets.txt
+jq '. + {plugins:["./sql.grit","./command.grit","./path.grit","./dom-xss.grit"]}' \
+  biome-l0/biome-security.json > biome-l0/biome-plugins.json
+jq '.linter.rules.security.noSecrets = "off"' \
+  biome-l0/biome-plugins.json > biome-l0/biome-five-families.json
+
+profile=plugins
+container run --rm --arch arm64 --network none --no-dns --cpus 1 --memory 2g \
+  --env RAYON_NUM_THREADS=1 --volume "$PWD:/bench:ro" --entrypoint /bin/sh \
+  alpine:3.19.1 -ec '
+    cd /bench/biome-l0
+    config="$1"
+    set -- $(cat targets.txt)
+    exec /usr/bin/time -v /bench/biome-arm64 lint --config-path="./biome-$config.json" \
+      --reporter=json --max-diagnostics=none "$@"
+  ' bench "$profile"
+```
+
+Le profil prend la valeur `security`, `plugins` ou `five-families`. Pour le témoin complémentaire, analyser uniquement `clean/constants.js` avec le profil `five-families`, puis avec le moteur, le YAML et l'activation du suivi entre fichiers du §6.1.
+
+`biome-security.json`
+
+```json
+{
+  "linter": {
+    "rules": {
+      "security": {
+        "noBlankTarget": "error",
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error",
+        "noGlobalEval": "error",
+        "noScriptUrl": "error",
+        "noSecrets": "error",
+        "useIframeSandbox": "error"
+      },
+      "preset": "none"
+    }
+  }
+}
+```
+
+`sql.grit`
+
+```grit
+`$db.query($sql)` as $call where {
+  $sql <: contains JsTemplateElement(),
+  register_diagnostic(span = $call, severity = "error", message = "Use a parameterized SQL query.")
+}
+```
+
+`command.grit`
+
+```grit
+`exec($command)` as $call where {
+  $command <: contains JsTemplateElement(),
+  register_diagnostic(span = $call, severity = "error", message = "Use a fixed executable and separate arguments.")
+}
+```
+
+`path.grit`
+
+```grit
+`readFile($path, $encoding)` as $call where {
+  $path <: contains JsTemplateElement(),
+  register_diagnostic(span = $call, severity = "error", message = "Select the path from known safe values.")
+}
+```
+
+`dom-xss.grit`
+
+```grit
+`$element.innerHTML = $html` as $assignment where {
+  register_diagnostic(span = $assignment, severity = "error", message = "Use textContent for plain text.")
+}
+```
+
+`clean/constants.js`
+
+```js
+import { exec } from "node:child_process";
+import { readFile } from "node:fs/promises";
+
+export function renderHeading(element) {
+  element.innerHTML = "<strong>Aperçu</strong>";
+}
+
+export function printLabel() {
+  const label = "preview";
+  return exec(`/usr/bin/printf '%s' ${label}`);
+}
+
+export function readLabel() {
+  const label = "preview";
+  return readFile(`fixtures/${label}.json`, "utf8");
+}
+
+export function listLabels(db) {
+  const table = "fixtures";
+  return db.query(`SELECT title FROM ${table}`);
+}
+```
+
+---
+
+## 8. Sources et références
 
 - **OWASP** : [OWASP Benchmark](https://owasp.org/projects/benchmark), [OWASP Developer Guide — Static Analysis (Semgrep)](https://devguide.owasp.org/en/05-implementation/05-static-analysis/01-semgrep/)
 - **NIST** : [NIST SSDF PW.7 — Review and/or Analyze Human-Readable Code](https://pages.nist.gov/nccoe-devsecops/example-implementation-1-2/appendix-c.html#c-3-7-practice-pw-7-review-and-or-analyze-human-readable-code-to-identify-vulnerabilities-and-verify-compliance-with-security-requirements)
