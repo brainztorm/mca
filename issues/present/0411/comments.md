@@ -176,3 +176,13 @@ Revue critique de l'étude SAST et des distributions Linux avant arbitrage de la
 Prise en compte des deux revues indépendantes de l'étude SAST et des distributions Linux consignées dans `reviews.md` (Claude Opus 5.5 et Codex GPT-6) : corrections factuelles, juridiques et méthodologiques intégrées dans `sast-and-base-image-study.md` (retrait de `Bearer`, de `qodana/opengrep-sast-rules`, d'`AikidoSec/opengrep-rules` et des spécialistes ; obligations LGPL-2.1 §4, absence de `LICENSE` MCA, critères L0 bis P0/P1, inversion vers `alpine:3.24.x` pour outils statiques), et reformulation des arbitrages ouverts dans `design.md` en trois questions distinctes (**Question 16** sur la couverture SAST applicative, **Question 17** sur la conduite à tenir en cas de `NO-GO` L0 bis, **Question 18** sur la distribution Linux de base de `mca-quality-tools`). Aucune implémentation, aucune modification de code ni aucune intervention sur le cluster engagée.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-04 08:13 — utilisateur
+
+> suite au 411 : Fais-moi un document sast.md dans docs de ce projet et developppe ce qui se passe en terme de problèmes, l'état du marché pourquoi c'est un problème, les solutions potentielles les plus adaptées ...
+
+## 2026-12-04 08:20 — Antigravity
+
+Document de synthèse SAST rédigé et publié dans `docs/sast.md` sur la branche `mca-411-alleger-et-accelerer` (commit `723f985`), développant le rôle du SAST dans MCA, l'autopsie des problèmes rencontrés en L0, la fracture technique motifs AST vs suivi de flux, les enjeux spécifiques d'une plateforme avec IA de réparation, l'état du marché open source 2025-2026 et ses raisons structurelles (licences, règles monétisées, angle mort Go/Rust sur JS/TS), le tableau juridique du kit autonome, les trois solutions viables (Question 16), la trajectoire multi-langages (`MCA-160`) et les garde-fous de qualification. Aucune implémentation de code ni arbitrage préjugé.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
