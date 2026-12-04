@@ -186,3 +186,13 @@ Prise en compte des deux revues indépendantes de l'étude SAST et des distribut
 Document de synthèse SAST rédigé et publié dans `docs/sast.md` sur la branche `mca-411-alleger-et-accelerer` (commit `723f985`), développant le rôle du SAST dans MCA, l'autopsie des problèmes rencontrés en L0, la fracture technique motifs AST vs suivi de flux, les enjeux spécifiques d'une plateforme avec IA de réparation, l'état du marché open source 2025-2026 et ses raisons structurelles (licences, règles monétisées, angle mort Go/Rust sur JS/TS), le tableau juridique du kit autonome, les trois solutions viables (Question 16), la trajectoire multi-langages (`MCA-160`) et les garde-fous de qualification. Aucune implémentation de code ni arbitrage préjugé.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-04 17:45 — utilisateur
+
+> J'ai demandé à un autre de faire des tests : "J’ai ajouté le bilan à la fin de docs/sast.md. Pour MCA, je recommande 16.1 : Biome pour les bugs, Opengrep pour les failles applicatives. ..." Prends tout ça et fais-moi les demandes d'arbitrage en précisant bien qui fait quoi ou qui est censé faire quoi plutôt
+
+## 2026-12-04 17:48 — Antigravity
+
+Prise en compte des résultats de l'essai comparatif hors ligne `Opengrep 2.1.0` vs `Biome 2.6.10` consignés dans `docs/sast.md` (§6.1, §7 et §9, commits `254d64a`, `e8a8f19` et `842075e` sur `origin/mca-411-alleger-et-accelerer`, banc `MacStudio1`) : mise à jour de `design.md` §5.2 avec un tableau « Qui fait quoi / est censé faire quoi » dans la chaîne cible et actualisation de la Question 16 avec les mesures réelles (`Opengrep` `5/5` + inter-fichiers, `0/4` faux positifs sur usages sains à constantes, `0,25 s / 414 Mio` ; `Biome` + greffons `5/5`, `4/4` faux blocages sur usages sains à constantes + `4` alertes `noSecrets` sur `demo-app`, `0,06 s / 106 Mio`), puis présentation complète des arbitrages ouverts Q16 à Q21 dans la conversation. Aucune implémentation engagée.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
