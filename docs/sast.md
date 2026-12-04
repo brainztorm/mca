@@ -2,7 +2,7 @@
 
 Ce document explique les problèmes rencontrés sur le contrôle de sécurité du code applicatif (SAST) lors du remplacement de SonarQube (`MCA-411`), l'état réel du marché open source en 2025–2026, les raisons structurelles qui rendent ce sujet difficile et les solutions les plus adaptées au modèle de MCA.
 
-> **Statut** : synthèse de référence issue des essais hors ligne (lot L0), de l'étude de marché (`docs/architecture/options/static-analysis-market-study.md`) et des deux revues indépendantes de `MCA-411` (relevés vérifiés au `2026-12-03`). Ce document éclaire l'arbitrage de la Question 16 de `MCA-411` sans préjuger de la décision finale.
+> **Statut** — L0 bis a confirmé hors ligne la détection des cinq cas JS/TS de référence avec des règles MCA en YAML. Les résultats et les limites de l'essai figurent au §6.1. La question 16 reste ouverte.
 
 ---
 
@@ -214,12 +214,12 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
 
 ### 5.1 Solution 1 (Recommandée pour préserver une vraie détection SAST — Option `16.1`) : `Opengrep 2.1.0` + petit jeu de règles propres à MCA
 
-**Principe** : embarquer le binaire statique `musl` d'`Opengrep 2.1.0` (`LGPL-2.1`) aux côtés de `Biome`, avec un petit jeu de règles YAML écrites, testées (`opengrep --test`) et maintenues dans le dépôt MCA, ciblant précisément les 5 familles critiques en JS/TS (CommonJS, ESM `node:*`, gestionnaires Express, variantes d'évasion).
+**Principe** — Embarquer le binaire statique `musl` d'`Opengrep 2.1.0` (`LGPL-2.1`) aux côtés de `Biome`. L'IA écrit et ajuste les règles MCA dans des fichiers YAML. L'OCaml sert à compiler le moteur fourni par Opengrep.
 
 - **Pourquoi c'est la solution la plus solide fonctionnellement** :
-  - C'est la **seule option 100 % OSI et hors ligne** qui offre un **vrai suivi de flux intra-fichier (`--taint-intrafile`)** et détecte de manière fiable les 5 familles critiques sans générer de bruit sur `demo-app`.
-  - Elle préserve intégralement la démonstration d'**escalade bloquante sur faille de code grave (`11.1`)** dans la boucle MCO/MCS.
-  - Le même binaire statique `musl` fonctionne à l'identique sur Alpine, Debian et Ubuntu (`arm64` et `amd64`), garantissant la parité stricte CI / workers IA.
+  - Le moteur suit les données entre fonctions et fichiers quand les règles et le scan activent ce mode. L0 bis a détecté les **5 cas de référence** et le XSS entre fichiers, avec **0 signalement sur les témoins sains analysés**.
+  - Les constats peuvent alimenter l'escalade bloquante sur faille grave (`11.1`). La porte qualité complète et le rejeu par les workers restent à valider après intégration.
+  - Les résultats sur Alpine, Debian et Ubuntu et les architectures effectivement vérifiées figurent au §6.1.
   - Le moteur et sa syntaxe YAML standard restent **réutilisables pour Go, Python et Java** (`MCA-160`).
 - **Contreparties à assumer lucidement** :
   - **Hors préférence Go/Rust** : moteur écrit en OCaml 5.
@@ -227,17 +227,17 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
   - **Poids disque réel** : ~35 MiB compressés (`gzip -6`) par image, embarqués dans 3 images (`mca-ci-tools` / `mca-quality-tools`, `mca-worker-repair`, `mca-worker-ui`) sans partage de couches dans `.local/offline-images/*.tar` → **~105 Mo compressés par architecture** (à mettre en regard des **~1 115 Mo** libérés par le retrait de SonarQube : le gain net dépasse 1 Go).
   - **Conformité LGPL-2.1 §4** : joindre une fois par version l'archive source complète correspondante d'`Opengrep 2.1.0` + notices dans le kit autonome.
   - **Entretien interne** : MCA assume la maintenance de son petit jeu de règles YAML (périmètre volontairement borné, pas un catalogue de 500 règles).
-  - **Qualification préalable obligatoire** : un court essai hors ligne (lot L0 bis) avant intégration (voir §6).
+  - **Qualification** — Le lot L0 bis établit la faisabilité sur le corpus actuel. Le §6 indique les preuves encore nécessaires à l'intégration.
 
 ### 5.2 Solution 2 (Compromis 100 % Rust/Go sans suivi de flux — Option `16.2`) : `Biome 2.6.10` (`security` + 3 à 5 greffons GritQL)
 
-**Principe** : ne rajouter aucun binaire ; activer le groupe `security` de `Biome` (déjà qualifié `GO`) et écrire 3 à 5 petits greffons GritQL pour repérer des motifs dangereux simples en JS/TS.
+**Principe** — Activer le groupe `security` de `Biome` et écrire 3 à 5 greffons GritQL (`.grit`) pour repérer des motifs dangereux simples en JS/TS. Les règles natives se configurent en JSON. Le Rust sert à compiler le moteur.
 
 - **Atouts** :
   - **100 % Rust/Go**, zéro binaire supplémentaire, zéro surcoût disque, zéro obligation LGPL-2.1.
   - Latence quasi instantanée (~50 ms).
 - **Limites structurantes** :
-  - **Aucun suivi de flux** : risque de faux blocages sur des appels sûrs (chaînes constantes ou données assainies) ou, à l'inverse, d'angles morts faciles à contourner par une variable intermédiaire ou par l'IA de réparation.
+  - **Greffons fondés sur des motifs** — Un greffon peut appliquer précisément une interdiction d'API. Pour détecter une injection à travers des fonctions, le choix du motif peut conduire à signaler des appels sûrs ou à manquer une faille. Le taux de faux positifs de cette option n'a pas été mesuré sur le corpus MCA.
   - Greffons GritQL de Biome 2 encore en **première itération** (maturité limitée).
   - **Limité à JS/TS** : ne pose aucun socle réutilisable pour Go, Python ou Java (`MCA-160`).
 
@@ -257,15 +257,15 @@ Une fois écartées les options non viables (`Bearer` pour `glibc` + règles gel
 
 | Critère | Solution 1 (`16.1`) : `Opengrep 2.1.0` + règles MCA | Solution 2 (`16.2`) : `Biome security` + greffons GritQL | Solution 3 (`16.3`) : Aucun SAST applicatif |
 |---|---|---|---|
-| **Détection des 5 failles critiques JS/TS** | **Oui (5/5 + variantes)** | Partielle (motifs simples) | **Non** (angle mort documenté) |
-| **Suivi de flux (*taint*)** | **Oui (intra-fichier)** | Non (AST seul) | Sans objet |
-| **Résistance au contournement par l'IA** | **Bonne** (si puits larges + corpus d'évasion) | Faible (contournable par variable/alias) | Sans objet |
-| **Escalade `11.1` démontrée sur le code** | **Oui (complète)** | Partielle | **Non** |
+| **Détection des 5 cas de référence JS/TS** | **5/5 observés** avec les règles d'essai | À mesurer avec les greffons | **Non** (angle mort documenté) |
+| **Suivi de flux (*taint*)** | **Oui**, y compris le cas XSS entre fichiers avec l'option activée | Non pour les greffons GritQL | Sans objet |
+| **Résistance au contournement par l'IA** | À vérifier sur un corpus indépendant et des variantes | Dépend des motifs choisis | Sans objet |
+| **Escalade `11.1` sur le code** | À valider après intégration du verdict | Possible pour les interdictions retenues | **Non** |
 | **Respect préférence Go/Rust** | Non (OCaml 5) | **Oui (Rust)** | **Oui (Rust/Go)** |
 | **Poids disque ajouté (par arch)** | ~105 Mo compressés (3 images, contre -1 115 Mo Sonar) | **0 Mo** | **0 Mo** |
 | **Licence & distribution kit** | **LGPL-2.1** (source complète + notices à joindre) | **MIT / Apache-2.0** | **MIT / Apache-2.0** |
 | **Extensible Go / Python / Java (`MCA-160`)** | **Oui** (même moteur + règles MIT amont triées / règles MCA) | Non (JS/TS seul) | À concevoir plus tard |
-| **Effort avant implémentation** | 1 court lot de qualification (L0 bis strict) | 1 très court lot L0 bis allégé | **Immédiat (0 délai)** |
+| **Effort avant implémentation** | Faisabilité démontrée au §6.1 | Qualification des greffons à faire | **Immédiat (0 délai)** |
 
 ### 5.5 Trajectoire cible à moyen terme (multi-langages, `MCA-160`)
 
@@ -290,6 +290,133 @@ Si la Solution 1 (`16.1`) — ou, de façon allégée, la Solution 2 (`16.2`) �
 4. **Fermeture *fail-closed* des analyses incomplètes et blocage des contournements** : chargement exclusif des règles MCA (`--config` explicite, zéro registre distant), désactivation des directives de suppression intégrées au moteur (`nosemgrep` / `biome-ignore`), exécution en mode `--strict` avec lecture du JSON structuré (résultats, erreurs, fichiers ignorés) renvoyant `unavailable` à la moindre analyse incomplète.
 5. **Tenue réelle en mémoire et hors ligne** : mesure répétée (médiane et pic RSS) hors ligne avec sonde négative IP + DNS, sous la limite réelle du worker (`--cpus 1 --memory 2g`, `--jobs 1`), puis vérification de la cohabitation avec OpenHands dans le cgroup `2 Gi` et mesure du delta réel des 3 archives `.tar` dans `.local/offline-images/`.
 6. **Preuve native multi-architecture (`arm64` + `amd64`)** : Rosetta sur Mac prouve le comportement fonctionnel en développement, mais une exécution native sur `miniserver` (`linux/amd64` réel) reste indispensable avant validation finale.
+
+### 6.1 Résultat de l'essai hors ligne L0 bis
+
+**Résultat — 5 cas de référence sur 5 détectés, 0 signalement sur les témoins sains analysés.** Le cas XSS entre fichiers est remonté seulement avec `--enable-interfile`. L'essai porte sur les règles expérimentales ci-dessous et sur le corpus déjà versionné.
+
+Banc `MacStudio1`, Apple Silicon, Apple `container` en conteneurs autonomes, commit du corpus et de la démo `723f985`. Le moteur a analysé 32 fichiers JS/TS, dont les cinq corrections, les entrées innocentes, la copie de la démo dans le corpus et les sources JS/TS de `code/demo-app/`. Chaque exécution a vérifié l'architecture et l'absence de route IPv4. Sur Alpine ARM64, la sonde IP a renvoyé `Network unreachable` et la sonde DNS `Connection refused`. Les binaires proviennent de la [publication officielle v2.1.0](https://github.com/opengrep/opengrep/releases/tag/v2.1.0). Leurs SHA-256 concordent avec les empreintes des fichiers publiés par GitHub. Les signatures Cosign restent à vérifier.
+
+| Cas | Cas vulnérable | Témoin corrigé |
+|---|---|---|
+| Injection SQL | `sql.ts:6` détecté | 0 signalement |
+| Commande système | `command.js:4` détecté | 0 signalement |
+| Exécution dynamique de code | `eval.js:2` détecté | 0 signalement |
+| Traversée de chemin | `path.ts:5` détecté | 0 signalement |
+| XSS DOM | `xss.js:2` détecté | 0 signalement |
+
+| Environnement isolé, 1 CPU et 2 Gio | Passages | Constats et erreurs | Temps médian / pic RSS maximal |
+|---|---:|---|---|
+| Alpine 3.19.1, ARM64 natif | 3 | 6 constats, 0 erreur | 0,25 s / 414 Mio |
+| Python 3.12 Bookworm, ARM64 natif | 3 | 6 constats, 0 erreur | Non mesurés |
+| Playwright 1.64.0 Noble, ARM64 natif | 3 | 6 constats, 0 erreur | Non mesurés |
+| Alpine 3.19.1, AMD64 émulé, image récupérée par empreinte | 3 | 6 constats, 0 erreur | 0,66 s / 527 Mio |
+
+Les scans valides se sont terminés avec le code 0. Le sixième constat était `sast/interfile/sink.js:4`. Le scan de contrôle, avec le même YAML et sans `--enable-interfile`, n'a remonté que les cinq constats des fichiers positifs. Lors d'un premier passage, des alias YAML dans `pattern-sources` ont produit trois erreurs de schéma `InvalidRuleSchemaError` et le code 4, bien que deux règles aient fourni des résultats partiels. Le YAML ci-dessous répète les listes et passe en mode strict. Cette observation confirme que la CI devra lire le code de sortie et les erreurs JSON avant d'interpréter les constats.
+
+Les règles ont été ajustées sur le corpus visible. Le résultat établit la faisabilité de l'option 16.1 sur ces cas. Il reste à mesurer la couverture sur des variantes indépendantes, vérifier le binaire AMD64 sur `miniserver`, et tester l'intégration CI, le rejeu sous OpenHands, l'escalade `11.1` et le poids des images finales.
+
+#### Rejouer l'essai
+
+Dans un répertoire temporaire, placer le binaire officiel ARM64 exécutable sous `opengrep-arm64`, copier `code/internal/cistep/testdata/quality-corpus/` sous `corpus/` et `code/demo-app/` sous `demo-mca/` au commit indiqué. Enregistrer le bloc YAML qui suit dans `rules.yaml`, puis lancer la commande depuis ce répertoire avec l'image Alpine déjà disponible.
+
+```bash
+container run --rm --arch arm64 --network none --no-dns --cpus 1 --memory 2g \
+  --volume "$PWD:/bench:ro" alpine:3.19.1 \
+  /bench/opengrep-arm64 scan --strict --disable-nosem --jobs 1 \
+  --config /bench/rules.yaml --enable-interfile --dataflow-traces --json \
+  /bench/corpus /bench/demo-mca
+```
+
+Le bloc YAML suivant reproduit les règles expérimentales. Il n'est pas chargé par la plateforme.
+
+```yaml
+rules:
+  - id: mca-js-sql
+    languages: [javascript, typescript]
+    message: An untrusted request value reaches the SQL statement.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$KEY
+          - pattern: $REQ.body.$KEY
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: $CLIENT.query($SQL, ...)
+          - focus-metavariable: $SQL
+  - id: mca-js-command
+    languages: [javascript, typescript]
+    message: An untrusted request value reaches a shell command.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$KEY
+          - pattern: $REQ.body.$KEY
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: exec($CMD, ...)
+          - pattern-inside: |
+              import { exec } from "node:child_process";
+              ...
+          - focus-metavariable: $CMD
+  - id: mca-js-eval
+    languages: [javascript, typescript]
+    message: An untrusted request value reaches dynamic code evaluation.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$KEY
+          - pattern: $REQ.body.$KEY
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: eval($CODE)
+          - focus-metavariable: $CODE
+  - id: mca-js-path
+    languages: [javascript, typescript]
+    message: An untrusted request value reaches a file path.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$KEY
+          - pattern: $REQ.body.$KEY
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: readFile($PATH, ...)
+          - pattern-inside: |
+              import { readFile } from "node:fs/promises";
+              ...
+          - focus-metavariable: $PATH
+  - id: mca-js-dom-xss
+    languages: [javascript, typescript]
+    message: An untrusted URL parameter reaches an HTML assignment.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern: new URLSearchParams(location.search).get(...)
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: $ELEMENT.innerHTML = $HTML
+          - focus-metavariable: $HTML
+```
 
 ---
 
