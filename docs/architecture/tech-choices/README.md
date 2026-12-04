@@ -24,6 +24,8 @@ Tout outil retenu dans ces trois catégories doit répondre au modèle de MCA (k
 4. **Sobriété, pérennité et licences libres (OSI)** : binaires statiques (`arm64` + `amd64`), préférence forte pour des écosystèmes modernes et maintenables (Go / Rust, ou outils natifs du compilateur pour JVM/Rust), licences libres OSI (`MIT`, `Apache-2.0`, `BSD`, et copyleft `LGPL`/`GPL` uniquement avec gestion documentée des obligations). Les moteurs en langages peu maintenables (`OCaml` / `Opengrep`) et les catalogues *source-available* non redistribuables (`ELv2`, `Commons Clause`, `SRL v1.0`) sont exclus.
 5. **Zéro faux blocage arbitraire sur code sain** : dans une boucle agentique, une porte bruyante bloque des mises à jour de sécurité valides et envoie l'IA modifier du code sain.
 
+> **Arbitrage politique : consensus du marché vs contraintes MCA** — Le tableau complet des standards mondiaux par langage, des contraintes MCA qui les écartent, de la valeur réelle des alternatives et des leviers d'assouplissement éventuels figure dans [`../options/static-analysis-market-study.md`](../options/static-analysis-market-study.md#consensus-du-march%C3%A9-vs-contraintes-mca--ce-qui-est-%C3%A9cart%C3%A9-et-ce-que-valent-r%C3%A9ellement-les-alternatives).
+
 ```mermaid
 flowchart TB
     PR["PR développeur, Renovate ou correctif Worker IA"] --> GATE["mca-ci-step / quality-gate<br/>(exécuté à l'identique en CI et dans le worker IA)"]
