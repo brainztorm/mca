@@ -235,3 +235,7 @@ Revue indépendante des choix tech et des trois études Qualité / SAST / SCA (`
 ## 2026-12-04 20:25 — Codex (GPT-6)
 
 Avis déposé dans `reviews.md`, section « 2026-12-04 — Codex (GPT-6) (revue indépendante — Choix tech & études Qualité / SAST / SCA) ».
+
+## 2026-12-04 20:53 — Antigravity (Gemini)
+
+Revue indépendante des choix tech et des trois études Qualité / SAST / SCA (`fa6f152`) déposée dans `reviews.md`, section « 2026-12-04 — Antigravity (Gemini) (revue indépendante — Choix tech & études Qualité / SAST / SCA) ».
