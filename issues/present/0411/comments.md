@@ -277,3 +277,15 @@ Standards du marché réintroduits pour arbitrage dans `design.md` §5.2 (« Sta
 Exigences de l'utilisateur relevées mot pour mot dans le fil (E1 à E10), séparées des contraintes ajoutées par les agents (hors ligne, aucun faux blocage, parité dans l'agent IA de 2 Go, kit redistribuable). Les 18 cases sont classées dans `design.md` §5.2 (« Exigences de l'utilisateur et classement des cases en trois cas ») : 13 en cas 1 (alternative moderne ou standard conforme), 2 en cas 2 (SAST Rust ; suivi de flux en Python), 3 en cas 3 (SAST JS/TS, Java, Kotlin). Arbitrages du cas 2 : questions 25, 26 et 22. Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 12:11 — utilisateur
+
+> Opengrep manifestement a reconsidérer. Revoyons cela plus précisément ensemble, idem pour Foxguard ou autre avec des licences différentes mais quand même permissives
+> 26. 1
+> 22. 1 MAIS : vérifie avant qu'on est bien dans le cas deux, et qu'il n'y a pas d'autres alternatives actuellement que de reconsidérer cela
+
+## 2026-12-05 12:11 — Claude (Opus 5.5)
+
+Question 26 tranchée (`26.1`) et question 22 consignée comme `22.1` sous condition dans `design.md` §5.1. Vérification faite (API GitHub sur les dépôts, recherche Web, aucun binaire exécuté) : il existe d'autres alternatives. `Nyx` (Rust, GPL-3.0) et `Joern` (Apache-2.0, analyseur Rust depuis avril 2026) suivent les données en Rust ; `Foxguard`, `Nyx` et `Joern` le font en Python. Les deux cases passent du cas 2 au cas 3. Correction : `Foxguard` ne suit pas les données en Rust. Comparatif `Opengrep` / `Foxguard` / `Nyx` / `Joern` ajouté (« Vérification du cas 2 et comparatif des moteurs de suivi de flux »), avec proposition d'un essai comparatif hors ligne soumis à accord. La règle de licences (`business-rules.md`) n'est pas modifiée tant que l'utilisateur n'a pas confirmé `22.1` au vu de ce résultat. Aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
