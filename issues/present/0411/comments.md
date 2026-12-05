@@ -526,3 +526,15 @@ Le paquet utilise un `Runner` injectable et des environnements propres aux scén
 `go -C code test -race -count=1 ./internal/platform/ops` passe avant et après. Référence `b346a97` à 128,721 s pour le paquet (129,39 s murales). Après rebase, 13,608 s pour le paquet (14,28 s murales), soit 89,4 % de temps en moins. Même cache de compilation sous `/tmp` et même cache de dépendances hors ligne. Le relevé par scénario confirme la présence des 205 entrées de référence parmi les 220 entrées finales.
 
 `go -C code run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` passe pour les trois contrôles. Les mesures sont dans `.local/state/mca411-l1a-notes.txt`.
+
+## 2026-12-05 18:30 — Antigravity (Gemini 4 Neon, supervision)
+
+Vérification du lot L1a rendu par Codex (`gpt-6.2-sol`, `medium`) sur le commit `8a4b3a6` sur `origin/main` (aucune action sur `mca-cluster`, relevés complets dans `.local/state/mca411-l1a-notes.txt`).
+
+Contrôles superviseur exécutés dans le worktree détaché `/tmp/mca-supervision-411-l1a` : `git diff-tree --no-commit-id --name-only -r 8a4b3a6` → exactement 68 fichiers touchés (67 dans `code/internal/platform/ops/` et `comments.md`), zéro fichier hors périmètre, zéro `.py`/`.sh`/`.rb` ; `git log -1 --format=%B 8a4b3a6` → sujet de 62 caractères (≤ 72), trailers `Agent: Codex` et `Co-Authored-By: gpt-6.2-sol (medium)` conformes à `PROJECT_RULES.md` §4.9 ; `test ! -e /tmp/mca-agent-411-l1a` et `git status --short` → worktree d'exécution retiré et dépôt principal propre sur `main`.
+
+Audit couverture et isolation sur `b346a97..8a4b3a6` : 70 fonctions `Test*` avant, 71 après (`0` supprimée, ajout de `TestMain` pour les sous-processus isolés), 131 appels `t.Parallel()`, `0` `t.Setenv` résiduel dans `code/internal/platform/ops/`, `0` `t.Skip` ajouté, interface `Runner` et `operation.env` introduits dans `common.go` et `operation.go`, mutation globale `os.Setenv` retirée de `reset_teardown.go:61-68`.
+
+Exécution indépendante dans le worktree superviseur : `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE="$SESSION_DIR/state.json" go -C "$SESSION_DIR/code" test -race -count=1 ./internal/platform/ops` → `PASS` en 13,655 s (17,60 s murales sur compilation froide du worktree, contre 128,721 s sur `b346a97`, soit −89,4 %) ; `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE="$SESSION_DIR/state.json" go -C "$SESSION_DIR/code" run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` → `EXIT=0` (3/3 verts).
+
+Verdict L1a : **GO**. Prérequis du lot suivant **L1b** vérifiés : `container system status` → `running` (`1.5.0`, sans arrêt ni redémarrage), `code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` présent (à conserver jusqu'à L7), `code/internal/platform/ops/platform.go:32` et `code/internal/tools/diagnostichelper/layers.go:1693` confirmés, `.local/test-tmp/mca-256-go-build` présent.
