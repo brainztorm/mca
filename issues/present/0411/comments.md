@@ -321,3 +321,13 @@ Vérifié par l'API GitHub : la question reste nécessaire. `Opengrep` compile l
 Explication de `CC0-1.0` donnée dans le chat : renonciation à tous les droits d'auteur, avec une licence sans condition de repli là où la renonciation est impossible (droit moral en France). Seul point distinctif : l'article 4(a) exclut expressément toute licence de brevet. C'est la raison du retrait de la demande d'approbation OSI en 2012 et du refus de Fedora pour le code depuis 2022. FSF et Debian l'acceptent. Pour MCA, il s'agit d'une grammaire Clojure inutilisée ; le risque de brevet est jugé négligeable. Le message « 22. 1 » accompagnant une demande d'explication est lu comme une question : la confirmation est redemandée avant de modifier `business-rules.md`. Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 13:50 — utilisateur
+
+> Je veux voir la matrice, en admettant que l'on puisse accepter Opengrep. Je veux voir ce que ça change dans la matrice quels sont les langages qui restent sans solution etc. etc. la matrice donne la vision d'ensemble.
+
+## 2026-12-05 13:50 — Claude (Opus 5.5)
+
+Section « Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`) » ajoutée à `design.md`, présentée comme hypothèse de travail (questions 25 et 22 toujours ouvertes). Vérifié par l'API GitHub dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, `supports_intrafile`) : suivi de flux entre fonctions pleinement pris en charge pour les six langages de la matrice ; suivi entre fichiers générique par langage depuis la v2.0.0 (PR #779, #913). Résultat : aucune case sans solution ; restent les règles à écrire et à mesurer par langage (MCA-160). Aucune implémentation, aucun binaire exécuté.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).

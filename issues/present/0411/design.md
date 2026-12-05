@@ -262,6 +262,33 @@ L'utilisateur a demandé de reconsidérer `Opengrep` et d'examiner précisément
 
 **Essai proposé, soumis à l'accord de l'utilisateur** : essai comparatif hors ligne, sur `arm64` et `amd64`, de `Opengrep 2.1.0`, `Foxguard 0.48.0` et `Nyx 0.9.0` (`Joern` en option, vu son poids), sur le corpus JS/TS existant et sur un petit corpus Python et Rust à créer sur le même modèle. Critères : failles trouvées, corrections et usages sains laissés passer, temps, mémoire, absence de réseau, comportement en cas d'erreur.
 
+#### Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`, 2026-12-05)
+
+À la demande de l'utilisateur (*« Je veux voir la matrice, en admettant que l'on puisse accepter Opengrep. Je veux voir ce que ça change dans la matrice, quels sont les langages qui restent sans solution »*). **Hypothèse de travail, pas une décision** : les questions 25 et 22 restent ouvertes.
+
+Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, fonction `supports_intrafile`) : le suivi de la donnée entre fonctions est déclaré **pleinement pris en charge** pour Go, Java, JavaScript, TypeScript, Kotlin, Python et Rust, soit les six langages de la matrice. Le suivi entre fichiers (`--enable-interfile`, PR #779 et #913 de la v2.0.0) construit un graphe d'appels par langage, sans liste restrictive de langages. Seul JS/TS a été mesuré chez MCA.
+
+| Langage | Qualité (bugs) | SAST (failles) | SCA (dépendances) |
+|---|---|---|---|
+| JS/TS | `Biome` — couvert, mesuré | **`Opengrep`** — couvert, **mesuré** (5/5, aucun faux blocage) ; remplace l'essai des plugins `Biome` | `osv-scanner` — couvert, en place |
+| Go | `golangci-lint` + `go vet` — couvert | `gosec` — couvert (inchangé ; `Opengrep` possible mais inutile) | `osv-scanner` + `govulncheck` — couvert |
+| Python | `Ruff` + `ty` — couvert | **`Opengrep`** (suivi de flux) + `Ruff S` (motifs) — couvert, **non mesuré** | `osv-scanner` sur lockfile — couvert |
+| Rust | `Clippy` — couvert, emplacement : question 23 | **`Opengrep`** — couvert, **non mesuré** ; était un angle mort | `cargo-deny` + `osv-scanner` — couvert |
+| Java | `Error Prone` — couvert, emplacement : question 23 | **`Opengrep`** sur les sources, sans compiler — couvert, **non mesuré** ; `SpotBugs`/`OpenTaint` deviennent inutiles | `osv-scanner` + CycloneDX — couvert ; miroir Maven local à concevoir (MCA-160) |
+| Kotlin | Compilateur K2 (+ `Detekt` informatif) — couvert, emplacement : question 23 | **`Opengrep`** sur les sources — couvert, **non mesuré** ; `OpenTaint` (16 Go) devient inutile | Verrous Gradle + `osv-scanner` — couvert |
+
+**Ce que l'hypothèse change** :
+- **Aucune case ne reste sans solution.** Les angles morts Rust (SAST) et Python (suivi de flux) sont comblés, et Java et Kotlin sont analysés sur les sources, sans compilation, dans la mémoire de l'agent IA (414 Mio mesurés en JS/TS).
+- **Un seul moteur de failles hors Go**, une seule écriture de règles (YAML) et un seul comportement en cas d'erreur à qualifier.
+- **Questions qui tombent ou se simplifient** : 16 et 17 (plugins `Biome`) deviennent sans objet ; 24 (moteur JVM) est réglée ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` devient facultatif.
+- **Questions qui restent** : 22 (obligatoire : `Opengrep` compile une grammaire `CC0-1.0`) ; 23 (emplacement des outils de qualité qui compilent, indépendant d'`Opengrep`) ; 18 à 21 (outillage CI) ; piste `C6`.
+
+**Ce qui reste à faire, même avec `Opengrep`** (rien n'est « sans solution », mais tout n'est pas prêt) :
+- **Règles à écrire et à qualifier par MCA** pour Python, Rust, Java et Kotlin, sans aucun faux blocage sur du code sain. Aucun catalogue libre réutilisable n'existe (`opengrep-rules` sous `Commons Clause`, `semgrep-rules` sous `SRL v1.0`). C'est le vrai coût, renvoyé à MCA-160.
+- **Cadriciels à décrire dans les règles** (sources et puits propres à Spring, Django, Flask, FastAPI, Axum…) : sans eux, le moteur ne sait pas qu'une donnée vient de l'utilisateur.
+- **Mesure par langage** sur un corpus failles / corrections / usages sains, comme en L0 bis pour JS/TS.
+- **Pérennité** : moteur OCaml que MCA utilise sans le compiler ni le modifier (exigence E6 levée pour ce seul binaire).
+
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
 
 - **Présentation fonctionnelle** :
