@@ -109,3 +109,12 @@ func writeO01File(t *testing.T, root, rel, body string) {
 		t.Fatal(err)
 	}
 }
+
+// Le remède de « woodpecker-sans-agent » vise le seul agent déployé, celui de l'espace mca-ci (MCA-411).
+func TestWoodpeckerAgentRestartCommandTargetsMCAAgent(t *testing.T) {
+	t.Parallel()
+	const want = "kubectl --context mca-cluster-context -n mca-ci rollout restart sts/woodpecker-mca-agent"
+	if got := woodpeckerAgentRestartCommand("mca-cluster-context"); got != want {
+		t.Fatalf("commande de redémarrage de l'agent = %q, attendu %q", got, want)
+	}
+}

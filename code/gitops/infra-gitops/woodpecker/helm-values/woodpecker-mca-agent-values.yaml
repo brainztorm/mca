@@ -1,6 +1,7 @@
 # Agent Woodpecker DÉDIÉ aux pipelines MCA : namespace `mca-ci`, étiquette mca=true,
 # aucun RoleBinding `edit` (celui du namespace `woodpecker` n'est pas hérité).
-# Les workflows MCA portent `labels: {mca: "true"}` : l'agent générique ne les prend pas.
+# Les workflows MCA portent `labels: {mca: "true"}`. C'est le seul agent de la plateforme : l'agent générique de l'espace
+# `woodpecker` est désactivé (woodpecker-values.yaml, MCA-411).
 server:
   enabled: false
 agent:

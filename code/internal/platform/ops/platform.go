@@ -29,7 +29,6 @@ type serviceSpec struct {
 var servicesStopOrder = []serviceSpec{
 	{"mca-system", "deploy", "mca-controller"},
 	{"mca-ci", "sts", "woodpecker-mca-agent"},
-	{"woodpecker", "sts", "woodpecker-agent"},
 	{"woodpecker", "sts", "woodpecker-server"},
 	{"sonarqube", "sts", "sonarqube-sonarqube"},
 	{"sonarqube", "sts", "sonarqube-postgresql"},

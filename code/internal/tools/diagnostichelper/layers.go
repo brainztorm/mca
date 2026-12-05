@@ -1647,6 +1647,11 @@ func formatOptInt(p *int) string {
 	return strconv.Itoa(*p)
 }
 
+// woodpeckerAgentRestartCommand redémarre le seul agent Woodpecker de la plateforme, celui de l'espace mca-ci.
+func woodpeckerAgentRestartCommand(kubeContext string) string {
+	return fmt.Sprintf("kubectl --context %s -n mca-ci rollout restart sts/woodpecker-mca-agent", shlexQuote(kubeContext))
+}
+
 // WoodpeckerLayer vérifie le jeton, les agents et l'activation des dépôts Woodpecker.
 func (d *Diagnostic) WoodpeckerLayer(tokenPath string) {
 	if d.SkipLayers["woodpecker_layer"] {
@@ -1690,7 +1695,7 @@ func (d *Diagnostic) WoodpeckerLayer(tokenPath string) {
 	} else if len(agentsList) == 0 {
 		d.Add("démonstrations", "woodpecker-sans-agent", StatusPending, "Aucun agent Woodpecker enregistré.",
 			AgentsZeroProof{Agents: 0},
-			d.Command(fmt.Sprintf("kubectl --context %s -n woodpecker rollout restart sts/woodpecker-agent", shlexQuote(d.Context))))
+			d.Command(woodpeckerAgentRestartCommand(d.Context)))
 	}
 
 	repos := []string{"infra-gitops"}
