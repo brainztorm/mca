@@ -120,6 +120,7 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 - **Question 26 — Usage de `CodeQL`** : **tranchée (`26.1`)** le 2026-12-05 — `CodeQL` n'est ni livré ni branché ; le contrat SARIF permettrait de l'ajouter plus tard.
 - **Question 22 — Domaine public `CC0-1.0`** : **`22.1` retenue sous condition** le 2026-12-05 (*« 22. 1 MAIS : vérifie avant qu'on est bien dans le cas deux, et qu'il n'y a pas d'autres alternatives actuellement que de reconsidérer cela »*). Vérification faite le même jour : aucune case ne reste en cas 2 (voir « Vérification du cas 2 et comparatif des moteurs de suivi de flux »). **Correction du même jour** : `CC0-1.0` ne concerne pas que `Foxguard`. `Opengrep` embarque la même grammaire Clojure de `sogaiu/tree-sitter-clojure` sous `CC0-1.0` (sous-module `languages/lisp/tree-sitter/semgrep-clojure`). Admettre `Opengrep` (question 25) suppose donc d'accepter `CC0-1.0`. La question 22 ne devient sans objet que si ni `Opengrep` ni `Foxguard` n'est retenu. La règle de licences n'est pas modifiée tant que l'utilisateur n'a pas confirmé l'application de `22.1` au vu de ce résultat.
 - **Questions 27, 28 et 29 — Ce qu'`Opengrep` remplacerait** : **tranchées (`27.1`, `28.1`, `29.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), **applicables si `Opengrep` est admis** (questions 25 et 22 ouvertes) : en Go, `gosec` est gardé et `Opengrep` n'y tourne pas ; en Python, la courte liste `Ruff S` garde les appels dangereux et `Opengrep` ne reçoit que des règles de suivi de la donnée, sans règle en double ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` n'est pas mené et ne se rouvre que pour le langage où la mesure d'`Opengrep` (MCA-160) échouerait.
+- **Question 25 — `Opengrep`** : **admis** le 2026-12-05 (*« 25. ok pour Opengrep pour le reste c'est justement pour ça que je te demande de faire une matrice pour les quatre tendancieux »*). La décision du 04/12 excluant OCaml est levée pour ce seul binaire, utilisé tel que publié. Le choix entre `25.2`, `25.3` et `25.4` suit les questions 30 à 33 (« Recouvrements restants une fois `Opengrep` admis »). Les questions 27, 28 et 29 s'appliquent désormais. La question 22 (`CC0-1.0`) reste à confirmer, car `Opengrep` l'impose.
 
 ### 5.2 Arbitrages ouverts (après revues des 2026-12-03/04, essai `docs/sast.md` et élimination d'`Opengrep`)
 
@@ -408,6 +409,54 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Tâches** : aucune dans MCA-411.
 - **Détails techniques pour l'agent** : protocole de l'essai et faits sur les candidats dans « Vérification du cas 2 et comparatif des moteurs de suivi de flux ».
 
+#### Recouvrements restants une fois `Opengrep` admis : garder, remplacer ou compléter (2026-12-05)
+
+À la demande de l'utilisateur, après l'admission d'`Opengrep` (*« 25. ok pour Opengrep pour le reste c'est justement pour ça que je te demande de faire une matrice pour les quatre tendancieux … j'ai besoin de voir le recouvrement est-ce que c'est important de garder ou de remplacer ou quoi ! »*). Les recouvrements déjà tranchés sont rappelés : `gosec` en Go (`27.1`), `Ruff S` en Python (`28.1`), `Nyx`/`Joern` en Rust (`29.1`). Il en reste quatre, et leurs réponses fixent la variante de la question 25 (`25.2`, `25.3` ou `25.4`). Faits tirés des essais consignés dans `docs/architecture/options/sast-market-study.md` §6.1 et §6.2 ; aucun binaire exécuté pour cette section.
+
+**Principe appliqué (le même que pour `27.1` et `28.1`)** : une seule règle par famille de faille et un seul outil qui déclenche l'escalade des failles graves (`11.1`, `13.1`) ; on garde un outil déjà présent si ses règles sont prêtes et sans coût ; on n'ajoute pas un outil pour refaire ce qu'un autre fait déjà.
+
+| N° | Où | Outil en recouvrement | Ce qu'il voit et ce qu'il coûte | Ce qu'`Opengrep` voit et coûte | Si on le garde | Si on le remplace | Proposition |
+|---|---|---|---|---|---|---|---|
+| **30** | JS/TS, failles | Plugins de `Biome` (à écrire) | Greffons GritQL mesurés : 5/5 failles mais **4/4 faux blocages** sur du code sain à constantes ; plugins JS (`SemanticModel`) **jamais essayés** ; un seul fichier ; 50 ms / 100 Mio | Mesuré : 5/5 failles, **0/4 faux blocage**, suivi entre fichiers ; règles déjà écrites ; 250 ms / 414 Mio | Essai à mener, deux jeux de règles pour les mêmes failles, doubles alertes | Rien à essayer ni à écrire ; 200 ms de plus par analyse | **Remplacer** (`25.3` en JS/TS) |
+| **31** | JS/TS, failles | Règles `security` natives de `Biome` (`noGlobalEval`, `noScriptUrl`, `noBlankTarget`, `useIframeSandbox`, `noDangerouslySetInnerHtml`) | Prêtes, sans coût : `Biome` tourne déjà pour les bugs, aussi dans l'agent IA. Ne suivent pas la donnée ; une seule touche une faille du corpus (`eval`) | Couvre `eval` par suivi de la donnée ; ne couvre pas `target=_blank`, `javascript:`, `iframe` sans `sandbox` sans règles à écrire | Pratiques dangereuses repérées gratuitement ; doublon sur `eval` seulement | Règles à réécrire pour les pratiques que seul `Biome` voit | **Garder**, avec partage : `Biome` pour les pratiques dangereuses ; `Opengrep` seul déclencheur de l'escalade pour `eval` (`noGlobalEval` en informatif) |
+| **32** | Python, failles | `Pysa` (option `25.4`) | Suivi entre fichiers le plus profond en Python (Django, Flask) ; OCaml ; environnement Python dans l'outillage ; modèles de cadriciels à écrire | Suivi entre fonctions et entre fichiers (`--enable-interfile`) ; **non mesuré en Python** | Second binaire OCaml, Python embarqué, doubles alertes | Rien à installer | **Ne pas ajouter** ; secours documenté si la mesure d'`Opengrep` en Python échoue (comme `29.1`) |
+| **33** | Java et Kotlin, failles | `SpotBugs` + `Find Security Bugs` après compilation (`OpenTaint` écarté : 16 Go, pré-1.0) | Lit le code compilé, environ 140 détecteurs prêts ; **exige la compilation** (question 23) ; dernière publication en juin 2025 ; Kotlin partiel ; non rejouable par l'agent IA | Sur les sources, sans compiler, rejouable dans l'agent IA ; règles à écrire, aidées par les règles Java libres de GitLab (MIT) et les listes de `Find Security Bugs` ; **non mesuré en Java/Kotlin** | Détecteurs prêts, mais un job après compilation de plus et doubles alertes | Règles Java/Kotlin à écrire et à mesurer (MCA-160) | **Ne pas ajouter** : la question 24 tombe ; `Find Security Bugs` sert de liste de référence pour écrire les règles |
+
+**Ce que donnent les propositions** : la variante retenue serait `25.3` (moteur unique de failles hors Go, JS/TS compris), sans `Pysa`. Les questions 16, 17 et 24 deviennent sans objet. En JS/TS, la chaîne reste `Biome` (bugs + pratiques dangereuses) + `Opengrep` (failles par suivi de la donnée) + `osv-scanner`.
+
+##### Question 30 — En JS/TS, remplacer l'essai des plugins `Biome` par `Opengrep` ?
+
+- **Présentation fonctionnelle** : sur une PR JS/TS, il faut repérer les cinq failles graves sans bloquer du code sain. **Problème** : les plugins `Biome` restent à écrire et à essayer ; leur version GritQL a bloqué 4 usages sains sur 4, alors qu'`Opengrep` a déjà tout réussi sur le même corpus. Garder les deux donnerait deux jeux de règles et des doubles alertes.
+- **30.1 (Recommandée) — Remplacer** : `Opengrep` seul cherche les failles en JS/TS ; l'essai des plugins n'a pas lieu (questions 16 et 17 sans objet). *Développeurs* : un seul comportement sur tous les langages. *Administrateur* : un outil de failles à suivre. *Applications* : couverture mesurée, suivi entre fichiers. *Coût* : nul (règles écrites) ; réversible.
+- **30.2 — Essayer d'abord les plugins `Biome`** (`25.2`) : `Opengrep` n'est utilisé en JS/TS que si l'essai échoue. *Coût* : un lot d'essai, sans gain mesurable attendu ; réversible.
+- **Sans réponse** : questions 16 et 17 toujours ouvertes, lot SAST JS/TS de MCA-411 arrêté.
+- **Recommandation** : `30.1`.
+
+##### Question 31 — En JS/TS, garder les règles `security` natives de `Biome` à côté d'`Opengrep` ?
+
+- **Présentation fonctionnelle** : certaines pratiques sont dangereuses en elles-mêmes (`eval`, lien `javascript:`, `target=_blank` sans protection, `iframe` sans bac à sable). `Biome` les repère déjà gratuitement ; `Opengrep` ne voit que `eval`, par suivi de la donnée.
+- **31.1 (Recommandée) — Garder, avec partage** : `Biome` garde ces règles ; pour `eval`, seule la règle `Opengrep` déclenche l'escalade et `noGlobalEval` reste informative, donc une seule alerte bloquante par faille (même principe que `28.1`). *Coût* : nul ; réversible.
+- **31.2 — Tout confier à `Opengrep`** : ces règles sont réécrites en règles `Opengrep`. *Coût* : règles à écrire pour retrouver l'existant.
+- **31.3 — Garder sans partage** : `eval` est signalé et bloqué deux fois.
+- **Sans réponse** : `31.1`.
+- **Recommandation** : `31.1`.
+
+##### Question 32 — En Python, ajouter `Pysa` à `Opengrep` ?
+
+- **Présentation fonctionnelle** : `Pysa` est le moteur Python le plus profond du marché libre, mais c'est un second binaire OCaml qui embarque Python ; `Opengrep` suit déjà la donnée entre fichiers en Python, sans y avoir été mesuré.
+- **32.1 (Recommandée) — Ne pas ajouter, secours documenté** : `Pysa` n'est réexaminé que si la mesure d'`Opengrep` en Python échoue (MCA-160). *Coût* : nul ; réversible.
+- **32.2 — Ajouter `Pysa`** (`25.4`) : détection Python plus profonde, au prix d'un outillage lourd et de doubles alertes. *Coût* : élevé ; réversible.
+- **Sans réponse** : `32.1`.
+- **Recommandation** : `32.1` (règle n° 4).
+
+##### Question 33 — En Java et Kotlin, ajouter `SpotBugs` + `Find Security Bugs` après compilation, à côté d'`Opengrep` ?
+
+- **Présentation fonctionnelle** : `Opengrep` lit les sources avant toute compilation et l'agent IA peut rejouer l'analyse ; `SpotBugs` + `Find Security Bugs` lit le code compilé avec des détecteurs prêts, mais seulement après compilation, avec un outil qui n'a plus rien publié depuis juin 2025.
+- **33.1 (Recommandée) — Ne pas ajouter** : `Opengrep` seul ; la question 24 tombe ; les détecteurs de `Find Security Bugs` et les règles Java libres de GitLab servent à écrire les règles. *Coût* : règles à écrire et à mesurer en MCA-160 ; réversible.
+- **33.2 — Ajouter en complément après compilation** (selon la question 23) : plus de détecteurs prêts dès le départ, mais un job de plus, des doubles alertes et un outil peu entretenu. *Coût* : modéré ; réversible.
+- **Sans réponse** : `33.1` ; la question 24 reste en suspens pour MCA-160.
+- **Recommandation** : `33.1`.
+
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
 
 - **Présentation fonctionnelle** :
@@ -613,6 +662,8 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Détails techniques pour l'agent** : FSB 1.14.0 (2025-06-17), commits de novembre 2026 non publiés ; OpenTaint v0.4.6 (2026-09-04), `max_memory: 16G`, compile le projet, archive `opentaint-full` avec JRE (revue Claude du 2026-12-04, lignes 14 et 18 du tableau des corrections).
 
 #### Question 25 — Lever l'exclusion d'OCaml pour un moteur standard de recherche de failles ?
+
+**Admis (`Opengrep`)** le 2026-12-05 ; la variante (`25.2`, `25.3` ou `25.4`) suit les questions 30 à 33.
 
 *Question ouverte le 2026-12-05 à la demande de l'utilisateur. Elle remet en cause la décision du 2026-12-04 (« l'histoire du OCaml scelle le sujet : trop vieux, pas maintenable »). Un choix autre que `25.1` annule cette décision pour le seul moteur retenu.*
 

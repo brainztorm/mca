@@ -382,3 +382,13 @@ Section « Ce qu'`Opengrep` remplacerait : arbitrage outil par outil » ajoutée
 Questions 27, 28 et 29 tranchées (`27.1`, `28.1`, `29.1`), applicables si `Opengrep` est admis (questions 25 et 22 toujours ouvertes). `design.md` mis à jour : décision ajoutée en §5.1, mention « Tranchée » sous chaque question, tableau « Ce qu'`Opengrep` remplacerait » et bilan alignés, essai comparatif marqué « plan B » dans la matrice hypothétique et dans l'essai proposé. Aucun report dans `docs/architecture/tech-choices/` tant que la question 25 n'est pas tranchée (les cases hors JS/TS ne s'y reportent qu'une fois décidées). Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 15:40 — utilisateur
+
+> 25. ok pour Opengrep pour le reste c'est justement pour ça que je te demande de faire une matrice pour les quatre tendancieux je ne sais pas pour les cas tendancieux c'est difficile en une fois comme ça avec ta petite question là donc j'ai besoin de voir le recouvrement est-ce que c'est important de garder ou de remplacer ou quoi !
+
+## 2026-12-05 15:40 — Claude (Opus 5.5)
+
+Question 25 consignée : `Opengrep` admis, exclusion d'OCaml levée pour ce seul binaire ; variante (`25.2`, `25.3`, `25.4`) renvoyée aux questions 30 à 33. Les questions 27 à 29 s'appliquent désormais ; la question 22 (`CC0-1.0`) reste à confirmer. Section « Recouvrements restants une fois `Opengrep` admis » ajoutée à `design.md` : matrice des quatre recouvrements (plugins `Biome` et règles `security` natives de `Biome` en JS/TS, `Pysa` en Python, `SpotBugs` + `Find Security Bugs` en Java/Kotlin), fondée sur les essais de `sast-market-study.md` §6.1 et §6.2, et questions 30 à 33. Aucun binaire exécuté, aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
