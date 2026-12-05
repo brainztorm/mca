@@ -267,3 +267,13 @@ Arbitrages proposés pour les 18 cases de la matrice 6 langages × 3 disciplines
 Standards du marché réintroduits pour arbitrage dans `design.md` §5.2 (« Standards du marché réintroduits pour les cases mal couvertes »), sur les seules cases SAST hors Go : `Opengrep` (OCaml, LGPL-2.1), `Semgrep CE` (dominé par Opengrep), `Pysa` (OCaml, MIT), `CodeQL` (moteur fermé, licence GitHub payante) et `SonarQube` (sans suivi de flux en Community). Les colonnes Qualité et SCA, ainsi que Go, n'ont pas de manque qui justifie un standard écarté. Deux questions ajoutées : question 25 (lever l'exclusion d'OCaml pour un moteur de recherche de failles, qui remettrait en cause la décision du 04/12) et question 26 (CodeQL). Faits de licence revérifiés sur le Web le jour même (documentation GitHub CodeQL, FAQ Semgrep, page licence SonarSource, notes Opengrep). Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 12:00 — utilisateur
+
+> Et ben c'est pas évident: Reprécise-moi les exigences que j'avais donné. Refais-moi le tableau ensuite qui donne les cases avec les 3 cas possible : 1) où l'on est sûr qu'il y a aucun souci à prendre l'alternative, par exemple parce que c'est un projet montant parce que tout simplement il y a une inertie du marché qui fait que les gens utilisent des anciens trucs alors que y a des nouveaux projets qui sont extrêmement bien et qui ne sont pas encore utilisés par tout le monde et de l'autre 2) les cas où on n'a pas d'alternative et là ça devient compliqué il faut faire des arbitrage sur mes exigences, mais aussi 3) les cas entre les deux ou bah c'est problématique. On va se concentrer déjà sur les deux premiers cas c'est-à-dire 1) et 2). Pour 3) cela devrait découler échanger après les arbitrages fait pour 2)
+
+## 2026-12-05 12:00 — Claude (Opus 5.5)
+
+Exigences de l'utilisateur relevées mot pour mot dans le fil (E1 à E10), séparées des contraintes ajoutées par les agents (hors ligne, aucun faux blocage, parité dans l'agent IA de 2 Go, kit redistribuable). Les 18 cases sont classées dans `design.md` §5.2 (« Exigences de l'utilisateur et classement des cases en trois cas ») : 13 en cas 1 (alternative moderne ou standard conforme), 2 en cas 2 (SAST Rust ; suivi de flux en Python), 3 en cas 3 (SAST JS/TS, Java, Kotlin). Arbitrages du cas 2 : questions 25, 26 et 22. Aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).

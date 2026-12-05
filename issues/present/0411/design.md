@@ -181,6 +181,53 @@ La matrice est le « tableau de vérité par langage » de `docs/architecture/op
 
 Les outils entièrement propriétaires (Checkmarx, Veracode, Fortify, Snyk Code, éditions commerciales de SonarQube) sont hors du périmètre demandé.
 
+
+#### Exigences de l'utilisateur et classement des cases en trois cas (2026-12-05)
+
+À la demande de l'utilisateur (*« Reprécise-moi les exigences que j'avais données. Refais-moi le tableau ensuite qui donne les cases avec les 3 cas possibles »*), cette section sépare les exigences qu'il a lui-même énoncées des contraintes ajoutées par les agents. Elle classe ensuite les 18 cases en trois cas : (1) alternative sans souci ; (2) aucune alternative, donc arbitrage sur les exigences ; (3) entre les deux. Le cas (3) se traitera après les arbitrages du cas (2).
+
+**Exigences énoncées par l'utilisateur (citations du fil)** :
+
+| N° | Exigence | Citation et date |
+|---|---|---|
+| E1 | Remplacer le cœur de métier de SonarQube par plus rapide, plus léger, plus efficace ; une petite régression est acceptée | *« l'important c'est de remplacer sonar par un truc plus rapide, moins lourd et plus efficace. Je peux aussi accepter une petite régression »* (03/12) |
+| E2 | Privilégier Go ou Rust | *« Privilégié le language go ou rust »* (03/12) |
+| E3 | Une chaîne MCO/MCS solide, au service du but du projet | *« pouvoir avoir une stack solide MCO/MCS … il ne faut pas oublier le but du projet »* (03/12) |
+| E4 | Fonctionner sur `arm64` et sur `x86` | *« compatibilié x86 nécessaire pour mon "miniserver" »* (03/12) |
+| E5 | Des outils reconnus, recommandés par des personnes sérieuses, trouvés par une recherche approfondie | *« regarder ce que tout le monde utilise … recommandé par plusieurs personnes sérieuses et reconnues »* (03/12) ; *« cités par les meilleurs experts »* (04/12) |
+| E6 | Pas d'OCaml | *« l'histoire du OCaml scelle le sujet : trop vieux, pas maintenable »* ; *« on est dans une période où l'intelligence artificielle permet d'accélérer beaucoup les choses, surtout sur les langages connus. D'où mon aversion pour l'outil ocaml »* (04/12) |
+| E7 | Un projet jeune ou en aperçu n'est pas un défaut | *« "Plugins JS en statut Developer Preview" pas grave, ça veut dire que ça va venir dans pas longtemps »* (04/12) |
+| E8 | Couvrir au minimum Go, Rust, Java, Kotlin, Python, JS/TS | *« il va falloir traiter du Go, du RUST, du java, du kotlin, du python, du JS/TS a Minima »* (04/12) |
+| E9 | Licence vraiment libre, copyleft accepté, « faux open source » refusé | *« Mon seul sujet c'est que la licence soit vraiment pleine source et pas du faux open source avec plein de contraintes »* (05/12) |
+| E10 | Les contrôles se font simplement en CI, sans mécanique maison bizarre | *« ça se fait a la CI … je veux pas de trucs Kustum là chelou bizarre »* (03/12) |
+
+**Contraintes ajoutées par les agents, jamais énoncées telles quelles par l'utilisateur** (elles dérivent de l'architecture ou de décisions plus larges) : fonctionnement 100 % hors ligne (architecture du projet, images hors ligne) ; aucun faux blocage sur du code sain (déduit de la boucle Renovate + IA et des décisions `11.1`/`13.1`) ; vérification avant toute exécution du code proposé, rejouée à l'identique dans l'agent IA limité à 2 Go ; kit librement redistribuable (déduit de la règle n° 4). Ces contraintes restent révisables par l'utilisateur.
+
+**Classement des 18 cases** :
+
+| Cas | Langage | Discipline | Outil retenu ou manque | Pourquoi ce cas |
+|---|---|---|---|---|
+| **1 — Alternative moderne** | JS/TS | Qualité | `Biome` | Projet montant qui remplace `ESLint` (standard historique, exige Node.js) ; Rust, MIT ; validé en L0. |
+| **1 — Alternative moderne** | Python | Qualité | `Ruff` + `ty` | `Ruff` (Rust) a déjà supplanté `flake8`/`pylint` ; `ty` (Rust, même éditeur) est le successeur montant de `mypy`. |
+| **1 — Alternative moderne** | JS/TS | SCA | `osv-scanner` | Remplace `npm audit` (exige le réseau) ; Go, Apache-2.0, porté par Google et la base OSV. |
+| **1 — Alternative moderne** | Python | SCA | `osv-scanner` sur `uv.lock`/`poetry.lock` | Remplace `pip-audit` (exige le réseau). |
+| **1 — Le standard est conforme** | Go | Qualité | `golangci-lint` + `go vet` | Standard du marché, Go, GPL accepté (E9). |
+| **1 — Le standard est conforme** | Go | SAST | `gosec` | Standard du marché, Go, Apache-2.0, suivi de flux complet. |
+| **1 — Le standard est conforme** | Go | SCA | `osv-scanner` + `govulncheck` | Outils officiels de l'écosystème Go. |
+| **1 — Le standard est conforme** | Rust | Qualité | `Clippy` | Outil officiel de Rust. Où le lancer (il compile le projet) : question 23, qui porte sur une contrainte d'agent, pas sur une exigence. |
+| **1 — Le standard est conforme** | Rust | SCA | `cargo-deny` + `osv-scanner` | Standards de l'écosystème Rust, en Rust. |
+| **1 — Le standard est conforme** | Java | Qualité | `Error Prone` | Standard (Google), Apache-2.0. Emplacement : question 23. |
+| **1 — Le standard est conforme** | Kotlin | Qualité | Compilateur K2 (+ `Detekt` informatif) | Diagnostics du compilateur officiel. Emplacement : question 23. |
+| **1 — Le standard est conforme** | Java | SCA | Plugin CycloneDX Maven + `osv-scanner` | Standards OWASP et Google ; un miroir Maven local reste à concevoir en MCA-160. |
+| **1 — Le standard est conforme** | Kotlin | SCA | Verrous Gradle + plugin CycloneDX + `osv-scanner` | Mêmes standards côté Gradle. |
+| **2 — Aucune alternative** | Rust | SAST | Rien | Aucun outil conforme ne cherche les injections dans du code Rust. Les standards (`CodeQL`, `Semgrep`/`Opengrep`) contredisent E6 ou E9. `Foxguard` reste un candidat jeune et jamais éprouvé, recevable seulement si la licence `CC0-1.0` est acceptée. |
+| **2 — Aucune alternative** | Python | SAST (suivi de flux) | Rien au-delà des motifs `Ruff S` | `Ruff S` (règles Bandit) couvre les motifs d'une ligne. Les seuls outils qui suivent une donnée (`Pysa`, `Opengrep`, `Semgrep`, `CodeQL`) contredisent E6 ou E9. Même réserve pour `Foxguard`. |
+| **3 — Entre les deux** | JS/TS | SAST | Plugins JS de `Biome` (à essayer) | Projet montant conforme à E2, E6, E7 et E9, mais intra-fichier et encore non éprouvé ; `Opengrep` a été mesuré meilleur. |
+| **3 — Entre les deux** | Java | SAST | `SpotBugs` + `Find Security Bugs` ou `OpenTaint` | Conformes en licence, mais FSB n'a plus de publication depuis juin 2025 et `OpenTaint` est pré-1.0 et demande 16 Go (contraire à E1). |
+| **3 — Entre les deux** | Kotlin | SAST | `OpenTaint` | Seul outil conforme qui comprenne Kotlin ; pré-1.0 et 16 Go par analyse. |
+
+**Arbitrages qui portent sur le cas 2** (les exigences en jeu) : question 25 (E6, admettre `Opengrep` ou `Pysa`, écrits en OCaml), question 26 (E9, `CodeQL`), question 22 (savoir si `CC0-1.0` respecte E9, ce qui ouvrirait l'essai de `Foxguard`). Le cas 3 (questions 16, 17 et 24) sera repris après ces arbitrages.
+
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
 
 - **Présentation fonctionnelle** :
