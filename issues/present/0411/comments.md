@@ -301,3 +301,13 @@ Piste `C6` (passage de 2 VM à 1 seule VM K3s mono-nœud via `kiac --workers 0` 
 La vérification des autres pistes issues de l'étude externe du projet d'origine est consignée dans la même note de `design.md` : retrait d'`argocd-dex-server` / `argocd-notifications-controller` (`C3`) et de l'agent Woodpecker historique (`C2`) déjà intégrés au plan de MCA-411 (lots L1b et L8b), et maintien de Renovate (déclencheur cœur de la boucle MCO/MCS, 0 MiB au repos, doublon d'image de base déjà traité en `C4`).
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 13:30 — utilisateur
+
+> "Confirmes-tu l'acceptation de la licence domaine public (CC0), maintenant qu'on sait qu'elle ne concerne que Foxguard, qui n'est qu'un candidat parmi d'autres ?" si j'accepte opengrep ... Est-ce que cette question est nécessaire ?
+
+## 2026-12-05 13:30 — Claude (Opus 5.5)
+
+Vérifié par l'API GitHub : la question reste nécessaire. `Opengrep` compile la même grammaire Clojure `sogaiu/tree-sitter-clojure`, sous `CC0-1.0` (sous-module `languages/lisp/tree-sitter/semgrep-clojure`, `COPYING.txt` repris dans `fyi/versions`). L'affirmation « `CC0-1.0` ne concerne que `Foxguard` » était fausse ; elle est corrigée dans `design.md` (§5.1, question 22, comparatif). Admettre `Opengrep` suppose donc d'accepter `CC0-1.0`. La question 22 ne serait sans objet que si ni `Opengrep` ni `Foxguard` n'était retenu. Aucune implémentation ; `business-rules.md` inchangé.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
