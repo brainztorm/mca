@@ -119,6 +119,7 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 - **Question 15 — Sort du PVC `woodpecker/maven-cache` (5 Gi `Pending`) sur le cluster existant** : **tranchée (`15.2`)** — retrait explicitement autorisé de cet unique PVC `Pending` sans pod consommateur (`code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` retiré en L1b, contrôle préalable `Pending`/0 pod consommateur avant synchronisation GitOps en L7). Tout autre PVC demeure strictement protégé (`AGENTS.md` §2).
 - **Question 26 — Usage de `CodeQL`** : **tranchée (`26.1`)** le 2026-12-05 — `CodeQL` n'est ni livré ni branché ; le contrat SARIF permettrait de l'ajouter plus tard.
 - **Question 22 — Domaine public `CC0-1.0`** : **`22.1` retenue sous condition** le 2026-12-05 (*« 22. 1 MAIS : vérifie avant qu'on est bien dans le cas deux, et qu'il n'y a pas d'autres alternatives actuellement que de reconsidérer cela »*). Vérification faite le même jour : aucune case ne reste en cas 2 (voir « Vérification du cas 2 et comparatif des moteurs de suivi de flux »). **Correction du même jour** : `CC0-1.0` ne concerne pas que `Foxguard`. `Opengrep` embarque la même grammaire Clojure de `sogaiu/tree-sitter-clojure` sous `CC0-1.0` (sous-module `languages/lisp/tree-sitter/semgrep-clojure`). Admettre `Opengrep` (question 25) suppose donc d'accepter `CC0-1.0`. La question 22 ne devient sans objet que si ni `Opengrep` ni `Foxguard` n'est retenu. La règle de licences n'est pas modifiée tant que l'utilisateur n'a pas confirmé l'application de `22.1` au vu de ce résultat.
+- **Questions 27, 28 et 29 — Ce qu'`Opengrep` remplacerait** : **tranchées (`27.1`, `28.1`, `29.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), **applicables si `Opengrep` est admis** (questions 25 et 22 ouvertes) : en Go, `gosec` est gardé et `Opengrep` n'y tourne pas ; en Python, la courte liste `Ruff S` garde les appels dangereux et `Opengrep` ne reçoit que des règles de suivi de la donnée, sans règle en double ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` n'est pas mené et ne se rouvre que pour le langage où la mesure d'`Opengrep` (MCA-160) échouerait.
 
 ### 5.2 Arbitrages ouverts (après revues des 2026-12-03/04, essai `docs/sast.md` et élimination d'`Opengrep`)
 
@@ -260,7 +261,7 @@ L'utilisateur a demandé de reconsidérer `Opengrep` et d'examiner précisément
 - `Joern` est la plateforme la plus solide en dehors d'OCaml, mais il est lourd (JVM), n'a pas de règles prêtes, et son analyseur Rust est jeune.
 - Seul un essai sur le même corpus (failles, corrections, usages sains) départagera ces candidats ; aucune des mesures publiées par les auteurs ne remplace l'essai.
 
-**Essai proposé, soumis à l'accord de l'utilisateur** : essai comparatif hors ligne, sur `arm64` et `amd64`, de `Opengrep 2.1.0`, `Foxguard 0.48.0` et `Nyx 0.9.0` (`Joern` en option, vu son poids), sur le corpus JS/TS existant et sur un petit corpus Python et Rust à créer sur le même modèle. Critères : failles trouvées, corrections et usages sains laissés passer, temps, mémoire, absence de réseau, comportement en cas d'erreur.
+**Essai proposé, soumis à l'accord de l'utilisateur** : essai comparatif hors ligne, sur `arm64` et `amd64`, de `Opengrep 2.1.0`, `Foxguard 0.48.0` et `Nyx 0.9.0` (`Joern` en option, vu son poids), sur le corpus JS/TS existant et sur un petit corpus Python et Rust à créer sur le même modèle. Critères : failles trouvées, corrections et usages sains laissés passer, temps, mémoire, absence de réseau, comportement en cas d'erreur. **Si `Opengrep` est admis**, cet essai n'est pas mené et ne se rouvre que pour le langage où la mesure d'`Opengrep` échouerait (`29.1`).
 
 #### Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`, 2026-12-05)
 
@@ -280,7 +281,7 @@ Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_con
 **Ce que l'hypothèse change** :
 - **Aucune case ne reste sans solution.** Les angles morts Rust (SAST) et Python (suivi de flux) sont comblés, et Java et Kotlin sont analysés sur les sources, sans compilation, dans la mémoire de l'agent IA (414 Mio mesurés en JS/TS).
 - **Un seul moteur de failles hors Go**, une seule écriture de règles (YAML) et un seul comportement en cas d'erreur à qualifier.
-- **Questions qui tombent ou se simplifient** : 16 et 17 (plugins `Biome`) deviennent sans objet ; 24 (moteur JVM) est réglée ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` devient facultatif.
+- **Questions qui tombent ou se simplifient** : 16 et 17 (plugins `Biome`) deviennent sans objet ; 24 (moteur JVM) est réglée ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` devient facultatif (non mené, gardé en plan B : `29.1`).
 - **Questions qui restent** : 22 (obligatoire : `Opengrep` compile une grammaire `CC0-1.0`) ; 23 (emplacement des outils de qualité qui compilent, indépendant d'`Opengrep`) ; 18 à 21 (outillage CI) ; piste `C6`.
 
 **Ce qui reste à faire, même avec `Opengrep`** (rien n'est « sans solution », mais tout n'est pas prêt) :
@@ -344,18 +345,20 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 |---|---|---|---|---|
 | Plugins JS de `Biome` (SAST JS/TS) | Prévu, jamais essayé (questions 16 et 17) | Oui, en moins bien (un seul fichier, non mesuré ; `Opengrep` mesuré 5/5) | **Retiré** si `25.3` ; reste premier choix si `25.2` | Suit la question 25 |
 | `SpotBugs` + `Find Security Bugs`, `OpenTaint` (SAST Java/Kotlin) | Prévus, rien en place (question 24) | Oui ; eux exigent de compiler (et 16 Go pour `OpenTaint`) | **Retirés** : la question 24 tombe | Déduite |
-| `Foxguard`, `Nyx`, `Joern` (SAST Python et Rust) | Candidats d'un essai comparatif, rien en place | Oui | Essai abandonné ou gardé en plan B | **Question 29** |
+| `Foxguard`, `Nyx`, `Joern` (SAST Python et Rust) | Candidats d'un essai comparatif, rien en place | Oui | **Plan B documenté**, essai non mené | Tranchée (`29.1`) |
 | `Pysa` (Python, option `25.4`) | Option, rien en place | Oui, plus profond en Python | **Retiré** : second binaire OCaml et Python dans l'outillage, disproportionné (règle n° 4) | Déduite |
-| `gosec` (SAST Go) | Prévu, standard du marché | Oui en théorie | Garder ou remplacer | **Question 27** |
-| Courte liste `Ruff S` (motifs Python) | Prévue, dans le binaire `Ruff` déjà lancé pour la qualité | En partie (motifs simples) | Garder à côté ou tout confier à `Opengrep` | **Question 28** |
+| `gosec` (SAST Go) | Prévu, standard du marché | Oui en théorie | **Gardé** ; `Opengrep` ne tourne pas sur Go | Tranchée (`27.1`) |
+| Courte liste `Ruff S` (motifs Python) | Prévue, dans le binaire `Ruff` déjà lancé pour la qualité | En partie (motifs simples) | **Gardée** pour les appels dangereux ; `Opengrep` seulement pour le suivi de la donnée | Tranchée (`28.1`) |
 | `Biome` (`correctness`), `golangci-lint` + `go vet`, `Ruff` + `ty`, `Clippy`, `Error Prone`, compilateur K2, `Detekt` | Détection des **bugs** (qualité) | **Non** : ils s'appuient sur les types ou la compilation ; `Opengrep` ne voit que la forme du code | **Gardés** ; la question 23 (où compiler) reste entière | Déduite |
 | `osv-scanner`, `govulncheck`, `cargo-deny` | Failles connues des **dépendances** et licences | **Non** : `Opengrep` ne lit ni les verrous ni les bases de CVE | **Gardés** | Déduite |
 | `Trivy` (`config` + SBOM) | Erreurs de configuration `Dockerfile` et manifestes, SBOM CycloneDX | **Non** pour le SBOM ; pour `config`, `Opengrep` lit `Dockerfile` et YAML mais sans aucune règle prête, alors que `Trivy` a son catalogue intégré | **Gardé** (le SBOM l'impose de toute façon) | Déduite |
 | `Kubeconform` | Validité des manifestes face aux schémas Kubernetes | **Non** : validation de schéma, pas recherche de motifs | **Gardé** | Déduite |
 
-**Bilan** : `Opengrep` remplace uniquement des outils **prévus mais jamais installés** (plugins `Biome`, `SpotBugs`/FSB, `OpenTaint`, `Foxguard`/`Nyx`/`Joern`, `Pysa`). Il ne remplace **aucun outil déjà acquis** dans la matrice. Deux recouvrements réels restent à trancher (Go et motifs Python), plus le sort de l'essai comparatif.
+**Bilan** : `Opengrep` remplace uniquement des outils **prévus mais jamais installés** (plugins `Biome`, `SpotBugs`/FSB, `OpenTaint`, `Foxguard`/`Nyx`/`Joern`, `Pysa`). Il ne remplace **aucun outil déjà acquis** dans la matrice. Les deux recouvrements réels (Go et motifs Python) et le sort de l'essai comparatif sont tranchés : questions 27, 28 et 29.
 
 ##### Question 27 — En Go, garder `gosec` ou confier aussi la recherche de failles à `Opengrep` ?
+
+**Tranchée (`27.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), applicable si `Opengrep` est admis.
 
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on ?* Quand une PR touche une application Go, la plateforme cherche les failles graves (SQL, commande, chemin, XSS) et escalade vers l'administrateur ; l'agent IA rejoue le contrôle avant de pousser.
@@ -372,6 +375,8 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 
 ##### Question 28 — En Python, garder la courte liste `Ruff S` à côté d'`Opengrep` ?
 
+**Tranchée (`28.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), applicable si `Opengrep` est admis.
+
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on ?* Sur une application Python, deux sortes de failles : les **appels dangereux en eux-mêmes** (`eval`, `pickle`, `yaml.load`, `shell=True`, vérification TLS coupée) et les **chemins de donnée** (une saisie utilisateur qui finit dans une requête SQL ou une commande).
   2. *Problème* : `Ruff S` voit les premiers instantanément mais pas les seconds ; `Opengrep` voit les seconds, et les premiers seulement si MCA réécrit ces règles. Si les deux signalent la même chose, l'utilisateur reçoit deux alertes, voire deux escalades.
@@ -386,6 +391,8 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Détails techniques pour l'agent** : familles `Ruff S` retenues (`S307`, `S301`, `S506`, `S602`, `S501`…) consignées dans la qualification ; les règles `Opengrep` Python en mode `taint` uniquement.
 
 ##### Question 29 — Abandonner l'essai comparatif `Foxguard` / `Nyx` / `Joern` ?
+
+**Tranchée (`29.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), applicable si `Opengrep` est admis.
 
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on ?* Un essai hors ligne prévu pour départager les moteurs de suivi de flux non-OCaml en Python et Rust.

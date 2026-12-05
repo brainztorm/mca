@@ -369,3 +369,16 @@ Nouveau document `docs/architecture/options/sast-rules-sources.md` (document de 
 Section « Ce qu'`Opengrep` remplacerait : arbitrage outil par outil » ajoutée à `design.md`, dans l'hypothèse où `Opengrep` est admis (questions 25 et 22 toujours ouvertes). Constat : `Opengrep` ne remplace que des outils prévus mais jamais installés (plugins `Biome`, `SpotBugs`/FSB, `OpenTaint`, `Foxguard`/`Nyx`/`Joern`, `Pysa`) ; aucun outil acquis de la matrice ne disparaît (qualité, dépendances, `Trivy`, `Kubeconform` font un autre travail). Trois recouvrements réels soumis à l'utilisateur : questions 27 (`gosec` en Go), 28 (`Ruff S` en Python) et 29 (essai comparatif). Analyse documentaire, aucun binaire exécuté, aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 15:20 — utilisateur
+
+> 27. 1
+> 28. 1
+> 29. 1
+> OK mets à jour avec ces réponse
+
+## 2026-12-05 15:20 — Claude (Opus 5.5)
+
+Questions 27, 28 et 29 tranchées (`27.1`, `28.1`, `29.1`), applicables si `Opengrep` est admis (questions 25 et 22 toujours ouvertes). `design.md` mis à jour : décision ajoutée en §5.1, mention « Tranchée » sous chaque question, tableau « Ce qu'`Opengrep` remplacerait » et bilan alignés, essai comparatif marqué « plan B » dans la matrice hypothétique et dans l'essai proposé. Aucun report dans `docs/architecture/tech-choices/` tant que la question 25 n'est pas tranchée (les cases hors JS/TS ne s'y reportent qu'une fois décidées). Aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
