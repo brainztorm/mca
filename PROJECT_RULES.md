@@ -174,9 +174,21 @@ Le projet n'utilise aucun jalon à ce jour.
 - Première ligne : `MCA-42 : <résultat en une phrase courte>`, 72 caractères au plus ; une ligne vide ; puis le détail. Les preuves vont dans le fil de l'issue, pas dans le commit.
 - La limite se contrôle **avant** le commit (skill `commit-and-push`). Un sujet trop long **déjà poussé** se note dans le fil et reste tel quel : **jamais** de réécriture d'historique pour le raccourcir (MCA-313).
 - **Attribution des contributions**. Chaque commit indique le nom de chaque agent qui a contribué à son contenu, dans un trailer `Agent: <nom de l’agent>` par agent. La signature `Co-Authored-By` donne le modèle et l’effort de cet agent. Pour un commit déjà publié, compléter l’attribution par une note Git à partir des métadonnées du commit ou d’une trace qui relie explicitement l’agent au travail livré. Quand la trace est partielle, indiquer uniquement les éléments établis.
-- **Signature obligatoire de chaque agent**. Chaque agent signe les commits qu’il produit avec un trailer `Co-Authored-By: <modèle exact> (<effort exact>)` à la fin du message. Les valeurs sont celles de la session qui a produit le commit. Exemples : `Co-Authored-By: gpt-6.2-sol (medium)` et `Co-Authored-By: gemini-4-neon (high)`.
+- **Signature obligatoire de chaque agent**. Chaque agent signe les commits qu’il produit avec un trailer `Co-Authored-By: <modèle exact> (<effort exact>)` à la fin du message. Les valeurs sont celles de la session qui a produit le commit.
 - **Identité générique `GPT‑6`**. Quand la session indique uniquement `GPT‑6` (ou `GPT-6` avec un trait d’union ASCII) comme identité du modèle, l’agent utilise `Co-Authored-By: gpt-6.2-sol (medium)`. Toute identité de modèle plus précise, dont Astra, conserve son propre modèle et son propre effort.
 - Un commit peut citer plusieurs issues s'il les concerne toutes.
+
+#### Nomenclature des coauteurs
+
+Consulter cette table à chaque attribution dans un message de commit ou une note Git. Reporter le nom de l’agent et l’identifiant du modèle tels qu’ils figurent dans la table. Écrire l’effort exact de la session en minuscules entre parenthèses. Pour un modèle absent de la table, relever l’identifiant exact dans la session et compléter la table avant d’utiliser cet identifiant.
+
+| Agent (`Agent`) | Modèle affiché | Identifiant dans `Co-Authored-By` |
+|---|---|---|
+| `Codex` | GPT-6.2 Sol | `gpt-6.2-sol` |
+| `Codex` | GPT-6.2 Astra | `gpt-6.2-astra` |
+| `Claude` | Claude Sonnet 5.5 | `claude-sonnet-5-5` |
+| `Claude` | Claude Opus 5.5 | `claude-opus-5-5` |
+| `Antigravity` | Gemini 4 Neon | `gemini-4-neon` |
 
 ---
 
