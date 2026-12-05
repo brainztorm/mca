@@ -580,3 +580,17 @@ Verdict L1b : **GO**. Prérequis du lot suivant **L2a** vérifiés (`git status 
 Vérification intermédiaire du lot L2a conservé en attente dans `/tmp/mca-agent-411-l2a` (base `2eb005d`, 25 fichiers modifiés + 8 nouveaux fichiers, aucun commit WIP poussé sur `main`, dossier principal propre) : contrôles rejoués verts (`go -C code test -race -count=1 ./internal/platform/... ./internal/console` → `PASS`, `mca-console --verify` → `EXIT=0`, `mca-check --only go-vet,golangci-lint,check-project-rules` → `EXIT=0`) ; blocage de Codex (GPT-6) confirmé sur l'absence de critère d'identification des comptes Forgejo de recette ; deux défauts techniques relevés pour la reprise de L2a (`cfg.Images` non rechargé depuis `versions.lock` après `BuildReloadImage` dans `day0.go`/`ops_modes.go`, et `refreshExistingImageLoadMarker` omis dans `RunReloadRole`).
 
 Question 39 tranchée (**`39.1`**) : la remise à zéro R15 ne supprime que les comptes Forgejo dont l'identifiant commence par `test-` ou `recette-` (en excluant toujours les trois comptes techniques configurés `ADMIN_USER`, `CONTROLLER_USER`, `RENOVATE_USER`) ; tout autre compte humain ou tiers est conservé intact et vérifié présent à la relecture. Décision reportée dans `design.md` et `docs/manuals/administrator/business-rules.md` (R15). Prompt autonome de reprise et finalisation du lot L2a fourni à l'utilisateur.
+
+## 2026-12-05 19:57 — Codex (gpt-6.2-sol, exécution)
+
+Accord de l'utilisateur cité mot pour mot. « J'autorise l'exécution du lot L2a du plan de MCA-411 (code et tests Go sans action cluster : correctif R15 avec inventaire complet paginé avant suppression pour les preuves et les comptes Forgejo de recette selon la décision 39.1 + parallélisation Go `reset acceptance`/`RunTrimNodes` avec `MCA_RESET_SEQUENTIAL=1`, cycle court `day0 --reload <role>` par vraie PR `infra-gitops` + `infra-check` + fusion API selon 35.1 et helper PR/réversion réutilisable, `offline-images --only` incrémental + non-injection des bases de build, parallélisation des 3 sondes `day0 --verify` + horodatage `MCA_JALONS=1` + `storeMatchesArchive`, `projects test-pr --watch` distinguant `merged`/`promoted`/`superseded`/`rolled-back`, alignement `commands.toml`, `all-commands.md` et `controller-short-cycle.md`), et rien d'autre. »
+
+Le lot L2a applique la décision `39.1` après inventaire paginé des comptes Forgejo. Les erreurs d'inventaire ou de suppression font échouer la remise à zéro. La relecture confirme la disparition des seules cibles de recette et la présence de tous les comptes protégés avant le verdict R15. Le test du cycle court simule la reconstruction d'une archive avec un nouveau tag et confirme son chargement, l'actualisation du marqueur existant `mca-image-load` et la publication de la nouvelle référence après validation de la PR d'infrastructure.
+
+Les essais de service ont utilisé des doublures locales. Aucune action sur le cluster ni lecture de secrets réels. Le lot L2b reste à faire.
+
+Après rebase sur `a6aaa7f`, en mode hors ligne et avec l'état redirigé vers `/tmp/mca411-l2a-state.json` :
+
+- `go -C code test -race -count=1 ./internal/platform/... ./internal/console` → code 0, cinq paquets testés avec succès.
+- `go -C code run ./cmd/mca-console --verify --root "$PWD"` → code 0, catalogue de 44 commandes et index de 43 entrées lus.
+- `go -C code run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` → code 0, trois contrôles ciblés verts.
