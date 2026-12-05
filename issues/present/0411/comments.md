@@ -570,3 +570,13 @@ Audit du code et des notes `.local/state/mca411-l1b-notes.txt` : `code/cmd/mca-b
 Exécution indépendante dans le worktree superviseur `/tmp/mca-supervision-411-l1b` (commit `38c13dc`) : `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off MCA_STATE_FILE="$SESSION_DIR/state.json" go -C "$SESSION_DIR/code" test -race -count=1 ./cmd/mca-build ./internal/platform/day0 ./internal/platform/ops ./internal/tools/diagnostichelper ./internal/check ./internal/platform/oci` → `PASS` sur les 5 paquets testés (`1.371s`, `11.106s`, `13.890s`, `4.889s`, `4.400s` ; `oci` sans fichier de test) ; `GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off go -C "$SESSION_DIR/code" run ./cmd/mca-build` → `EXIT=0`, 3 cibles (`darwin-arm64`, `linux-amd64`, `linux-arm64`), 45 lignes dans `MANIFEST.sha256` ; `go -C "$SESSION_DIR/code" run ./cmd/mca-build -verify` → `EXIT=0`, `manifeste vérifié : 45 exécutables` ; `go -C "$SESSION_DIR/code" run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` → `EXIT=0`, `CONTRÔLE CIBLÉ VERT : 3 tests sur 5`.
 
 Verdict L1b : **GO**. Prérequis du lot suivant **L2a** vérifiés (`git status --short` vide et présence confirmée des 14 fichiers visés par L2a).
+
+## 2026-12-05 19:52 — utilisateur
+
+> 39. 1
+
+## 2026-12-05 19:52 — Antigravity (Gemini 4 Neon, supervision)
+
+Vérification intermédiaire du lot L2a conservé en attente dans `/tmp/mca-agent-411-l2a` (base `2eb005d`, 25 fichiers modifiés + 8 nouveaux fichiers, aucun commit WIP poussé sur `main`, dossier principal propre) : contrôles rejoués verts (`go -C code test -race -count=1 ./internal/platform/... ./internal/console` → `PASS`, `mca-console --verify` → `EXIT=0`, `mca-check --only go-vet,golangci-lint,check-project-rules` → `EXIT=0`) ; blocage de Codex (GPT-6) confirmé sur l'absence de critère d'identification des comptes Forgejo de recette ; deux défauts techniques relevés pour la reprise de L2a (`cfg.Images` non rechargé depuis `versions.lock` après `BuildReloadImage` dans `day0.go`/`ops_modes.go`, et `refreshExistingImageLoadMarker` omis dans `RunReloadRole`).
+
+Question 39 tranchée (**`39.1`**) : la remise à zéro R15 ne supprime que les comptes Forgejo dont l'identifiant commence par `test-` ou `recette-` (en excluant toujours les trois comptes techniques configurés `ADMIN_USER`, `CONTROLLER_USER`, `RENOVATE_USER`) ; tout autre compte humain ou tiers est conservé intact et vérifié présent à la relecture. Décision reportée dans `design.md` et `docs/manuals/administrator/business-rules.md` (R15). Prompt autonome de reprise et finalisation du lot L2a fourni à l'utilisateur.
