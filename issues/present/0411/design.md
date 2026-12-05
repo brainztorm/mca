@@ -1,6 +1,6 @@
 # MCA-411 — Conception : pistes d'allègement, étude de marché qualité et arbitrages
 
-Ce document rassemble les pistes d'allègement et d'accélération issues des mesures de `research.md` et l'ensemble des décisions actées (questions 1 à 15) qui cadrent les spécifications d'implémentation (`plan.md` et `supervision.md`), ainsi que les arbitrages ouverts suite au lot L0 et aux trois revues indépendantes (questions 16 à 22), sans engager aucune implémentation avant accord explicite (règles n° 1 et n° 3 d'`AGENTS.md`).
+Ce document présente les pistes d'allègement issues de `research.md`, les décisions déjà prises et les choix restant à trancher. La section 5.2 rassemble la matrice et les propositions mises à jour après les revues du 5 décembre. `plan.md` et `supervision.md` décrivent le plan antérieur et seront à aligner après les arbitrages.
 
 ---
 
@@ -22,12 +22,12 @@ En cohérence avec `docs/vision.md` et la règle n° 4 (MCA est une preuve de co
 
 L'étude de marché complète demandée par l'utilisateur (cadrée par les décisions `6.1`, `7.1` + compatibilité x86 `miniserver`, `8.1`) est publiée dans **`docs/architecture/options/static-analysis-market-study.md`** (sur la branche `mca-411-alleger-et-accelerer`). Trois revues indépendantes (consignées dans `comments.md` et `reviews.md`) ont ensuite complété cette étude puis audité la première version des spécifications.
 
-Architecture retenue (données vérifiées le 03/12/2026) :
+Architecture de la chaîne et état des choix :
 
 - **Retrait complet de SonarQube (`1.1`)** : au-delà de ses **2 897 MiB de RAM au repos (81,3 %)** et **81 s de démarrage**, SonarQube Community Build n'offre ni analyse de PR native, ni analyse de flux/taint SAST, n'est pas rejouable en local par le worker IA, et son analyseur **SonarJS 10.20** embarqué dans la 25.1 est sous licence **SSALv1** (excluant l'interprétation des diagnostics par une IA externe comme oMLX). Retrait après qualification (lot L0), preuve de bascule/retour arrière (lot L7) et arrêt explicite des charges existantes sans suppression automatique des PVC (lot L8b).
 - **Remplacement léger qualifié en lot L0 (dans Apple `container`, `arm64` + `amd64`, réseau coupé prouvé)** :
   - **Biome** (`v2.6.10`, Rust, MIT/Apache-2.0) pour les **bugs JS/TS** (y compris `useIsNan` pour le cas de recette `title === NaN`), avec une liste courte de règles stables bloquantes (hors `nursery`, style et formatage) ;
-  - **SAST applicatif (arbitrage Q16 recentré sur `Biome` seul)** : `Bearer` et `Opengrep` (OCaml) étant écartés (§5.2), le lot de qualification restant évalue si les **plugins JavaScript de `Biome 2.6.10` avec `ctx.model` (`SemanticModel`)** permettent une détection SAST pertinente sans faux blocage sur du code sain (`16.2`), ou si l'on avance sans SAST applicatif sur les 4 familles non couvertes nativement (`16.3`) ;
+  - **Analyse des failles dans le code applicatif** : Opengrep est admis (question 25). La répartition proposée avec Biome et le périmètre des vérifications figurent dans les questions 30 à 34. Le `NO-GO` de L0 concernait les catalogues bruts et demeure distinct du résultat de L0 bis avec les règles MCA.
   - **Lecture de couverture LCOV directement en Go dans `mca-ci-step`** (sans serveur et sans `octocov`, qui ne commente nativement que sur GitHub), découplée du SAST, avec mesure initiale unique à l'inscription puis réutilisation du rapport de PR fusionnée (`2.1`).
 - **Sécurité et intégrité de la chaîne** : analyse statique standard en CI (`10.1`, sans mécanique différentielle custom) exécutée **après `security-gate` et avant `install`/`regression`** sur les fichiers suivis du SHA candidat en lecture seule avec une configuration imposée par la plateforme ; transmission directe du rapport authentifié au contrôleur avant exécution du code candidat ; verrouillage des directives de contournement (`// NOSONAR`, `biome-ignore`, `bearer:disable`, `bearer.ignore`, `nosemgrep`, `nosem`, `trivy:ignore`) pour les PR humaines et les patches IA (en distinguant une directive réelle d'une chaîne littérale) ; rattachement du verdict au numéro de pipeline et à l'empreinte des moteurs/règles/périmètre ; escalade à l'administrateur pour les failles de code graves sur une mise à jour de sécurité (`11.1`).
 - **Abandon de la bascule de modules depuis la console (`9`)** : pas de framework de modules ni de bascule console dédiée ; le contrat par projet existant dans `config/projects.yaml` suffit.
@@ -100,7 +100,7 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 
 ## 5. État des arbitrages
 
-### 5.1 Décisions actées (2026-12-03)
+### 5.1 Décisions actées
 
 - **Pas d'objectifs chiffrés arbitraires** : acté — comparaison factuelle avant/après sur les indicateurs de la section 4.
 - **Question 1 — Exploitation après remplacement de SonarQube** : **tranchée (`1.1`)** — retirer complètement le serveur SonarQube après qualification des analyseurs légers (lot L0) et preuve de bascule/retour arrière (lot L7) ; restitution dans Forgejo.
@@ -119,14 +119,14 @@ Conformément à la consigne de l'utilisateur du 2026-12-03, aucun seuil chiffr�
 - **Question 15 — Sort du PVC `woodpecker/maven-cache` (5 Gi `Pending`) sur le cluster existant** : **tranchée (`15.2`)** — retrait explicitement autorisé de cet unique PVC `Pending` sans pod consommateur (`code/gitops/infra-gitops/woodpecker/resources/cache-for-building-pvc.yaml` retiré en L1b, contrôle préalable `Pending`/0 pod consommateur avant synchronisation GitOps en L7). Tout autre PVC demeure strictement protégé (`AGENTS.md` §2).
 - **Question 26 — Usage de `CodeQL`** : **tranchée (`26.1`)** le 2026-12-05 — `CodeQL` n'est ni livré ni branché ; le contrat SARIF permettrait de l'ajouter plus tard.
 - **Question 22 — Domaine public `CC0-1.0`** : **`22.1` retenue sous condition** le 2026-12-05 (*« 22. 1 MAIS : vérifie avant qu'on est bien dans le cas deux, et qu'il n'y a pas d'autres alternatives actuellement que de reconsidérer cela »*). Vérification faite le même jour : aucune case ne reste en cas 2 (voir « Vérification du cas 2 et comparatif des moteurs de suivi de flux »). **Correction du même jour** : `CC0-1.0` ne concerne pas que `Foxguard`. `Opengrep` embarque la même grammaire Clojure de `sogaiu/tree-sitter-clojure` sous `CC0-1.0` (sous-module `languages/lisp/tree-sitter/semgrep-clojure`). Admettre `Opengrep` (question 25) suppose donc d'accepter `CC0-1.0`. La question 22 ne devient sans objet que si ni `Opengrep` ni `Foxguard` n'est retenu. La règle de licences n'est pas modifiée tant que l'utilisateur n'a pas confirmé l'application de `22.1` au vu de ce résultat.
-- **Questions 27, 28 et 29 — Ce qu'`Opengrep` remplacerait** : **tranchées (`27.1`, `28.1`, `29.1`)** le 2026-12-05 (*« 27. 1 / 28. 1 / 29. 1 »*), **applicables si `Opengrep` est admis** (questions 25 et 22 ouvertes) : en Go, `gosec` est gardé et `Opengrep` n'y tourne pas ; en Python, la courte liste `Ruff S` garde les appels dangereux et `Opengrep` ne reçoit que des règles de suivi de la donnée, sans règle en double ; l'essai comparatif `Foxguard` / `Nyx` / `Joern` n'est pas mené et ne se rouvre que pour le langage où la mesure d'`Opengrep` (MCA-160) échouerait.
-- **Question 25 — `Opengrep`** : **admis** le 2026-12-05 (*« 25. ok pour Opengrep pour le reste c'est justement pour ça que je te demande de faire une matrice pour les quatre tendancieux »*). La décision du 04/12 excluant OCaml est levée pour ce seul binaire, utilisé tel que publié. Le choix entre `25.2`, `25.3` et `25.4` suit les questions 30 à 33 (« Recouvrements avec `Opengrep` : inventaire complet et arbitrages »). Les questions 27, 28 et 29 s'appliquent désormais. La question 22 (`CC0-1.0`) reste à confirmer, car `Opengrep` l'impose.
+- **Questions 27, 28 et 29 — Ce qu'Opengrep remplacerait** : **tranchées (`27.1`, `28.1`, `29.1`)** le 2026-12-05. Garder `gosec` autonome en Go et la courte liste `Ruff S` en Python. Garder `Foxguard`, `Nyx` et `Joern` en recours documentés selon le langage. La décision du même jour sur les campagnes de mesure réserve ces recours aux problèmes constatés à l'usage.
+- **Question 25 — `Opengrep`** : **admis** le 2026-12-05 (*« 25. ok pour Opengrep pour le reste c'est justement pour ça que je te demande de faire une matrice pour les quatre tendancieux »*). La décision du 04/12 excluant OCaml est levée pour ce seul binaire, utilisé tel que publié. Le choix entre `25.2`, `25.3` et `25.4` suit les questions 30 à 33 (« Recouvrements avec Opengrep après les revues du 5 décembre »). Les questions 27, 28 et 29 s'appliquent désormais. La question 22 (`CC0-1.0`) reste à confirmer, car `Opengrep` l'impose.
 - **Pas de campagne de mesure des outils retenus** : décidé le 2026-12-05 (*« Quant aux histoires de test je vois pas pourquoi on se fatiguerais à tester des trucs alors que on a choisi des outils qui sont censés marcher ! … on vas pas les re-tester à chaque fois sur nos cas d'utilisation qui sont loin d'être exotiques! on fera les règles quand on en aura besoin et voilà! »*). Les outils choisis par l'étude sont présumés fonctionner ; aucune mesure de détection par langage n'est prévue (Python, Rust, Java, Kotlin) ; les règles `Opengrep` s'écrivent quand un projet en a besoin. Les recours de `29.1` et `32.1` ne se rouvrent que sur un problème réel constaté à l'usage. Portée sur le lot L0 de MCA-411 : question 34.
 
-### 5.2 Arbitrages ouverts (après revues des 2026-12-03/04, essai `docs/sast.md` et élimination d'`Opengrep`)
+### 5.2 Arbitrages et historique des options
 
-Suite au verdict `NO-GO` sur les packs bruts en L0, à l'étude révisée (`sast-and-base-image-study.md`), aux trois revues indépendantes (`reviews.md`), à l'essai comparatif hors ligne consigné dans `docs/sast.md` (§6.1, §7 et §9, commits `254d64a`, `e8a8f19`, `842075e` sur `origin/mca-411-alleger-et-accelerer`), et à la décision explicite de l'utilisateur du 2026-12-04 écartant définitivement `Opengrep` / OCaml ainsi que tout faux blocage sur du code sain, les options écartées ne sont plus soumises au vote :
-- **`Opengrep` (OCaml, ancienne option `16.1`)** est **définitivement écarté par l'utilisateur** le 2026-12-04 (écosystème OCaml jugé trop ancien et trop peu maintenable à long terme). Le 2026-12-05, l'utilisateur a demandé de réintroduire pour arbitrage les standards du marché, même en OCaml ou sous licence partiellement ouverte, sur les seules cases mal couvertes : voir les questions 25 et 26.
+Pour les choix ouverts, utiliser la matrice « Recouvrements avec Opengrep après les revues du 5 décembre » ci-dessous. Les matrices antérieures retracent les hypothèses étudiées. L0 a rejeté les catalogues bruts. L0 bis a éprouvé les règles JS/TS écrites pour MCA. Le refus d'OCaml du 4 décembre a reçu une exception limitée à Opengrep le 5 décembre (question 25).
+
 - **`Bearer` (ancienne Option C)** est écarté : catalogue de règles public gelé depuis > 12 mois, bug silencieux sur les règles externes en v2.1.3, format propriétaire, licence ELv2 non OSI et dépendance `glibc`.
 - **`qodana/opengrep-sast-rules` (ancienne Option A)** est écarté : une fois exclue sa partie sous `Commons Clause`, le sous-ensemble libre ne couvre ni commande, ni chemin, ni DOM-XSS, ni SQL en TypeScript, ni Java.
 - **Les spécialistes par langage (ancienne Option D)** et **`Semgrep CE`** sont écartés (dépendances Node/Python, fragmentation multi-outils ou licence non redistribuable sur `semgrep-rules`).
@@ -137,14 +137,14 @@ Suite au verdict `NO-GO` sur les packs bruts en L0, à l'étude révisée (`sast
 |---|---|---|---|
 | **`osv-scanner`** | Détecter les failles connues (CVE) dans les dépendances tierces (`package-lock.json`, etc.) | CI (`security-gate`) | **Acquis** |
 | **`Biome 2.6.10`** (`correctness`) | Détecter les bugs de code JS/TS (ex. `title === NaN`) en ~50 ms | CI (`quality-gate`) + workers IA (`mca-worker-repair`, `mca-worker-ui`) | **Acquis (`GO` L0)** |
-| **SAST applicatif JS/TS dans `Biome 2.6.10`** (plugins JS avec `SemanticModel` vs aucun) | Détecter les 5 familles de failles de sécurité dans le code applicatif (SQL, commande, `eval`, chemin, XSS DOM) **avec `0` faux blocage sur du code sain** et déclencher l'escalade bloquante `11.1` | CI (`quality-gate`) + workers IA | **À qualifier puis arbitrer : Q16 et Q17** (`Opengrep` écarté) |
+| **Analyse des failles JS/TS** | Recherche sur les sources, dont les flux entre fichiers couverts par les règles MCA | CI (`quality-gate`) et images de réparation IA | Opengrep admis (25). Partage avec Biome à arbitrer (30, 31) |
 | **Couverture LCOV (`mca-ci-step` en Go)** | Lire la couverture de tests existante et la publier en commentaire PR (informatif, non bloquant) | CI (`regression` / `mca-ci-step`) | **Acquis (`2.1`)** |
 | **`Trivy 0.77.0` (`config` + SBOM)** | Contrôler les erreurs de configuration (`Dockerfile`, manifestes rendus : liste critique bloquante `14.1`, reste informatif) et générer le SBOM CycloneDX informatif (sans `trivy-db`) | CI uniquement (hors workers IA) | **Acquis (`12.1`, `14.1`)** |
 | **`Helm` + outil de rendu Kustomize** | Assembler (rendre) les charts Helm (`infra-gitops`) et overlays Kustomize (`apps-gitops`) en manifestes Kubernetes complets avant validation | CI (`infra-check`, `apps-gitops-validate`) | `Helm` acquis ; **Kustomize à arbitrer : Q20** |
 | **`Kubeconform 0.6.7` + schémas K8s/CRD** | Vérifier hors ligne et en mode strict la validité des manifestes Kubernetes/CRD rendus avant Argo CD (bloquant) | CI (`infra-check`, `apps-gitops-validate`) | Outil acquis ; **jeu de schémas à arbitrer : Q21** |
-| **Image CI + base Linux** | Contenir les outils CI (100 % Rust/Go statiques : 1 image unifiée `mca-ci-tools` ou 2 images) sur une base Linux maintenue (`Alpine 3.24` ou `Debian Trixie slim`) ; les workers IA gardent leurs bases `bookworm`/`noble` et n'embarquent que `mca-ci-step` + `Biome` | CI Woodpecker | **À arbitrer : Q18 et Q19** |
+| **Image CI + base Linux** | Distribuer hors ligne les outils de CI et de contrôle GitOps. Fournir aux deux images de réparation le même sous-ensemble applicatif | CI Woodpecker et workers de réparation | À arbitrer : questions 18 et 19 |
 
-Onze décisions distinctes (**Questions 16 à 26**) restent à trancher par l'utilisateur avant de lancer l'implémentation, en concentrant d'abord la qualification sur la **Question 16 (`Biome 2.6.10` seul)**. (Les questions 13 à 15 déjà tranchées restent conservées en fin de section pour traçabilité.)
+Les questions 16 et 17 concernent la piste antérieure des greffons Biome. Elles deviennent sans objet si 30.1 est retenue.
 
 #### Arbitrages proposés case par case — matrice 6 langages × 3 disciplines (2026-12-05)
 
@@ -191,6 +191,8 @@ Les outils entièrement propriétaires (Checkmarx, Veracode, Fortify, Snyk Code,
 
 
 #### Exigences de l'utilisateur et classement des cases en trois cas (2026-12-05)
+
+Les exigences restent la référence de cette analyse. Le classement ci-dessous retrace la comparaison avant admission d'Opengrep.
 
 À la demande de l'utilisateur (*« Reprécise-moi les exigences que j'avais données. Refais-moi le tableau ensuite qui donne les cases avec les 3 cas possibles »*), cette section sépare les exigences qu'il a lui-même énoncées des contraintes ajoutées par les agents. Elle classe ensuite les 18 cases en trois cas : (1) alternative sans souci ; (2) aucune alternative, donc arbitrage sur les exigences ; (3) entre les deux. Le cas (3) se traitera après les arbitrages du cas (2).
 
@@ -266,6 +268,8 @@ L'utilisateur a demandé de reconsidérer `Opengrep` et d'examiner précisément
 **Essai proposé, soumis à l'accord de l'utilisateur** : essai comparatif hors ligne, sur `arm64` et `amd64`, de `Opengrep 2.1.0`, `Foxguard 0.48.0` et `Nyx 0.9.0` (`Joern` en option, vu son poids), sur le corpus JS/TS existant et sur un petit corpus Python et Rust à créer sur le même modèle. Critères : failles trouvées, corrections et usages sains laissés passer, temps, mémoire, absence de réseau, comportement en cas d'erreur. **Si `Opengrep` est admis**, cet essai n'est pas mené et ne se rouvre que pour le langage où la mesure d'`Opengrep` échouerait (`29.1`).
 
 #### Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`, 2026-12-05)
+
+Cette hypothèse de travail précède l'admission du moteur. La matrice issue des revues du 5 décembre actualise les recouvrements et la couverture effective.
 
 À la demande de l'utilisateur (*« Je veux voir la matrice, en admettant que l'on puisse accepter Opengrep. Je veux voir ce que ça change dans la matrice, quels sont les langages qui restent sans solution »*). **Hypothèse de travail, pas une décision** : les questions 25 et 22 restent ouvertes.
 
@@ -410,73 +414,87 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Tâches** : aucune dans MCA-411.
 - **Détails techniques pour l'agent** : protocole de l'essai et faits sur les candidats dans « Vérification du cas 2 et comparatif des moteurs de suivi de flux ».
 
-#### Recouvrements avec `Opengrep` : inventaire complet et arbitrages (2026-12-05, refait)
+#### Recouvrements avec Opengrep après les revues du 5 décembre
 
-À la demande de l'utilisateur (*« si il y a d'autres recouvrement tu les mets évidemment … Redonne-moi la matrice refais les calculs de recouvrement pour voir si il faut arbitrer si on enlève ou on garde quelque chose par rapport à Opengrep et propose-moi les arbitrage nécessaires avec les recommandations »*). `Opengrep` est admis (question 25). Inventaire de **tous** les outils de la chaîne cible, en place ou prévus, comparés à ce que sait faire `Opengrep` : recherche de motifs et suivi de la donnée sur les sources, avec des règles écrites par MCA, sur les six langages et aussi sur `Dockerfile`, YAML et JSON. `Opengrep` ne compile pas, ne connaît pas les types, ne lit ni les verrous de dépendances ni les bases de CVE, ne valide pas de schéma et ne produit pas de SBOM. Aucun binaire exécuté pour cette section ; plus aucune campagne de mesure n'est prévue (décision du même jour, §5.1).
+Lors d'une demande de fusion, MCA doit expliquer quel défaut empêche la fusion et permettre à l'agent de réparation de rejouer le même contrôle. Opengrep est admis pour rechercher les failles dans le code source. Le choix restant porte sur les contrôles complémentaires qui méritent de tourner à ses côtés, les cas où un même appel déclencherait deux diagnostics et les vérifications nécessaires avant de livrer le kit hors ligne.
 
-**Principe appliqué** (celui de `27.1` et `28.1`) : une seule règle par famille de faille et un seul outil qui déclenche l'escalade des failles graves (`11.1`, `13.1`) ; un outil déjà présent, gratuit et prêt est gardé ; un outil qui referait le travail d'un autre n'est pas ajouté.
+Aujourd'hui, la CI applicative utilise OSV pour les dépendances puis SonarQube selon le contrat du projet. Les cinq règles JS/TS d'Opengrep ont été éprouvées en L0 bis et attendent leur intégration dans MCA-411. Pour Go, Python, Rust, Java et Kotlin, la matrice ci-dessous décrit la cible de MCA-160. Les règles des projets s'écrivent au besoin, conformément à la décision du 5 décembre.
 
-| Outil | Rôle | Recouvrement avec `Opengrep` | Verdict | Statut |
+##### Matrice proposée des six langages
+
+| Langage | Bugs et qualité à conserver | Failles dans le code | Dépendances et inventaire | Recouvrement à traiter |
 |---|---|---|---|---|
-| Plugins de `Biome` (JS/TS) | Failles, règles à écrire | **Total** (mêmes familles ; jamais essayés, la version GritQL bloquait 4 usages sains sur 4) | Remplacer | **Question 30** |
-| Règles `security` natives de `Biome` (`noGlobalEval`, `noScriptUrl`, `noBlankTarget`, `useIframeSandbox`, `noDangerouslySetInnerHtml`) | Pratiques dangereuses JS/TS, prêtes, gratuites | **Partiel** : seulement `eval` | Garder, avec partage sur `eval` | **Question 31** |
-| `noSecrets` de `Biome` | Secrets en clair | Aucun (pas le métier d'`Opengrep`) | Déjà exclu (4 faux positifs sur la démo) ; secrets hors périmètre | Acté |
-| `gosec` (Go) | Failles Go, prêtes, typées | Total en théorie | Garder | **Tranchée `27.1`** |
-| `gosec` intégré à `golangci-lint` | Doublon de `gosec` | Sans objet | Désactivé dans `golangci-lint` | Acté (matrice) |
-| `Ruff S` (Python) | Appels dangereux, prêts, gratuits | Partiel | Garder, avec partage | **Tranchée `28.1`** |
-| `Pysa` (Python) | Suivi de la donnée en Python | **Total** | Ne pas ajouter | **Question 32** |
-| `Foxguard`, `Nyx`, `Joern` | Suivi de la donnée Python et Rust | Total | Secours documenté, non installé | **Tranchée `29.1`** |
-| `SpotBugs` + `Find Security Bugs` (Java, Kotlin) | Failles après compilation | **Total** (mêmes familles) | Ne pas ajouter | **Question 33** |
-| `OpenTaint` (Java, Kotlin) | Failles après compilation, 16 Go | Total | Écarté | Suit la question 33 |
-| Contrôles de sécurité d'`Error Prone` (Java : JNDI, désérialisation, chiffrement faible…) | Livrés avec l'outil de bugs, prêts | Partiel | Garder ; aucune règle `Opengrep` en double sur ces cas | Déduit du principe (`28.1`) |
-| `Biome` (`correctness`), `golangci-lint` + `go vet`, `Ruff` + `ty`, `Clippy`, `Error Prone`, compilateur K2, `Detekt` | Bugs, à partir des types ou de la compilation | Aucun : `Opengrep` ne voit que la forme du code | Garder | Déduit |
-| `osv-scanner`, `govulncheck`, `cargo-deny` | Dépendances vulnérables, licences | Aucun | Garder | Déduit |
-| `Trivy config` | `Dockerfile` et manifestes, catalogue prêt | Partiel : `Opengrep` lit ces fichiers mais sans aucune règle | Garder ; aucune règle `Opengrep` sur ces fichiers | Déduit |
-| SBOM `Trivy` | Inventaire des composants | Aucun | Garder | Déduit |
-| `Kubeconform` | Schémas Kubernetes | Aucun | Garder | Déduit |
-| `SonarQube` | Ancienne porte qualité | Remplacé par l'ensemble de la chaîne | Retiré | **Tranchée `1.1`** |
-| `CodeQL`, `Semgrep CE`, `Bearer`, `Sighthound` | Failles | Total | Écartés | Tranchés ou écartés (§5.2) |
+| JS/TS | Biome pour les bugs, y compris les incompatibilités React | Opengrep sur les flux couverts par les règles MCA, diagnostics natifs Biome ciblés | OSV et verrou npm | Les quatre greffons GritQL essayés recouvrent les cinq cas. Biome natif recouvre directement le cas `eval`. Les diagnostics HTML et URL doivent être comparés opération par opération. Questions 30 et 31. |
+| Go | `golangci-lint` et `go vet` | `gosec` autonome (27.1) | OSV et `govulncheck` informatif sur les appels | Un seul passage `gosec`. Laisser `errcheck` traiter les erreurs ignorées (`G104`). Garder `G101` hors de la liste d'escalade de l'analyse du code. |
+| Python | Ruff et `ty` | Courte liste `Ruff S` pour les appels ciblés (28.1), Opengrep pour les flux | OSV et verrou Python | Exclure `S608` et `S105`–`S107` de la liste de blocage. Lors de l'ajout d'une règle Opengrep, vérifier le partage avec Ruff sur la désérialisation (`S301`) et les commandes (`S602`). Question 32 pour Pysa. |
+| Rust | Compilateur et Clippy | Opengrep sur les flux couverts par les règles actives | OSV et `cargo-deny` | Clippy ne fait pas le même travail. Miri et `cargo-geiger` signalent d'autres risques. Nyx et Joern restent des recours documentés si un besoin apparaît (29.1). Foxguard ne suit pas les données en Rust. |
+| Java | `javac`, Error Prone et NullAway selon le projet | Opengrep avant compilation sur les règles actives. Contrôles de sécurité Java utiles d'Error Prone à la compilation jusqu'à couverture équivalente | OSV et CycloneDX Maven, miroir local à concevoir | Le recouvrement avec Error Prone est partiel. Retirer un contrôle Java seulement si une règle active reprend le même cas avec le verdict voulu. Questions 23 et 33. |
+| Kotlin | Compilateur K2 et Detekt informatif | Opengrep sur les règles Kotlin actives | OSV, verrous Gradle et CycloneDX Gradle | Error Prone ne couvre pas Kotlin. Le suivi d'un trajet qui traverse Java et Kotlin reste à établir. Questions 23 et 33. |
 
-**Bilan** : sur 19 lignes, **4 recouvrements restent à arbitrer** (questions 30 à 33). Tous les autres sont déjà tranchés ou se déduisent : les outils de bugs, de dépendances, de configuration et de schémas font un autre travail qu'`Opengrep`. Avec les recommandations, `Opengrep` devient le **moteur unique de recherche de failles hors Go** (variante `25.3`) ; les questions 16, 17 et 24 tombent.
+Deux résultats d'essai permettent de chiffrer le recouvrement JS/TS. Sur les cinq cas du corpus, Opengrep et le groupe natif Biome ont signalé le même cas sur cinq (`eval`). Avec les quatre greffons GritQL essayés, Biome a signalé les cinq, avec quatre faux blocages sur les quatre usages sains à constantes. Opengrep a signalé les cinq, sans signalement sur les témoins corrigés, ainsi qu'un trajet inter-fichiers supplémentaire avec le mode activé. Ces chiffres décrivent le corpus et les règles essayés. Les futurs greffons JavaScript de Biome n'ont pas été évalués. Voir `docs/architecture/options/sast-market-study.md` §6.1–6.2.
 
-##### Question 30 — En JS/TS, remplacer les plugins `Biome` par `Opengrep` ?
+Les contrôles suivants gardent chacun leur rôle :
 
-- **Présentation fonctionnelle** : les plugins `Biome` et `Opengrep` cherchent exactement les mêmes failles. Les plugins restent à écrire et leur version GritQL bloquait du code sain ; les règles `Opengrep` JS/TS sont écrites et ont donné 5 failles sur 5 sans bloquer de code sain.
-- **30.1 (Recommandée) — Remplacer** : `Opengrep` seul ; questions 16 et 17 sans objet. *Développeurs* : un même comportement sur tous les langages. *Administrateur* : un seul outil de failles hors Go. *Applications* : suivi de la donnée entre fichiers. *Coût* : nul ; réversible.
-- **30.2 — Garder les plugins `Biome` en premier choix** (`25.2`) : plugins à écrire, deux jeux de règles pour les mêmes failles. *Coût* : un lot de travail sans gain attendu.
-- **Sans réponse** : questions 16 et 17 ouvertes, lot SAST JS/TS de MCA-411 arrêté. **Recommandation** : `30.1`.
+- **Secrets**. `core.ScanSecrets` vérifie les correctifs de l'agent avant publication. Son existence ne démontre pas une couverture des demandes de fusion humaines. Garder `Biome noSecrets` hors du profil MCA et laisser la recherche générique de secrets hors du lot Opengrep.
+- **Infrastructure et GitOps**. Garder les contrôles actuels sur les fichiers du dépôt, puis utiliser le même rendu Helm ou Kustomize pour vérifier la validité des schémas avec Kubeconform et les défauts de configuration avec Trivy. Le rapport CycloneDX inventorie les dépendances du dépôt. Le scan de l'image produite relève de MCA-413.
+- **Rejeu de la porte**. Proposer le même binaire, les mêmes règles et options en CI et dans les deux images capables d'héberger la réparation IA. Le scanner isolé a atteint 414 Mio sur ARM64 et 527 Mio sur AMD64 émulé sur le petit corpus. La marge avec OpenHands reste à vérifier dans le worker, limité à 2 Gio par défaut et porté à 3 Gio dans l'image navigateur si la limite de départ vaut 2 Gio. Une analyse incomplète ou interrompue donne un rapport `infra` et suit la reprise technique avant publication du correctif. Un repli intra-fichier réservé au worker manquerait un cas déjà observé en CI.
+- **Restitution**. Attribuer une opération commune à un seul contrôle bloquant. Si deux entrées distinctes atteignent la même opération, regrouper la présentation et conserver les deux chemins. La gravité d'escalade suit la règle MCA, le groupe `security` d'un linter ne la fixe pas.
+- **Autres moteurs**. Conserver l'exclusion de Bearer, Semgrep CE, Sighthound et du moteur CodeQL. Les modèles publics de CodeQL restent des sources possibles pour écrire des règles, sous réserve de leur provenance. Foxguard peut servir de recours documenté hors Rust selon le besoin. Un même identifiant de famille de faille ne démontre pas l'équivalence de deux règles.
+- **Retrait du serveur**. La décision 1.1 reste conditionnée à la preuve de bascule et de retour arrière. La couverture des tests reste prise en charge par LCOV (2.1). Le gain immédiat des questions 30, 32 et 33 est d'éviter l'intégration d'outils supplémentaires.
 
-##### Question 31 — En JS/TS, garder les règles `security` natives de `Biome` à côté d'`Opengrep` ?
+Les questions 30 à 34 ci-dessous remplacent leur première formulation. La cible recommandée est la variante 25.3, un moteur commun de suivi de données hors Go, complété par les contrôles natifs qui ont un rôle distinct. Les autres variantes de la question 25 restent des repères historiques. Les questions 18 à 21 portent sur le kit CI. La question 23 relève de MCA-160 et la piste mono-nœud C6 reste à étudier ultérieurement.
 
-- **Présentation fonctionnelle** : ces règles repèrent gratuitement des pratiques dangereuses en elles-mêmes (`eval`, lien `javascript:`, `target=_blank` sans protection, `iframe` sans bac à sable) ; `Opengrep` ne recoupe que `eval`.
-- **31.1 (Recommandée) — Garder, avec partage** : `Biome` garde ces règles ; pour `eval`, seule la règle `Opengrep` déclenche l'escalade et `noGlobalEval` reste informative. *Coût* : nul ; réversible.
-- **31.2 — Tout confier à `Opengrep`** : règles à réécrire pour retrouver l'existant.
-- **31.3 — Garder sans partage** : `eval` bloqué deux fois.
-- **Sans réponse** : `31.1`. **Recommandation** : `31.1`.
+##### Question 30 — Confier la recherche de failles JS/TS à Opengrep sans greffons Biome ?
 
-##### Question 32 — En Python, ajouter `Pysa` à `Opengrep` ?
+Le développeur reçoit un verdict sur les failles de sa demande de fusion. Les deux pistes couvrent les mêmes cinq cas du corpus avec les règles essayées. L'équipe cherche un seul jeu de règles pour la démo, capable de suivre une donnée entre fichiers. La décision fixe la portée du remplacement de SonarQube.
 
-- **Présentation fonctionnelle** : `Pysa` et `Opengrep` suivent tous deux une donnée en Python d'un fichier à l'autre ; `Pysa` est un second binaire OCaml qui embarque Python.
-- **32.1 (Recommandée) — Ne pas ajouter** : `Opengrep` seul ; `Pysa` noté comme recours si un problème réel apparaît à l'usage. *Coût* : nul ; réversible.
-- **32.2 — Ajouter** : outillage lourd et doubles alertes, pour un gain non démontré.
-- **Sans réponse** : `32.1`. **Recommandation** : `32.1` (règle n° 4).
+- **30.1 (recommandée) — Retirer les greffons de la cible.** Biome conserve les bugs et les diagnostics natifs retenus en question 31. Les développeurs gardent un verdict sur les flux déjà éprouvés, l'administrateur maintient un seul jeu de règles de flux et la démo garde la détection entre fichiers. Le coût est celui de l'intégration d'Opengrep, déjà prévu par son admission. Les questions 16 et 17 deviennent sans objet.
+- **30.2 — Garder les greffons Biome en premier choix.** Les développeurs utiliseraient des règles propres à JS/TS, l'administrateur maintiendrait un second mécanisme pour les autres langages et la démo dépendrait d'un nouveau travail sur les greffons. Ce choix rouvre la qualification des questions 16 et 17 et la discussion sur la campagne écartée. Il reste réversible.
 
-##### Question 33 — En Java et Kotlin, ajouter `SpotBugs` + `Find Security Bugs` après compilation, à côté d'`Opengrep` ?
+Sans décision, la cible de la porte JS/TS reste ouverte. Les travaux d'accélération indépendants ne dépendent pas de ce choix.
 
-- **Présentation fonctionnelle** : les deux cherchent les mêmes failles. `Opengrep` lit les sources avant toute compilation et l'agent IA rejoue l'analyse ; `SpotBugs` + `Find Security Bugs` exige la compilation, couvre mal Kotlin et n'a rien publié depuis juin 2025.
-- **33.1 (Recommandée) — Ne pas ajouter** : `Opengrep` seul ; la question 24 tombe ; les détecteurs de `Find Security Bugs` et les règles Java libres de GitLab servent de modèles quand on écrira les règles. *Coût* : nul aujourd'hui ; réversible.
-- **33.2 — Ajouter après compilation** : un job de plus, doubles alertes, outil peu entretenu.
-- **Sans réponse** : `33.1`. **Recommandation** : `33.1`.
+##### Question 31 — Quel usage d'`eval` doit faire échouer une demande de fusion JS/TS ?
 
-##### Question 34 — La fin des campagnes de mesure vaut-elle aussi pour le lot de qualification L0 de MCA-411 ?
+La règle Opengrep éprouvée signale certains flux d'entrées non fiables vers `eval`. Biome signale tout appel global à `eval`, y compris quand son argument est une constante. Garder les deux actifs produit deux diagnostics sur le cas commun. Il faut choisir si MCA bloque le flux reconnu ou interdit l'appel lui-même. [Règle globale Biome](https://biomejs.dev/linter/rules/no-global-eval/).
 
-- **Présentation fonctionnelle** : la décision du 05/12 supprime les mesures de détection par langage (Python, Rust, Java, Kotlin). Le lot L0 de MCA-411, case cochable de `issue.md` (*« Qualifier hors ligne sur `linux/arm64` et `linux/amd64` les analyseurs retenus … avant toute bascule »*), prévoit encore deux choses : (a) vérifier que chaque binaire se lance hors ligne sur les deux architectures, avec son empreinte et sa licence ; (b) établir sans faux positif la courte liste bloquante de `trivy config` (`14.1`). Les deux consignes se contredisent sur (b).
-- **34.1 (Recommandée) — Garder (a), supprimer (b)** : (a) n'est pas un essai de détection mais la preuve que l'outil tourne dans notre kit hors ligne ; (b) devient la liste des contrôles `trivy config` jugés graves, reprise du catalogue sans essai. *Coût* : faible.
-- **34.2 — Supprimer tout L0** : les binaires sont épinglés sans vérification de lancement ; un problème d'architecture ou de bibliothèque système apparaîtrait à l'intégration.
-- **34.3 — Garder L0 tel quel** : la décision du 05/12 ne vaut que pour MCA-160.
-- **Sans réponse** : L0 reste tel qu'écrit dans `plan.md`. **Recommandation** : `34.1`.
+- **31.1 (reformulée, recommandée) — Bloquer le flux reconnu.** La règle Opengrep porte le blocage et `noGlobalEval` est désactivée dans le profil MCA, en CI et en rejeu. Les développeurs gardent le verdict éprouvé sur les constantes, l'administrateur conserve une seule règle pour ce blocage et certains flux non modélisés peuvent rester silencieux.
+- **31.4 — Interdire tout appel global.** Biome porte seul le blocage `eval` direct, sans règle Opengrep doublon sur cet appel. Les développeurs corrigent aussi les usages à argument constant, l'administrateur applique une interdiction uniforme et les applications utilisant cet appel doivent l'enlever. Les autres formes d'exécution dynamique resteraient à traiter au besoin.
+
+Les deux options préservent les autres diagnostics utiles de Biome. L'association de contenu HTML brut et d'enfants est un défaut React à part entière. L'HTML du DOM couvert par Opengrep et les diagnostics natifs sur les liens ou attributs React portent aujourd'hui sur des opérations différentes. Garder les diagnostics de prudence informatifs dans la cible de la démo. Si une future règle traite exactement la même opération, désigner un seul contrôle pour le blocage. Le jeu éprouvé laisse notamment ouverts `new Function`, `setTimeout` avec une chaîne, `outerHTML` et les requêtes serveur vers une destination fournie par l'utilisateur. [Erreur React correspondante](https://react.dev/errors/60).
+
+Sans décision, le verdict `eval` du profil MCA reste ouvert. Les deux options sont réversibles par le profil et les règles versionnées. L'ancienne proposition de garder l'avertissement Biome en plus du blocage Opengrep laissait un double diagnostic et sort des options recommandées.
+
+##### Question 32 — Ajouter Pysa au contrôle des projets Python ?
+
+Ruff couvre déjà certains appels en Python et Opengrep est prévu pour les flux. Pysa ajoute un second moteur, ses modèles et leur maintenance. L'objectif est de n'ajouter ce coût qu'en présence d'un besoin Python concret.
+
+- **32.1 (recommandée) — Garder Pysa en recours documenté.** Les développeurs travaillent avec Ruff et les règles Opengrep utiles au projet, l'administrateur livre un seul moteur de flux et les applications peuvent motiver un recours si un cas reste mal couvert.
+- **32.2 — Ajouter Pysa.** Les développeurs bénéficient de sa modélisation Python, l'administrateur entretient un moteur OCaml et un environnement de plus, et les projets doivent maintenir deux périmètres d'analyse. L'option demande de rouvrir l'exception OCaml, limitée à Opengrep.
+
+Sans décision, Pysa reste hors du kit. Les choix Python concernent MCA-160 et ne bloquent pas la démo JS/TS. Les deux voies sont réversibles.
+
+##### Question 33 — Ajouter SpotBugs et Find Security Bugs aux contrôles Java et Kotlin après compilation ?
+
+Les outils qui compilent et ceux qui lisent les sources peuvent voir des défauts différents. Ajouter un moteur de sécurité après compilation alourdirait la chaîne, tandis que retirer un contrôle Java existant de la cible avant que son remplaçant soit prêt ouvrirait un trou. La décision fixe les outils à prévoir pour les projets JVM.
+
+- **33.1 (recommandée) — Garder Opengrep comme moteur de flux standard.** Les développeurs conservent les contrôles Java utiles d'Error Prone tant qu'une règle active ne couvre pas le même cas. L'administrateur n'ajoute pas SpotBugs, Find Security Bugs ni OpenTaint au kit standard. Les applications Kotlin ont leurs propres règles sur sources. Si cette option est retenue, aligner aussi la colonne qualité pour éviter de réintroduire SpotBugs et clore la question 24.
+- **33.2 — Ajouter SpotBugs et Find Security Bugs après compilation.** Les développeurs obtiennent des diagnostics supplémentaires sur le code compilé. L'administrateur maintient un job et un catalogue en plus. La couverture et les recouvrements restent à établir selon les projets, notamment en Kotlin.
+
+Sans décision, le choix reste ouvert en MCA-160, sans effet sur la démo JS/TS. Les deux options sont réversibles. La désérialisation, le chiffrement faible et JNDI restent des familles à couvrir selon les projets. Error Prone intervient à la compilation Java. Sa règle de désérialisation est listée comme expérimentale par l'amont. [Contrôles Error Prone](https://errorprone.info/bugpatterns).
+
+##### Question 34 — Valider la liste bloquante Trivy sur les vrais rendus lors du câblage CI ?
+
+La décision 14.1 prévoit une courte liste de défauts de configuration qui empêchent la fusion, qualifiée en L0. La consigne du 5 décembre abandonne les campagnes de détection. Vérifier le lancement du kit livré et vérifier que le pipeline applique le verdict attendu à nos propres déploiements répondent à deux problèmes différents. Le changement soumis à confirmation porte sur le moment et le support de la vérification Trivy.
+
+- **34.4 (recommandée, variante 34-A des revues) — Réutiliser L0 et vérifier Trivy au câblage.** Pour l'administrateur, reprendre les preuves acquises puis vérifier les éléments nouveaux du kit réel, dont l'outil de rendu et les schémas retenus. Les preuves hors ligne existantes couvrent l'AMD64 émulé. Restent à établir la preuve AMD64 native prévue pour la livraison et la vérification de signature Opengrep. Pour les développeurs et leurs applications, vérifier à l'intégration L6 que la courte liste critique et le verdict CI concordent sur les vrais rendus Helm, Kustomize et le Dockerfile de la démo. Aucun corpus comparatif supplémentaire.
+- **34.1 — Fixer la liste critique sur le catalogue.** Garder les vérifications du kit livré. L'administrateur choisit les règles sur le catalogue, les développeurs découvrent un éventuel faux blocage lors d'une demande de fusion et une application peut attendre une correction de la politique.
+- **34.3 — Garder la validation de la liste en L0.** Les développeurs et l'administrateur gardent le point de contrôle antérieur à l'intégration, au prix d'une qualification séparée du câblage réel. La vérification du kit reste requise.
+
+Sans confirmation, le placement de la vérification prévu en 14.1 reste la référence. L'arbitrage concerne l'intégration Trivy et ses critères de validation, indépendamment des travaux d'accélération. Pour la révision du plan, le L0 a relevé que `trivy config` rejette `--offline-scan` et qu'un constat critique peut apparaître dans le rapport JSON avec un statut de sortie 0. Le calcul du verdict bloquant doit suivre le rapport et la politique MCA.
 
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
+
+*Option historique liée à la piste des greffons Biome. Voir la question 30 pour la recommandation actualisée.*
 
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on fonctionnellement ?* Quand un développeur ou Renovate ouvre une PR applicative JS/TS, la chaîne CI exécute les contrôles statiques (rejoués à l'identique en local par le worker IA avant tout push). **`Opengrep` (OCaml) étant écarté** et **Biome 2.6.10** étant déjà acquis pour les bugs (`title === NaN`), il reste à décider si **Biome seul** peut aussi assurer une détection SAST pertinente sur les **5 familles de failles applicatives** (injection SQL, commande système, `eval`, accès fichier non maîtrisé, XSS DOM) **sans bloquer le code sain**, ou s'il vaut mieux assumer l'absence de SAST applicatif hors règles natives de Biome.
@@ -501,6 +519,8 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 
 #### Question 17 — Si vous choisissez `16.2`, que doit faire la plateforme si la qualification des plugins `Biome` échoue (`NO-GO`) ?
 
+*Option historique subordonnée à la question 16. Voir la question 30 pour la recommandation actualisée.*
+
 *(Sans objet si vous choisissez `16.3`.)*
 
 - **Présentation fonctionnelle** :
@@ -520,118 +540,51 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Tâches bloquées / qui peuvent avancer** : ne bloque rien si `16.3` est choisie ; encadre uniquement la sortie de l'essai si `16.2` est choisie.
 - **Détails techniques pour l'agent** : si `17.2` est retenue et que l'essai échoue, répercuter explicitement la bascule `16.3` dans `design.md`, `plan.md`, `supervision.md` et `issue.md` avant L3b.
 
-#### Question 18 — Quelle distribution Linux de base choisir pour l'image d'outillage CI (`mca-ci-tools` si `19.1`, ou `mca-quality-tools` si `19.2`) ?
+#### Question 18 — Quelle base Linux pour l'image d'outillage CI ?
 
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Les conteneurs de la plateforme ne jouent pas tous le même rôle : les workers IA ont déjà besoin de Debian/Ubuntu (à cause de Python et des navigateurs Playwright), tandis que les services Go de MCA tournent sur Alpine (très léger). Avec le retrait de SonarQube, MCA prépare l'image CI contenant les outils de contrôle qualité et GitOps, et il faut choisir sur quel Linux minimal la construire.
-  2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
-     - **Problème A (fausse contrainte `glibc` une fois `Bearer` écarté)** : l'ancienne recommandation vers Debian reposait surtout sur `Bearer` (qui ne démarrait pas sur Alpine) et sur la présence de Debian dans le cache pour `sonar-scanner-cli`. Or `Bearer` et `Opengrep` sont écartés, `sonar-scanner-cli` est supprimé, et **tous les outils restants** (`Biome`, `Trivy`, `Kubeconform`, `Helm`, `Kustomize`) sont 100 % Rust/Go en binaires statiques autonomes qui tournent exactement à l'identique sur Alpine, Debian et Ubuntu.
-     - **Problème B (versions obsolètes et compromis poids vs compatibilité future)** : l'Alpine actuelle de MCA (`3.19`) n'est plus maintenue depuis plus d'un an (il faut donc utiliser une version maintenue récente, `Alpine 3.24`). Par ailleurs, Alpine est beaucoup plus légère et contient très peu de paquets système, tandis que Debian (`Trixie slim`) est ~24 Mo plus lourde mais accepte sans effort n'importe quel outil Linux standard non statique qui serait ajouté plus tard (par exemple pour d'autres langages).
-  3. *Quel problème veut-on résoudre ?* Choisir une base Linux maintenue et adaptée au rôle de l'image CI (légèreté et parité d'outils aujourd'hui vs compatibilité élargie avec de futurs outils non statiques demain), tout en laissant les workers IA sur leurs bases actuelles.
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **18.1 (Recommandée par les deux revues) — Construire l'image CI sur `Alpine 3.24` (maintenue jusqu'en 2028, épinglée par empreinte)** : image la plus légère (~3–4 Mo de base, ~24 Mo de moins que Debian), surface système minimale (~16–20 paquets), et **exactement les mêmes binaires statiques** embarqués en CI et dans les deux workers IA (garantissant un comportement rigoureusement identique partout).
-     - **18.2 — Construire l'image CI sur `Debian Trixie slim` (Debian 13 stable courant, maintenue jusqu'en 2030, épinglée par empreinte)** : ~24 Mo de plus et ~125 paquets système, mais permet d'exécuter immédiatement tout outil Linux standard (même non statique) qui serait ajouté plus tard pour d'autres langages sans changer d'image de base.
-- **Situation actuelle** : les deux revues indépendantes (Claude Opus 5.5 et Codex GPT-6) inversent la conclusion initiale de l'étude et recommandent toutes deux **`alpine:3.24.x` épinglée par digest** dès lors que tous les outils qualité retenus sont statiques, avec le même `Biome-musl` dans les 3 images et vérification des outils annexes nécessaires (`git`, rendu GitOps). Les workers IA conservent leurs bases actuelles (`python:3.12-bookworm`, `playwright:v1.64.0-noble`).
-- **Pourquoi c'est à l'utilisateur de décider** : choix d'architecture de distribution Linux explicitement demandé par l'utilisateur (compromis taille/surface système vs facilité d'accueil de futurs outils non statiques).
-- **Options réalistes** :
-  - **18.1** — *Ce qui se passe* : image CI basée sur `alpine:3.24.x` (digest `sha256:`), avec binaires statiques identiques (`Biome-musl`, `Trivy`, `Kubeconform`, `Helm`, `Kustomize`) dans l'image CI et `Biome-musl` dans les workers IA. *Développeurs* : transparent, même verdict en CI et en rejeu IA. *Administrateur* : archive plus légère (-24 Mo par architecture), surface CVE OS minimale, cohérence avec les autres images d'outillage Go de MCA. *Applications* : aucun impact. *Coût et réversibilité* : coût minimal ; passer sur Debian plus tard si un outil `glibc` devient nécessaire ne demande qu'un changement de `FROM`.
-  - **18.2** — *Ce qui se passe* : image CI basée sur `debian:trixie-slim` (digest `sha256:`). *Développeurs* : transparent. *Administrateur* : +24 Mo compressés par architecture et surface OS plus large (~125 paquets), mais zéro contrainte statique pour d'éventuels outils futurs (MCA-160). *Applications* : aucun impact. *Coût et réversibilité* : faible, réversible.
-- **Si l'utilisateur ne décide pas** : application de la recommandation convergente des revues (**`18.1`**, `alpine:3.24.x` épinglée par digest), sans surcoût inutile.
-- **Recommandation** : **`18.1`** — tous les outils retenus sont 100 % Rust/Go statiques ; payer +24 Mo et ~125 paquets OS pour un besoin `glibc` hypothétique irait contre le principe « le minimum d'abord », d'autant qu'un changement de `FROM` resterait trivial plus tard.
-- **Tâches bloquées / qui peuvent avancer** : concerne uniquement la base construite en L3b ; ne bloque pas `L1a`, `L1b`, `L2`, `L3a`.
-- **Détails techniques pour l'agent** : `alpine:3.19.1` est hors support depuis le 2025-11-01 et `3.21` depuis le 2026-11-01 ; `alpine:3.24` est maintenue jusqu'au 2028-06-01 (`3.24.4` du 2026-11-05) ; `debian:trixie-slim` a un support standard jusqu'au 2028-08-09 et LTS jusqu'au 2030-06-30. Constats hors Q18 signalés à l'utilisateur (règles n° 4 et n° 5) : mise à jour des 4 images existantes en `alpine:3.19.1`, mise à jour de `node:20.12.2-bookworm-slim` (Node 20 EOL depuis le 2026-04-30, à rapprocher de MCA-413), et absence de fichier `LICENSE` à la racine du dépôt MCA.
+L'administrateur livre une image qui exécute les contrôles hors ligne. Le plan antérieur favorisait Debian pour les besoins de Bearer. La cible avec Opengrep publié et les binaires retenus réouvre la voie à une base légère. La preuve sur Alpine 3.19.1 porte sur les binaires essayés, tandis que le kit final utilisera une branche maintenue. Les résultats des mêmes binaires et règles doivent concorder entre la CI et les images de réparation.
 
-#### Question 19 — Architecture des images d'outillage CI : une seule image CI unifiée ou deux images séparées ?
+- **18.1 (recommandée) — Alpine maintenue et épinglée.** Pour les développeurs, le verdict reste identique entre CI et rejeu. L'administrateur livre une base CI légère et les applications gardent la même couverture. Alpine liste maintenant 3.25 comme branche stable prise en charge pour les dépôts main et community. Fixer la version et l'empreinte dans le plan après l'arbitrage. [Branches Alpine](https://alpinelinux.org/releases/).
+- **18.2 — Debian slim épinglée.** Pour les développeurs et leurs applications, même contrôle. L'administrateur embarque une base plus volumineuse qui facilite l'ajout ultérieur d'un outil dépendant de `glibc`.
 
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Quand la chaîne CI exécute un contrôle automatique (vérification de sécurité des dépendances, contrôle qualité du code, validation des déploiements d'infrastructure et des manifestes applicatifs), Woodpecker lance un conteneur contenant les outils de contrôle de MCA. Il faut décider si tous ces outils CI vivent dans **une seule image CI** ou dans **deux images distinctes**.
-  2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
-     - **Problème A (incohérence du plan actuel)** : le plan d'implémentation créait une nouvelle image dédiée aux outils qualité (`mca-quality-tools`) tout en laissant les contrôles d'infrastructure et GitOps tourner dans l'ancienne image CI (`mca-ci-tools`), alors que les deux ont besoin des mêmes outils (`git`, `helm`, Kustomize, `Trivy`, `Kubeconform`). En l'état, les pipelines ne trouveraient pas leurs outils.
-     - **Problème B (nombre d'images à gérer hors ligne)** : maintenir deux images CI séparées ajoute une huitième image locale dans le kit hors ligne de l'administrateur (construction, archive `.tar`, empreinte, chargement dans le cluster, réglage de version), tout en dupliquant la base Linux, `git` et l'exécutable de contrôle MCA dans deux archives différentes.
-  3. *Quel problème veut-on résoudre ?* Avoir une organisation simple, cohérente et sans duplication inutile entre l'image CI existante et les nouveaux outils de contrôle, tout en garantissant que chaque étape de pipeline trouve bien tous ses outils.
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **19.1 (Recommandée) — Fusionner dans une seule image CI unifiée (`local/mca-ci-tools`)** : toutes les étapes CI de contrôle (`security-gate`, `quality-gate`, `infra-check`, `apps-gitops-validate`, etc.) utilisent la même image CI construite sur la base choisie en Question 18, qui regroupe l'ensemble de l'outillage (`git`, `helm`, outil Kustomize, `Biome`, `Trivy`, `Kubeconform`, schémas). Une seule image à construire, archiver, charger et mettre à jour ; zéro duplication ; aucun surcoût de démarrage sur le cluster car l'image est déjà présente en cache local sur les nœuds.
-     - **19.2 — Conserver deux images séparées (`local/mca-ci-tools` minimaliste + `local/mca-quality-tools` complète)** : `mca-ci-tools` reste réduite au strict minimum pour les étapes simples, et `mca-quality-tools` regroupe tous les outils d'analyse et de validation GitOps (y compris `git`, `helm` et Kustomize), en basculant explicitement les contrôles d'infrastructure et GitOps sur cette seconde image. Séparation nette des rôles, mais une image supplémentaire à maintenir dans le kit hors ligne et la configuration.
-- **Situation actuelle** : `code/internal/core/pipelines.go:333-360` exécute `infra-check` et `apps-gitops-validate` dans `LocalImage("ci_tools")`, tandis que `plan.md` §2.2 crée une image distincte `local/mca-quality-tools` sans `git`/`helm`/Kustomize et sans basculer ces deux pipelines.
-- **Pourquoi c'est à l'utilisateur de décider** : choix d'architecture du kit d'images livré à l'administrateur (simplicité d'exploitation et taille du kit hors ligne vs séparation stricte des images par rôle).
-- **Options réalistes** :
-  - **19.1** — *Ce qui se passe* : suppression du projet d'image supplémentaire `mca-quality-tools` ; enrichissement de `local/mca-ci-tools` (sur la base Linux de Q18) avec tous les outils qualité et GitOps. *Pour les développeurs* : transparent. *Pour l'administrateur* : 1 image locale en moins dans le kit hors ligne (zéro duplication d'OS/`git`/`mca-ci-step`), 1 seule clé dans `values-published.yaml` et 1 seule commande `--reload ci-tools`. *Pour les applications* : aucun impact (image déjà en cache sur les nœuds K3s). *Coût et réversibilité* : effort minimal et le plus simple ; séparer en 2 images plus tard reste trivial.
-  - **19.2** — *Ce qui se passe* : `local/mca-ci-tools` allégée (`mca-ci-step` + `git` + `ca-certificates`) et `local/mca-quality-tools` complète (`git`, `helm`, Kustomize, `Biome`, `Trivy`, `Kubeconform`, schémas), avec bascule explicite de `infra-check` et `apps-gitops-validate` sur `quality_tools`. *Pour les développeurs* : transparent. *Pour l'administrateur* : séparation claire des rôles, mais +1 image dans `offline-images`, `values-published.yaml`, `mca-build` et `day0 --reload`, et duplication de la base Linux/`mca-ci-step`/`git`. *Pour les applications* : aucun impact. *Coût et réversibilité* : un peu plus de câblage en L3b/L5 ; réversible.
-- **Si l'utilisateur ne décide pas** : application de **`19.1`** (une seule image CI unifiée, cohérente avec le principe de simplicité de la preuve de concept, règle n° 4).
-- **Recommandation** : **`19.1`** — sur une plateforme hors ligne qui charge ses archives `.tar` individuellement par image, créer une huitième image locale pour séparer `helm` et `mca-ci-step` des outils qualité ajoute de la complexité et du poids dupliqué sans aucun gain de temps d'exécution.
-- **Tâches bloquées / qui peuvent avancer** :
-  - **Bloquées jusqu'à décision** : `L3b` (Dockerfile et catalogue d'images), `L5` (références d'images dans les pipelines).
-  - **Indépendantes** : `L1a`, `L1b`, `L2`, `L3a`.
-- **Détails techniques pour l'agent** : voir `reviews.md` (revue du 2026-12-04, §1.1). Les deux workers IA (`mca-worker-repair` et `mca-worker-ui`) restent inchangés dans leur périmètre d'outils (`mca-ci-step` + `Biome`, sans `Trivy`/`Kubeconform`/`Helm`/Kustomize). Si `19.1` est retenue, `mca-ci-tools` passe sur la base choisie en Q18 (remplaçant `alpine:3.19.1` obsolète) et absorbe le rôle prévu pour `mca-quality-tools` dans `plan.md` et `supervision.md`.
+Les deux options sont réversibles et concernent uniquement l'image CI. Les bases Debian et Ubuntu des workers gardent leurs propres contraintes. Sans décision, le choix de la base du kit (L3b) reste en attente.
 
-#### Question 20 — Quel composant utiliser pour rendre les configurations Kustomize avant leur contrôle Kubernetes ?
+#### Question 19 — Livrer une image CI commune ou deux images spécialisées ?
 
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Les déploiements d'applications en préproduction et en production reposent sur des surcharges Kustomize (un socle commun + des adaptations par environnement). Pour que la chaîne CI puisse vérifier que les manifestes Kubernetes finaux sont valides avant leur déploiement par Argo CD, elle doit d'abord **assembler (rendre)** ces fichiers Kustomize en manifestes complets.
-  2. *Quel problème observe-t-on et dans quels cas précis arrivent-ils ?* **Problème A** : aujourd'hui, la validation CI se contente de lire les fichiers YAML bruts par expressions régulières, sans exécuter Kustomize. Le plan indiquait « embarquer `kustomize` ou `kubectl kustomize` », mais aucun outil de rendu Kustomize n'a été téléchargé, vérifié ni testé en L0. Il faut choisir le composant exact à intégrer et qualifier hors ligne.
-  3. *Quel problème veut-on résoudre ?* Disposer d'un moteur de rendu Kustomize léger, fiable hors ligne, fidèle à ce qu'Argo CD déploie réellement, et sans alourdir inutilement le dépôt Go ni les images de la plateforme.
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **20.1 (Recommandée) — Embarquer le binaire officiel `kustomize` (`v5.8.3`, Go, Apache-2.0, ~4,5 Mo)** : petit outil autonome en Go, très léger, identique à la commande que l'administrateur peut lancer en local, fidèle aux versions modernes utilisées par Argo CD, sans toucher aux dépendances du code Go de MCA.
-     - **20.2 — Intégrer Kustomize en bibliothèque Go directement dans le binaire MCA (`mca-ci-step`)** : aucun nouvel outil externe à télécharger ou épingler, tout s'exécute en mémoire. En contrepartie, alourdit fortement l'arbre de dépendances Go du projet et grossit l'exécutable `mca-ci-step`, y compris dans les deux images des workers IA qui n'utilisent jamais Kustomize.
-     - **20.3 — Embarquer le client `kubectl` complet (`kubectl kustomize`)** : outil bien connu, mais ~11 fois plus lourd (~50 Mo+ compressés) pour une seule sous-commande, avec une surface inutile en CI et une version de Kustomize embarquée plus ancienne.
-- **Situation actuelle** : `code/internal/cistep/checks.go:111-194` ne rend pas les overlays Kustomize (`code/gitops/apps-gitops/production/demo-app/kustomization.yaml`) ; `plan.md` §2.6 laisse le choix ouvert entre `kustomize` et `kubectl kustomize` sans qualification L0.
-- **Pourquoi c'est à l'utilisateur de décider** : choix d'un composant tiers supplémentaire dans l'image CI (binaire externe léger vs dépendance interne Go lourde vs `kubectl`).
-- **Options réalistes** :
-  - **20.1** — *Ce qui se passe* : ajout du binaire statique `kustomize v5.8.3` (`4,34 MiB` `arm64` / `4,83 MiB` `amd64`), épinglé par SHA-256 et qualifié en L0 bis sur `apps-gitops`. *Pour les développeurs* : contrôle fidèle au rendu réel déployé par Argo CD. *Pour l'administrateur* : +4,5 Mo seulement dans l'image CI, 100 % Go (conforme `6.1`), licence Apache-2.0, zéro impact sur `code/go.mod`. *Pour les applications* : détection fiable des erreurs d'overlay avant déploiement. *Coût et réversibilité* : très faible, totalement réversible.
-  - **20.2** — *Ce qui se passe* : import de `sigs.k8s.io/kustomize/api/krusty` dans `code/go.mod` et appel direct depuis `mca-ci-step`. *Pour les développeurs* : identique à l'usage. *Pour l'administrateur* : zéro binaire tiers supplémentaire à épingler, mais `go.mod` nettement alourdi, maintenance des versions Go/K8s plus fragile et binaire `mca-ci-step` grossi dans les 3 images (y compris les workers IA). *Pour les applications* : identique. *Coût et réversibilité* : effort moyen d'intégration et de mise à jour Go ; réversible.
-  - **20.3** — *Ce qui se passe* : ajout du binaire `kubectl` (~50+ Mo compressés) dans l'image CI. *Pour les développeurs* : identique, avec risque de léger décalage de version Kustomize face à Argo CD. *Pour l'administrateur* : +50 Mo inutiles par architecture et surface élargie sans besoin. *Pour les applications* : identique. *Coût et réversibilité* : mauvais ratio poids/valeur ; réversible.
-- **Si l'utilisateur ne décide pas** : application de **`20.1`** (binaire statique `kustomize v5.8.3`, le plus léger et le plus propre).
-- **Recommandation** : **`20.1`** — `kustomize v5.8.3` est un binaire Go statique Apache-2.0 de 4,5 Mo, fidèle à Argo CD et isolé de `code/go.mod`, sans aucun des inconvénients de `kubectl` (50+ Mo) ni de `krusty` (alourdissement de `go.mod` et des workers IA).
-- **Tâches bloquées / qui peuvent avancer** :
-  - **Bloquées jusqu'à décision** : qualification L0 bis du rendu `apps-gitops`, `L3b` et `L6`.
-  - **Indépendantes** : `L1a`, `L1b`, `L2`, `L3a`, `L4a`, `L4b`.
-- **Détails techniques pour l'agent** : voir `reviews.md` (revue du 2026-12-04, §1.2). Tailles vérifiées sur `kubernetes-sigs/kustomize` `v5.8.3` : `kustomize_v5.8.3_linux_arm64.tar.gz` = 4 550 157 octets, `kustomize_v5.8.3_linux_amd64.tar.gz` = 5 059 714 octets.
+Woodpecker lance une image pour vérifier le code et les déploiements. Les étapes GitOps appellent encore l'image CI existante alors que le plan place les nouveaux outils dans une autre. Le choix doit garantir que chacune trouve ses outils et déterminer combien d'images l'administrateur doit distribuer hors ligne.
 
-#### Question 21 — Quel jeu de schémas Kubernetes embarquer hors ligne pour `Kubeconform` ?
+- **19.1 (recommandée) — Une seule image `mca-ci-tools`.** Les développeurs et les applications gardent les mêmes contrôles. L'administrateur construit, archive et met à jour une seule image CI avec Opengrep, Biome et l'outillage GitOps. La réparation garde le sous-ensemble commun des outils de la porte applicative dans ses deux images.
+- **19.2 — Deux images avec affectation explicite des étapes.** Les contrôles simples utilisent une image plus petite, la qualité et GitOps utilisent l'image complète. Les applications gardent les mêmes verdicts. L'administrateur distribue une archive de plus et une partie de l'outillage est dupliquée. Cette séparation peut se justifier si l'image commune cause un coût réel sur les tâches simples.
 
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Pour contrôler en mode hors ligne strict que chaque manifeste Kubernetes d'infrastructure ou d'application respecte la syntaxe officielle de Kubernetes (sans faute de champ ni API obsolète), `Kubeconform` a besoin d'un dictionnaire local des schémas Kubernetes embarqué dans l'image CI.
-  2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
-     - **Problème A (test L0 incomplet)** : lors de l'essai L0, un seul schéma Kubernetes (`Service`) avait été téléchargé en plus des 3 extensions Argo CD / Gateway API. Or l'infrastructure et les applications réelles de MCA utilisent déjà plus de 15 types d'objets Kubernetes différents (`Deployment`, `ConfigMap`, `NetworkPolicy`, `CronJob`, `LimitRange`, rôles RBAC, etc.).
-     - **Problème B (compromis poids vs accueil de futures applications)** : en mode hors ligne strict, si une future application embarquée sur MCA déclare un type d'objet Kubernetes standard dont le schéma n'est pas présent dans l'image (par exemple un autoscaler ou un budget de disponibilité), la chaîne CI bloquera la PR tant que l'image MCA n'aura pas été reconstruite avec ce schéma.
-  3. *Quel problème veut-on résoudre ?* Choisir si l'image CI embarque dès le départ le catalogue complet des schémas standards de la version Kubernetes cible (~10 à 17 Mo compressés) ou seulement la liste minimale des objets déjà utilisés par MCA (< 1 Mo).
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **21.1 (Recommandée) — Embarquer le jeu complet des schémas standards Kubernetes (`v1.37.0-standalone-strict`, ~1 500 schémas, ~10–17 Mo compressés) plus les 3 schémas CRD** : tous les déploiements actuels de MCA et toute future application utilisant des objets Kubernetes standards passent immédiatement en validation stricte hors ligne sans jamais devoir reconstruire l'image MCA.
-     - **21.2 — Embarquer uniquement une liste fermée minimale des ~15 types d'objets actuellement utilisés par MCA plus les 3 schémas CRD (< 1 Mo)** : économise ~10–15 Mo dans l'image CI, mais oblige un mainteneur à ajouter le schéma manquant et reconstruire l'image CI dès qu'une future application introduit un nouveau type d'objet Kubernetes standard.
-- **Situation actuelle** : L0 n'a qualifié qu'un seul schéma core (`service-v1.json`) et 3 CRD ; `plan.md` §2.2 ne précise pas l'étendue exacte du paquet de schémas ni son mécanisme d'épinglage SHA-256.
-- **Pourquoi c'est à l'utilisateur de décider** : compromis entre autonomie d'exploitation de la plateforme pour de futures applications (produit remis à un administrateur, règle n° 4) et réduction de ~10–15 Mo de l'image CI.
-- **Options réalistes** :
-  - **21.1** — *Ce qui se passe* : archive figée (commit épinglé + SHA-256) du répertoire `v1.37.0-standalone-strict` de `yannh/kubernetes-json-schema` + 3 CRD (`Application`, `ApplicationSet`, `HTTPRoute`), qualifiée en L0 bis sur les vrais rendus `mca-root`, `mca-services` et `apps-gitops`. *Pour les développeurs* : zéro faux blocage hors ligne lors de l'ajout d'objets Kubernetes standards (`HPA`, `StatefulSet`, `PDB`, `Ingress`…). *Pour l'administrateur* : plateforme autonome sans maintenance d'image à chaque nouvelle application, pour ~10–17 Mo compressés dans l'image CI. *Pour les applications* : couverture Kubernetes complète en mode strict. *Coût et réversibilité* : très faible, réversible.
-  - **21.2** — *Ce qui se passe* : liste fermée des ~15 schémas core utilisés aujourd'hui + 3 CRD (< 1 Mo). *Pour les développeurs* : blocage dès qu'une PR introduit un objet Kubernetes standard non prévu. *Pour l'administrateur* : image plus légère d'environ 10–15 Mo, mais maintenance manuelle requise à chaque nouvel objet K8s. *Pour les applications* : contraint les manifestes applicatifs à la liste pré-autorisée. *Coût et réversibilité* : risque de friction en exploitation ; passage vers `21.1` trivial.
-- **Si l'utilisateur ne décide pas** : application de **`21.1`** (jeu complet `v1.37.0-standalone-strict` + 3 CRD, cohérent avec une plateforme livrée clé en main à un administrateur).
-- **Recommandation** : **`21.1`** — ~10–17 Mo compressés dans une seule image CI représentent moins de 0,3 % du kit hors ligne et évitent tout blocage artificiel lorsque l'administrateur embarque de nouvelles applications via GitOps.
-- **Tâches bloquées / qui peuvent avancer** :
-  - **Bloquées jusqu'à décision** : qualification L0 bis de `Kubeconform` sur les vrais rendus, `L3b` et `L6`.
-  - **Indépendantes** : `L1a`, `L1b`, `L2`, `L3a`, `L4a`, `L4b`.
-- **Détails techniques pour l'agent** : voir `reviews.md` (revue du 2026-12-04, §1.3). `yannh/kubernetes-json-schema` `v1.37.0-standalone-strict` pèse ~62 Mo décompressés (~1 500 JSON), ~10–17 Mo compressés ; épingler par commit Git exact + SHA-256 de l'archive préparée. En L0 bis, valider impérativement les vrais rendus `helm template` (`mca-root`, `mca-services`) et `kustomize build` (`apps-gitops`), ainsi que `trivy config` sur ces mêmes rendus (vérification sans faux positif sur `controller.yaml` `state-perms` et `renovate.yaml`).
+Les deux options sont réversibles. Aucun gain de démarrage n'a été démontré pour deux images sur le banc. Sans décision, l'organisation du kit et le câblage des pipelines (L3b et L5) restent ouverts.
 
-#### Question 22 — Accepter les outils dont une partie est versée au domaine public (`CC0-1.0`) ?
+#### Question 20 — Quel outil assemblera les déploiements Kustomize avant validation ?
 
-*Reformulée le 2026-12-05 : les anciennes options `22.3` (retour d'un moteur OCaml et de catalogues source-available) et `22.4` (refus du copyleft) sont tranchées par les décisions de l'utilisateur du 04/12 (aucun OCaml) et du 05/12 (copyleft accepté, source-available refusé, `business-rules.md`). La porte en deux temps des langages compilés devient la question 23. Il reste une seule décision : le domaine public.*
+La CI lit aujourd'hui des sources GitOps. Vérifier ce qu'Argo CD appliquera demande d'assembler d'abord les fichiers des différents environnements. Pour le développeur et son application, le besoin est un verdict fidèle au rendu réel. Pour l'administrateur, le choix porte sur le composant à maintenir hors ligne. [Documentation Kubernetes sur Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/).
 
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Certains outils livrés dans le kit MCA contiennent des morceaux dont l'auteur a renoncé à tout droit (« domaine public », texte `CC0-1.0`). Ces morceaux n'imposent aucune condition : ni attribution, ni obligation de publier le code. La règle de licences du projet accepte toute licence libre et refuse le « faux open source » ; elle laisse ce cas ouvert.
-  2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
-     - **Problème A** : `Foxguard`, le seul moteur libre écrit en Rust qui suit le chemin d'une donnée entre fichiers sur plusieurs langages (JS/TS, Python, Kotlin/Spring, Go, Java selon l'étude), dépend d'un composant `CC0-1.0`. Tant que le cas reste ouvert, cet outil ne peut même pas être essayé. *Ajout du 2026-12-05* : `Opengrep` embarque la même grammaire Clojure sous `CC0-1.0`. La question se pose donc aussi si `Opengrep` est admis (question 25).
-     - **Problème B** : l'organisme qui labellise les licences open source (OSI) n'a jamais approuvé `CC0-1.0`. La demande déposée en 2012 a été retirée parce que le texte écarte expressément toute licence de brevet. La Free Software Foundation et Debian le considèrent pourtant comme libre. Le seul risque est théorique : l'auteur pourrait faire valoir un brevet. Ce risque est nul en pratique pour un analyseur de code.
-  3. *Quel problème veut-on résoudre ?* Savoir si un composant `CC0-1.0` est accepté dans le kit, afin de garder ou d'écarter `Foxguard` comme candidat de repli pour la recherche de failles en JS/TS (si l'essai `Biome` échoue) et comme candidat Python et Kotlin en MCA-160 (il ne suit pas les données en Rust).
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **22.1 (Recommandée) — Accepter `CC0-1.0`** : la règle de licences précise que le domaine public est accepté ; `Foxguard` devient un candidat qualifiable. Il ne sera essayé que sur accord explicite (repli en cas d'échec de l'essai `Biome`, ou en MCA-160).
-     - **22.2 — Refuser `CC0-1.0`** : seules les licences approuvées par l'OSI sont acceptées ; `Foxguard` reste exclu, et `Opengrep` aussi tant qu'il compile la grammaire Clojure `CC0-1.0` (correction du 2026-12-05) ; les candidats Python se limitent à `Nyx` et `Joern`.
-- **Situation actuelle** : `business-rules.md`, ligne « Licences des outils intégrés à MCA », renvoie explicitement ce cas à la présente question.
-- **Pourquoi c'est à l'utilisateur de décider** : politique de licences du kit distribué (juridique, irréversible une fois le kit diffusé).
-- **Options réalistes** :
-  - **22.1** — *Ce qui se passe* : une phrase ajoutée à la règle de licences ; aucun outil ajouté par ce seul choix. *Pour les développeurs* : rien ne change tant qu'aucun essai n'est lancé. *Pour l'administrateur* : notice `CC0-1.0` conservée avec les autres notices du kit, aucune obligation. *Pour les applications* : ouvre la possibilité d'une recherche de failles entre fichiers. *Coût et réversibilité* : nul ; réversible tant que le kit n'est pas diffusé.
-  - **22.2** — *Ce qui se passe* : la règle précise « licence approuvée par l'OSI ». *Pour les développeurs* : rien ne change. *Pour l'administrateur* : critère de licence le plus simple à vérifier. *Pour les applications* : aucun moteur de suivi de flux entre fichiers hors Go à moyen terme. *Coût et réversibilité* : nul ; réversible.
-- **Si l'utilisateur ne décide pas** : `CC0-1.0` reste non tranché ; `Foxguard` n'est ni essayé ni proposé en repli.
-- **Recommandation** : **`22.1`**. Le critère énoncé par l'utilisateur (« vraiment pleine source et pas du faux open source avec plein de contraintes ») est rempli : le domaine public n'impose aucune contrainte. La réserve de l'OSI tient uniquement aux brevets, et ce risque est négligeable pour un outil d'analyse.
-- **Tâches bloquées / qui peuvent avancer** : ne bloque aucun lot de MCA-411. Seule conséquence : la question 17 peut proposer `Foxguard` en repli.
-- **Détails techniques pour l'agent** : `Foxguard` (`0sec-labs/0security` v0.48.0 / Cargo 0.14.3) dépend de `tree-sitter-clojure-orchard` (`CC0-1.0`), n'a pas de cible `musl` explicite et embarque `reqwest` (à verrouiller hors ligne) ; dépôt contenant un dossier `enterprise/` à exclure. `Opengrep` : sous-module `languages/lisp/tree-sitter/semgrep-clojure` (dépôt `opengrep/semgrep-clojure`), qui reprend `sogaiu/tree-sitter-clojure` avec son `COPYING.txt` `CC0-1.0` (`fyi/versions`, vérifié par l'API GitHub le 2026-12-05). Si `22.1` est retenue, compléter la ligne « Licences des outils intégrés à MCA » de `business-rules.md` et le tableau juridique de `docs/architecture/tech-choices/README.md` §4.
+- **20.1 (recommandée) — Le binaire officiel Kustomize.** Il rend les fichiers avec une version épinglée compatible avec celle d'Argo CD. Les développeurs reconnaissent la commande usuelle, l'administrateur livre un petit binaire Go et les applications obtiennent un contrôle du manifeste rendu sans ajout à `go.mod`.
+- **20.2 — La bibliothèque Go Kustomize dans MCA.** Même usage pour le développeur et l'application. L'administrateur ne distribue pas de second binaire, mais MCA porte et met à jour les dépendances de rendu dans son propre exécutable.
+- **20.3 — Le client complet `kubectl`.** Même parcours, à version de rendu compatible. L'administrateur transporte et maintient le client complet pour une seule fonction de rendu.
+
+Les trois choix sont réversibles. Sans décision, la validation des rendus Kustomize (L3b et L6) reste ouverte. Le binaire de rendu retenu et son fonctionnement hors ligne font partie du contrôle du kit en question 34.
+
+#### Question 21 — Quels schémas Kubernetes fournir au contrôle hors ligne ?
+
+Kubeconform valide les manifestes rendus à partir de schémas locaux. Le L0 a vérifié un seul type standard, Service, et trois types ajoutés par Argo CD et Gateway API. Une application qui emploie un objet standard absent d'un catalogue réduit peut voir sa fusion bloquée. Le choix fixe le coût de stockage et la maintenance nécessaire pour accueillir de nouveaux déploiements. [Schémas locaux et types personnalisés dans Kubeconform](https://github.com/yannh/kubeconform).
+
+- **21.1 (recommandée) — Catalogue standard complet de la version Kubernetes livrée, plus schémas des extensions utilisées.** Les développeurs peuvent employer les types standards de la version du cluster. L'administrateur épingle et livre le catalogue complet en mode strict avec les schémas des extensions, notamment `Application`, `ApplicationSet` et `HTTPRoute`. Les applications restent soumises à la disponibilité de schémas pour leurs propres extensions. Le surcoût estimé dans l'étude est de l'ordre d'une dizaine de mégaoctets compressés.
+- **21.2 — Liste limitée aux types utilisés par MCA, plus les mêmes extensions.** Le kit est plus léger. Quand une application introduit un autre objet standard, les développeurs attendent que l'administrateur complète et republie le catalogue.
+
+Les deux options sont réversibles. Sans décision, le contenu exact du kit et la validation hors ligne des rendus réels (L3b et L6) restent ouverts. Vérifier la version Kubernetes effectivement livrée et épingler l'archive et son empreinte avant la bascule.
+
+#### Question 22 — Autoriser les composants CC0 dans le kit livré ?
+
+L'utilisateur a admis Opengrep et a demandé d'expliquer CC0. La revue de complétude a identifié cette mention dans la grammaire Clojure transitive à la révision épinglée par Opengrep 2.1.0, même si MCA n'analyse aucun projet Clojure. Le texte CC0 prévoit une renonciation aux droits d'auteur et une autorisation de repli, avec une exclusion expresse des droits de brevet et de marque. L'autorisation du moteur et la règle de licence du kit demandent chacune une trace. [Texte CC0 §2 à §4](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en).
+
+- **22.1 (recommandée) — Confirmer CC0.** Les développeurs disposent de la cible Opengrep une fois intégrée et les applications gardent le périmètre des règles retenues. L'administrateur peut livrer cette dépendance avec le moteur, ses notices et la source correspondante au titre de sa propre licence. Les autres règles de licence continuent de s'appliquer aux catalogues et aux outils.
+- **22.2 — Écarter CC0.** L'administrateur ne livre pas le binaire examiné avec son composant CC0. Les développeurs et les applications gardent le contrôle actuel jusqu'à ce qu'une distribution conforme ou une autre solution soit arrêtée.
+
+Sans confirmation, le manuel laisse CC0 ouvert et la diffusion du binaire examiné reste en attente. La règle est réversible avant diffusion. Pour adapter la référence après décision, voir « Licences des outils intégrés à MCA » dans `docs/manuals/administrator/business-rules.md`. [Arborescence Opengrep au tag 2.1.0](https://github.com/opengrep/opengrep/tree/v2.1.0/languages/lisp/tree-sitter).
 
 #### Question 23 — Où vérifier le code des projets Java, Kotlin et Rust, dont les meilleurs outils doivent compiler le projet ?
 
@@ -659,6 +612,8 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 
 #### Question 24 — Quel outil pour chercher les failles de sécurité dans le code Java et Kotlin ?
 
+*Options antérieures pour MCA-160. Voir la question 33, dont l'option recommandée rendrait celle-ci sans objet.*
+
 - **Présentation fonctionnelle** :
   1. *De quoi parle-t-on fonctionnellement ?* Pour une application Java ou Kotlin (souvent Spring) inscrite en MCA-160, la plateforme doit repérer dans le code les failles classiques (requête SQL construite avec une donnée utilisateur, commande système, accès à un fichier choisi par l'utilisateur) et déclencher l'escalade prévue pour les failles graves.
   2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
@@ -682,33 +637,9 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 
 #### Question 25 — Lever l'exclusion d'OCaml pour un moteur standard de recherche de failles ?
 
-**Admis (`Opengrep`)** le 2026-12-05 ; la variante (`25.2`, `25.3` ou `25.4`) suit les questions 30 à 33.
+**Admis le 2026-12-05**, comme seule exception à l'exclusion d'OCaml. La décision est citée en §5.1 et dans `comments.md`. La variante **25.3** est recommandée après les revues du 5 décembre. La répartition concrète des contrôles entre Opengrep et les outils natifs se décide aux questions 30 à 33. La confirmation sur la dépendance CC0 relève de la question 22.
 
-*Question ouverte le 2026-12-05 à la demande de l'utilisateur. Elle remet en cause la décision du 2026-12-04 (« l'histoire du OCaml scelle le sujet : trop vieux, pas maintenable »). Un choix autre que `25.1` annule cette décision pour le seul moteur retenu.*
-
-- **Présentation fonctionnelle** :
-  1. *De quoi parle-t-on fonctionnellement ?* Quand une PR arrive, la plateforme cherche dans le code les failles graves (injection SQL, commande système, `eval`, chemin de fichier, injection HTML) pour déclencher l'escalade vers l'administrateur. L'agent IA rejoue la même recherche avant de pousser son correctif.
-  2. *Quels problèmes observe-t-on et dans quels cas précis arrivent-ils ?*
-     - **Problème A** : sans OCaml, chaque langage a sa solution partielle. En JS/TS, les plugins Biome restent à essayer et ne voient qu'un fichier. En Python, Ruff ne suit pas une donnée d'une ligne à l'autre. En Java et Kotlin, les outils doivent compiler le projet. En Rust et pour le suivi de flux en Python, seuls des candidats jeunes existent (`Nyx`, `Joern`, et `Foxguard` pour Python), d'après la vérification du 2026-12-05.
-     - **Problème B** : les deux standards libres qui combleraient ces manques sont écrits en OCaml. `Opengrep` couvre tous les langages, sur les sources et dans 2 Go. `Pysa` couvre Python seul, en profondeur.
-     - **Ce qui change par rapport au 04/12** : MCA n'aurait pas à modifier ni à compiler le moteur. Il utiliserait le binaire publié et n'écrirait que des règles en YAML. Le risque OCaml se réduit donc à la pérennité du projet amont, porté par un consortium de plusieurs éditeurs.
-  3. *Quel problème veut-on résoudre ?* Décider si une couverture de failles homogène sur les cinq langages vaut l'entrée d'un binaire écrit en OCaml dans le kit.
-  4. *Quelles sont, fonctionnellement, les réponses proposées ?*
-     - **25.1 — Maintenir l'exclusion d'OCaml** : la matrice reste celle du tableau case par case. Les angles morts de Python, Rust et Kotlin, et du JS/TS au-delà d'un fichier, sont documentés.
-     - **25.2 — Admettre `Opengrep` en recours** : il ne sert que sur les cases sans solution satisfaisante (Python, Rust, Java et Kotlin avant compilation), et en JS/TS seulement si l'essai Biome échoue. Biome reste le premier choix en JS/TS.
-     - **25.3 — Admettre `Opengrep` comme moteur unique de recherche de failles** sur les cinq langages, JS/TS compris. Biome garde la détection des bugs.
-     - **25.4 — Comme `25.3`, plus `Pysa` pour Python** : suivi entre fichiers dans les applications Django et Flask, au prix d'un environnement Python dans l'outillage.
-- **Situation actuelle** : `Opengrep` et `Pysa` sont exclus depuis le 04/12. L'essai d'`Opengrep` sur la démo (archivé dans `docs/architecture/options/sast-market-study.md` §6.1) reste le meilleur résultat mesuré à ce jour en JS/TS.
-- **Pourquoi c'est à l'utilisateur de décider** : il annulerait une décision de l'utilisateur ; périmètre de sécurité et pérennité du kit.
-- **Options réalistes** :
-  - **25.1** — *Ce qui se passe* : rien ne change. *Pour les développeurs* : outils natifs modernes, couverture inégale selon le langage. *Pour l'administrateur* : aucun binaire OCaml ; angles morts à connaître. *Pour les applications* : l'escalade des failles graves n'existe pleinement qu'en Go, et partiellement en JS/TS et Python. *Coût et réversibilité* : nul ; réversible.
-  - **25.2** — *Ce qui se passe* : un binaire `Opengrep` et un jeu de règles MCA par langage, utilisés seulement là où rien d'autre ne convient. *Pour les développeurs* : alertes de failles sur tous les langages. *Pour l'administrateur* : un binaire OCaml de plus (environ 400 Mio de mémoire par analyse) ; deux mécanismes en JS/TS si Biome réussit. *Pour les applications* : escalade possible partout, avec le suivi entre fonctions d'un fichier, et entre fichiers sur option. *Coût et réversibilité* : règles à écrire et à qualifier par langage en MCA-160 ; réversible.
-  - **25.3** — *Ce qui se passe* : un seul moteur et une seule façon d'écrire les règles pour tous les langages ; l'essai des plugins Biome devient inutile. *Pour les développeurs* : même comportement sur tous les projets. *Pour l'administrateur* : un seul outil de recherche de failles à suivre, mais écrit en OCaml. *Pour les applications* : meilleure couverture mesurée en JS/TS (5/5, aucun faux blocage, suivi entre fichiers). *Coût et réversibilité* : faible en JS/TS (règles déjà écrites et essayées) ; réversible.
-  - **25.4** — *Ce qui se passe* : `25.3` plus `Pysa` pour Python. *Pour les développeurs* : détection Python la plus profonde du marché libre. *Pour l'administrateur* : deux binaires OCaml, et Python à embarquer dans l'outillage. *Pour les applications* : failles Python suivies d'un fichier à l'autre. *Coût et réversibilité* : élevé (modèles de cadriciels à écrire, outillage lourd) ; réversible.
-- **Si l'utilisateur ne décide pas** : `25.1` s'applique, conformément à la décision du 04/12.
-- **Recommandation** : **`25.2`**, si tu acceptes de rouvrir le sujet. C'est la seule option qui ferme les angles morts de Python, Rust et Kotlin sans compilation ni mémoire supplémentaire de l'agent IA. Ta décision sur Biome en JS/TS reste intacte. `25.3` serait plus simple, mais elle abandonne la piste Biome que tu as voulu privilégier. `25.4` est disproportionnée pour une preuve de concept (règle n° 4). Si l'argument de pérennité d'OCaml reste décisif pour toi, `25.1` est cohérente : ses angles morts sont documentés.
-- **Tâches bloquées / qui peuvent avancer** : ne bloque pas MCA-411 si `25.1` ou `25.2` (Biome d'abord) ; `25.3` remplacerait l'essai des plugins Biome (lot dépendant de la question 16). Cadre la recherche de failles de MCA-160.
-- **Détails techniques pour l'agent** : `Opengrep 2.1.0` (binaires publiés sans Python, SHA-256 vérifiés en L0 bis ; signatures Cosign à vérifier) ; règles MCA et protocole dans `sast-market-study.md` §6.1 ; exigence *fail-closed* constatée (erreurs de schéma `InvalidRuleSchemaError`, code 4 avec résultats partiels : lire le code de sortie et les erreurs JSON) ; `--taint-intrafile` et `--enable-interfile` ; aucun catalogue `opengrep-rules` (`Commons Clause`) ni `semgrep-rules` (`SRL v1.0`) embarqué. `Pysa` : dépôt `facebook/Pysa`, installation `pip install pyre-check`.
+Les variantes antérieures portaient sur l'exclusion d'OCaml (25.1), Opengrep en recours derrière les greffons Biome (25.2) et l'ajout de Pysa (25.4). La branche 25.2 correspond à 30.2 et l'ajout de Pysa à 32.2. La version d'Opengrep éprouvée en L0 bis et les limites des règles sont documentées dans `docs/architecture/options/sast-market-study.md` §6.1.
 
 #### Question 26 — Prévoir l'usage de `CodeQL`, la référence du marché sous licence GitHub payante ?
 

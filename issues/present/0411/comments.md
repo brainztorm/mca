@@ -404,3 +404,9 @@ Question 25 consignée : `Opengrep` admis, exclusion d'OCaml levée pour ce seul
 Décision consignée en §5.1 de `design.md` : pas de campagne de mesure des outils retenus ; règles `Opengrep` écrites au besoin ; recours `29.1` et `32.1` rouverts seulement sur problème réel. Section des recouvrements refaite : inventaire complet de 19 lignes (outils en place, prévus ou écartés) ; 4 recouvrements restent à arbitrer (questions 30 à 33, recommandations sans essai), les autres sont tranchés ou déduits (dont `Error Prone` sécurité, `gosec` intégré à `golangci-lint`, `noSecrets`, `Trivy config`). Question 34 ouverte au titre de la règle n° 3 : la décision contredit en partie le lot L0 de MCA-411 (case de `issue.md`, liste `trivy config` qualifiée de `14.1`). Mention « mesure par langage » marquée abandonnée. Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 14:37 — Codex (GPT-6.2)
+
+À la demande de l'utilisateur, reprise des arbitrages de MCA-411 dans `design.md` à partir des trois nouvelles sections de `reviews.md`. La matrice des six langages distingue la démo JS/TS des cibles de MCA-160. Les questions 18 à 22 et 30 à 34 présentent les décisions qui restent à prendre, dont la portée du blocage sur `eval` et le déplacement proposé de la vérification Trivy de L0 à l'intégration. Aucun nouvel accord n'est déduit de cette reprise. Les preuves existantes de L0 et L0 bis sont citées. Aucun essai de détection ni intervention sur le cluster pendant cette reprise.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
