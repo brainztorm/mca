@@ -460,3 +460,17 @@ Alignement complet de `plan.md`, `supervision.md` et `issue.md` sur l'ensemble d
 Changements majeurs intégrés au plan d'exécution : suppression complète de `Bearer` au profit de `Biome 2.6.10` (`correctness` + `noGlobalEval` bloquant en `security_critical` `31.4`, 5 règles `security` sûres informatives, `noSecrets` exclue, greffons retirés `30.1`) et `Opengrep 2.1.0` (`25.3`, `22.1` `CC0-1.0`, 4 règles JS/TS sans doublon `eval`) ; unification sur l'unique image CI `local/mca-ci-tools` sur Alpine maintenue épinglée (`18.1`, `19.1`, suppression d'une seconde image `mca-quality-tools`) avec `kustomize` officiel (`20.1`) et catalogue complet des schémas Kubernetes + 3 CRD (`21.1`) ; sous-ensemble code identique dans les deux workers IA avec vérification RAM (`2 Gi` / `3 Gi`) ; lot L0 réduit aux seules nouveautés du kit sans campagne comparative et validation de la liste critique `trivy config` (sans `--offline-scan`, lecture JSON) sur les vrais rendus au câblage L6 (`34.4`). Aucune implémentation de code engagée (attente de validation explicite du plan).
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 16:24 — utilisateur
+
+> " conversion des 3 CRD en Go," ... Ça sert à quoi ça ? pourquoi on a ça ?
+> 35. 1
+> 36. Pas assez d'informations, refait un arbitrage dans les règles de l'art (et dans les règles de ce projet surtout).
+> 37. 1
+> 38. 2
+
+## 2026-12-05 16:28 — Antigravity (Gemini)
+
+Arbitrages `35.1`, `37.1` et `38.2` actés dans `design.md` (§5.1 et section dédiée aux revues d'exécutabilité) : mise à jour d'`infra-gitops` sur banc existant via PR + `infra-check` + fusion API et réversion par PR (`35.1`), blocage `Kubeconform`/`trivy config` maintenu sur les PR GitOps (`37.1`), et ajout d'un lot dédié sur `miniserver` pour obtenir la preuve `amd64` native avant clôture de MCA-411 (`38.2`). Question 36 réécrite intégralement dans `design.md` selon toutes les rubriques du skill `user-arbitration` (présentation fonctionnelle en 4 volets sans jargon technique, situation actuelle, 3 options réalistes `36.1`/`36.2`/`36.3` avec effets par public, coût et réversibilité, effet sans réponse, recommandation `36.1`, tâches bloquées/indépendantes et détails techniques pour l'agent). Aucune modification de `plan.md`, `supervision.md`, `issue.md` ni du code avant la décision sur la question 36.
+
+`GOMODCACHE=/Users/fire/code/projects/me/MCA/.local/go-cache GOPROXY=off go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
