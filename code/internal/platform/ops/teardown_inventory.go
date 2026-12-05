@@ -1,17 +1,22 @@
 package ops
 
 import (
+	"context"
 	"fmt"
 	"io"
-	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/brainztorm/mca/code/internal/platform/drivers"
 )
 
-func reportTeardownCluster(cfg *FolderConfig, drv drivers.Driver, stdout io.Writer) int {
-	mac, ok := drv.(*drivers.MacKiacDriver)
+type macClusterInventory interface {
+	drivers.Driver
+	AllNodes() ([]string, error)
+}
+
+func (o operation) reportTeardownCluster(cfg *FolderConfig, drv drivers.Driver, stdout io.Writer) int {
+	mac, ok := drv.(macClusterInventory)
 	if !ok {
 		if exists, err := drv.ClusterExists(); err == nil && exists {
 			_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' (%s) et toutes ses données\n", cfg.ClusterName, drv.Name())
@@ -21,10 +26,10 @@ func reportTeardownCluster(cfg *FolderConfig, drv drivers.Driver, stdout io.Writ
 	}
 
 	count := 0
-	if teardownMacClusterPresent(mac, stdout) {
+	if o.teardownMacClusterPresent(cfg.ClusterName, mac, stdout) {
 		count++
 	}
-	list := runExec(10*time.Second, nil, nil, "kubectl", "config", "get-contexts", "-o", "name")
+	list := o.capture(context.Background(), 10*time.Second, nil, nil, "kubectl", "config", "get-contexts", "-o", "name")
 	if list.Err == nil {
 		var matches []string
 		for _, name := range strings.Fields(list.Stdout) {
@@ -40,28 +45,28 @@ func reportTeardownCluster(cfg *FolderConfig, drv drivers.Driver, stdout io.Writ
 	return count
 }
 
-func teardownMacClusterPresent(mac *drivers.MacKiacDriver, stdout io.Writer) bool {
-	_, containerErr := exec.LookPath("container")
-	if containerErr == nil && runExec(10*time.Second, nil, nil, "container", "system", "status").Err != nil {
-		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' s'il existe : le moteur container est arrêté, la désinstallation le démarrera pour le chercher\n", mac.ClusterName)
+func (o operation) teardownMacClusterPresent(clusterName string, mac macClusterInventory, stdout io.Writer) bool {
+	_, containerErr := o.lookPath("container")
+	if containerErr == nil && o.capture(context.Background(), 10*time.Second, nil, nil, "container", "system", "status").Err != nil {
+		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' s'il existe : le moteur container est arrêté, la désinstallation le démarrera pour le chercher\n", clusterName)
 		return true
 	}
-	if _, err := exec.LookPath("kiac"); err != nil {
+	if _, err := o.lookPath("kiac"); err != nil {
 		if containerErr != nil {
 			_, _ = fmt.Fprintln(stdout, "  (container absent : aucune machine virtuelle à enlever)")
 		} else if nodes, err := mac.AllNodes(); err == nil && len(nodes) > 0 {
-			_, _ = fmt.Fprintf(stdout, "  - les machines virtuelles du cluster '%s' (kiac est absent, container les enlève) : %s\n", mac.ClusterName, strings.Join(nodes, ", "))
+			_, _ = fmt.Fprintf(stdout, "  - les machines virtuelles du cluster '%s' (kiac est absent, container les enlève) : %s\n", clusterName, strings.Join(nodes, ", "))
 			return true
 		}
 		return false
 	}
 	exists, err := mac.ClusterExists()
 	if err != nil {
-		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' s'il existe : kiac ne répond pas, la désinstallation s'arrêtera sans rien supprimer\n", mac.ClusterName)
+		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' s'il existe : kiac ne répond pas, la désinstallation s'arrêtera sans rien supprimer\n", clusterName)
 		return true
 	}
 	if exists {
-		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' (kiac) et toutes ses données\n", mac.ClusterName)
+		_, _ = fmt.Fprintf(stdout, "  - le cluster '%s' (kiac) et toutes ses données\n", clusterName)
 	}
 	return exists
 }

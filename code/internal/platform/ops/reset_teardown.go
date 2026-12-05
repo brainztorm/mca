@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -63,11 +62,9 @@ func runDay0Step(cfg *FolderConfig, args []string, stdin io.Reader, stdout, stde
 	if day0Script := strings.TrimSpace(os.Getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
 		return runExecStream(timeout, []string{"CLUSTER_NAME=" + cfg.ClusterName}, stdin, stdout, stderr, day0Script, args...)
 	}
-	prev := os.Getenv("CLUSTER_NAME")
-	_ = os.Setenv("CLUSTER_NAME", cfg.ClusterName)
-	rc := RunDay0(args, stdin, stdout, stderr)
-	restoreEnv("CLUSTER_NAME", prev)
-	return rc
+	env := day0.CurrentEnvMap()
+	env["CLUSTER_NAME"] = cfg.ClusterName
+	return (operation{}).runDay0(args, env, stdin, stdout, stderr)
 }
 
 // RunReset porte `mca-platform reset` (C-122).
@@ -140,13 +137,7 @@ func RunReset(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				return rc
 			}
 		} else {
-			prevCD := os.Getenv("CONFIRM_DESTROY")
-			prevSR := os.Getenv("MCA_TEARDOWN_SANS_RESTE")
-			_ = os.Setenv("CONFIRM_DESTROY", cfg.ClusterName)
-			_ = os.Setenv("MCA_TEARDOWN_SANS_RESTE", "1")
-			rc := RunTeardown(nil, stdin, stdout, stderr)
-			restoreEnv("CONFIRM_DESTROY", prevCD)
-			restoreEnv("MCA_TEARDOWN_SANS_RESTE", prevSR)
+			rc := (operation{}).runTeardown(nil, cfg.ClusterName, true, stdin, stdout, stderr)
 			if rc != 0 {
 				return rc
 			}
@@ -178,22 +169,14 @@ func RunReset(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 }
 
-func restoreEnv(key, prev string) {
-	if prev == "" {
-		_ = os.Unsetenv(key)
-	} else {
-		_ = os.Setenv(key, prev)
-	}
-}
-
 type mcaOwnedFile struct {
 	Kind  string // "mdp" ou "cle"
 	Label string
 	Path  string
 }
 
-func listMCAOwnedFiles(cfg *FolderConfig) []mcaOwnedFile {
-	if os.Getenv("MCA_TEARDOWN_SANS_RESTE") == "1" {
+func (o operation) listMCAOwnedFiles(cfg *FolderConfig, sansReste bool) []mcaOwnedFile {
+	if sansReste {
 		return nil
 	}
 	var out []mcaOwnedFile
@@ -203,7 +186,7 @@ func listMCAOwnedFiles(cfg *FolderConfig) []mcaOwnedFile {
 	}
 	keyPath := cfg.KeyFile
 	if keyPath == "" {
-		keyPath = EnvValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(os.Getenv("HOME"), ".omlx", "api_key"))
+		keyPath = o.envValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(o.getenv("HOME"), ".omlx", "api_key"))
 	}
 	if keyPath != "" {
 		if st, err := os.Lstat(keyPath); err == nil && !st.IsDir() {
@@ -263,13 +246,21 @@ func cleanupClusterArtifacts(cfg *FolderConfig, stdin io.Reader, stdout, stderr 
 
 // RunDay0 choisit le mode après analyse des options globales, y compris --root.
 func RunDay0(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).runDay0(args, day0.CurrentEnvMap(), stdin, stdout, stderr)
+}
+
+func (o operation) runDay0(args []string, env map[string]string, stdin io.Reader, stdout, stderr io.Writer) int {
 	opts, err := day0.ParseArgs(args)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	if (opts.Mode != day0.ModeDestroy && opts.Mode != day0.ModeAdopt) || os.Getenv("MCA_SOURCE_ONLY") == "1" {
-		return day0.RunOptions(context.Background(), opts, day0.CurrentEnvMap(), &day0.ExecRunner{}, stdin, stdout, stderr)
+	if (opts.Mode != day0.ModeDestroy && opts.Mode != day0.ModeAdopt) || env["MCA_SOURCE_ONLY"] == "1" {
+		commandEnv := make([]string, 0, len(env))
+		for key, value := range env {
+			commandEnv = append(commandEnv, key+"="+value)
+		}
+		return day0.RunOptions(context.Background(), opts, env, &day0.ExecRunner{Env: commandEnv}, stdin, stdout, stderr)
 	}
 	platform := ""
 	if opts.PlatformExplicit {
@@ -278,7 +269,11 @@ func RunDay0(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			platform = drivers.PlatformMacKiac
 		}
 	}
-	cfg, err := LoadPlatformFolder(opts.RootDir)
+	root := opts.RootDir
+	if root == "" {
+		root = o.projectRoot()
+	}
+	cfg, err := o.loadFolder(root)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
@@ -291,7 +286,7 @@ func RunDay0(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stdout, "  ✔ Plateforme « %s » rattachée au dossier %s.\n", cfg.ClusterName, cfg.PlatformDir)
 		return 0
 	}
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
 	drv, err := makeDriver(platform, cfg)
@@ -301,7 +296,7 @@ func RunDay0(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintln(stdout, "\n=== Destruction du cluster et remise à l'état originel ===")
 	_, _ = fmt.Fprintf(stdout, "⚠  Le cluster '%s' va être SUPPRIMÉ avec toutes ses données : dépôts Forgejo, PR, issues, historique des pipelines, analyses SonarQube, productions. Sauvegarde conseillée avant : mca-platform dump\n", cfg.ClusterName)
-	ans := os.Getenv("CONFIRM_DESTROY")
+	ans := env["CONFIRM_DESTROY"]
 	if ans == "" {
 		var hasTTY bool
 		ans, hasTTY = readConfirmation(stdin, stderr, fmt.Sprintf("Pour confirmer, tapez le nom du cluster (%s) : ", cfg.ClusterName))
@@ -324,6 +319,14 @@ func RunDay0(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 // RunTeardown porte `mca-platform teardown` (C-122).
 func RunTeardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).teardown(args, stdin, stdout, stderr)
+}
+
+func (o operation) teardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return o.runTeardown(args, o.getenv("CONFIRM_DESTROY"), o.getenv("MCA_TEARDOWN_SANS_RESTE") == "1", stdin, stdout, stderr)
+}
+
+func (o operation) runTeardown(args []string, confirmation string, sansReste bool, stdin io.Reader, stdout, stderr io.Writer) int {
 	platform, rest, err := parsePlatformFlag(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -351,27 +354,26 @@ func RunTeardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+	cfg, err := o.loadFolder(o.projectRoot())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	drv, err := makeDriver(platform, cfg)
+	drv, err := o.makeDriver(platform, cfg)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 2
 	}
-	hostsPath, isPrivHosts := resolveHostsFile(cfg)
-	ownedFiles := listMCAOwnedFiles(cfg)
-	sansReste := os.Getenv("MCA_TEARDOWN_SANS_RESTE") == "1"
+	hostsPath, isPrivHosts := o.resolveHostsFile(cfg)
+	ownedFiles := o.listMCAOwnedFiles(cfg, sansReste)
 
 	if checkOnly {
-		if _, rc := OwnerCheck(cfg, "read", stderr); rc != 0 {
+		if _, rc := o.ownerCheck(cfg, "read", stderr); rc != 0 {
 			return rc
 		}
 		_, _ = fmt.Fprintln(stdout, "Désinstallation, essai à blanc : rien n'est modifié.")
 		_, _ = fmt.Fprintln(stdout, "Serait enlevé :")
-		count := reportTeardownCluster(cfg, drv, stdout)
+		count := o.reportTeardownCluster(cfg, drv, stdout)
 		for _, d := range []string{
 			filepath.Join(".local", "navigateurs", cfg.ClusterName+"-ui"),
 			filepath.Join(".local", "ui-playwright"),
@@ -409,7 +411,7 @@ func RunTeardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintln(stdout, "  Rien à enlever : aucun cluster, aucun contexte, aucun jeton, aucune ligne MCA.")
 		}
 		_, _ = fmt.Fprintln(stdout)
-		reportTeardownKept(cfg, drv.Name(), stdout)
+		o.reportTeardownKept(cfg, drv.Name(), stdout)
 		return 0
 	}
 
@@ -443,7 +445,7 @@ func RunTeardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stdout, "   Un fichier sauvegardé contient des secrets : rangez-le avec soin.")
 	}
 
-	ans := os.Getenv("CONFIRM_DESTROY")
+	ans := confirmation
 	if ans == "" {
 		var hasTTY bool
 		ans, hasTTY = readConfirmation(stdin, stdout, fmt.Sprintf("   Pour confirmer, tapez le nom du cluster (%s) : ", cfg.ClusterName))
@@ -457,21 +459,21 @@ func RunTeardown(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
 
 	executeBody := func() int {
-		return runTeardownBody(cfg, drv, ownedFiles, hostsPath, purgeImages, sansReste, stdin, stdout, stderr)
+		return o.runTeardownBody(cfg, drv, ownedFiles, hostsPath, purgeImages, sansReste, stdin, stdout, stderr)
 	}
 
 	return executeBody()
 }
 
-func runTeardownBody(cfg *FolderConfig, drv drivers.Driver, ownedFiles []mcaOwnedFile, hostsPath string, purgeImages, sansReste bool, stdin io.Reader, stdout, stderr io.Writer) int {
+func (o operation) runTeardownBody(cfg *FolderConfig, drv drivers.Driver, ownedFiles []mcaOwnedFile, hostsPath string, purgeImages, sansReste bool, stdin io.Reader, stdout, stderr io.Writer) int {
 	// 1. Destruction du cluster (jamais d'effacement des fichiers MCA si cette étape échoue).
-	if day0Script := strings.TrimSpace(os.Getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
-		rc := runExecStream(15*time.Minute, []string{
+	if day0Script := strings.TrimSpace(o.getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
+		rc := o.stream(15*time.Minute, []string{
 			"CONFIRM_DESTROY=" + cfg.ClusterName,
 			"CLUSTER_NAME=" + cfg.ClusterName,
 		}, stdin, stdout, stderr, day0Script, "--destroy")
@@ -508,19 +510,19 @@ func runTeardownBody(cfg *FolderConfig, drv drivers.Driver, ownedFiles []mcaOwne
 		imgs := readMCAImagesList(cfg.PlatformDir)
 		deleted := 0
 		if drv.Name() == drivers.PlatformMacKiac {
-			if _, err := exec.LookPath("container"); err == nil {
+			if _, err := o.lookPath("container"); err == nil {
 				_, _ = fmt.Fprintln(stdout, "Suppression des images de MCA du moteur container (liste .local/offline-images/images.txt ; vos autres images sont gardées)...")
 				for _, img := range imgs {
-					if res := runExec(30*time.Second, nil, nil, "container", "image", "delete", img); res.Err == nil {
+					if res := o.capture(context.Background(), 30*time.Second, nil, nil, "container", "image", "delete", img); res.Err == nil {
 						deleted++
 					}
 				}
 				_, _ = fmt.Fprintf(stdout, "  %d image(s) de MCA supprimée(s).\n", deleted)
-				runExecStream(30*time.Second, nil, nil, stdout, stderr, "container", "system", "df")
+				o.stream(30*time.Second, nil, nil, stdout, stderr, "container", "system", "df")
 			}
-		} else if _, err := exec.LookPath("k3s"); err == nil {
+		} else if _, err := o.lookPath("k3s"); err == nil {
 			for _, img := range imgs {
-				if res := runExec(30*time.Second, nil, nil, "k3s", "ctr", "images", "rm", img); res.Err == nil {
+				if res := o.capture(context.Background(), 30*time.Second, nil, nil, "k3s", "ctr", "images", "rm", img); res.Err == nil {
 					deleted++
 				}
 			}
@@ -539,7 +541,7 @@ func runTeardownBody(cfg *FolderConfig, drv drivers.Driver, ownedFiles []mcaOwne
 		_, _ = fmt.Fprintln(stdout, "⚠ Désinstallation terminée, SAUF les fichiers signalés plus haut.")
 	}
 	if !sansReste && drv.Name() == drivers.PlatformMacKiac {
-		reportTeardownKept(cfg, drv.Name(), stdout)
+		o.reportTeardownKept(cfg, drv.Name(), stdout)
 	}
 	return rc
 }

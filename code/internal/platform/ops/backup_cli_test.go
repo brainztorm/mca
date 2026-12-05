@@ -2,16 +2,18 @@ package ops
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func TestBackupHelp(t *testing.T) {
-	t.Setenv("MCA_PLATFORM_DIR", t.TempDir())
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		run  func([]string, io.Reader, io.Writer, io.Writer) int
@@ -35,16 +37,18 @@ func TestBackupHelp(t *testing.T) {
 }
 
 func TestDumpRefusedBeforeCreatingBackupDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("MCA_PLATEFORME_ASSUREE", "")
-	stub := filepath.Join(root, "refuse")
-	if err := os.WriteFile(stub, []byte("#!/bin/sh\nexit 2\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MCA_PLATEFORME_SCRIPT", stub)
+	script := filepath.Join(root, "refuse")
+	c := operation{commands: commands{runner: commandRunnerFunc(func(_ context.Context, call Command) error {
+		name, args := call.Name, call.Args
+		if name != script || !slices.Equal(args, []string{"ensure-started", "sauvegarde de Forgejo"}) {
+			t.Fatalf("unexpected command: %s %q", name, args)
+		}
+		return commandFailure(2)
+	})}}
 	for _, args := range [][]string{nil, {"first.zip", "--unused"}} {
-		if rc := RunDump(args, nil, io.Discard, io.Discard); rc != 2 {
+		if rc := c.dump(root, false, script, args, nil, io.Discard, io.Discard); rc != 2 {
 			t.Errorf("args %v: expected refusal from platform, got %d", args, rc)
 		}
 	}

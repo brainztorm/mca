@@ -12,6 +12,7 @@ import (
 )
 
 func TestC119_StartVerdictRequiresReadinessAndHostsProof(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, gateway, hosts, want string
 		missingHosts               bool
@@ -23,27 +24,24 @@ func TestC119_StartVerdictRequiresReadinessAndHostsProof(t *testing.T) {
 		{name: "private hosts out of date", gateway: "192.0.2.1", hosts: "192.0.2.2 forgejo.mca.local\n", want: "/etc/hosts en retard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			stubBin := filepath.Join(root, "bin")
-			if err := os.Mkdir(stubBin, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			commands := map[string]string{
-				"curl": "printf '200\\n'",
-				"kubectl": `case "$*" in
-  *'get nodes --no-headers'*) printf 'test-node Ready\n' ;;
-  *'InternalIP'*) printf '192.0.2.8' ;;
-  *'get svc traefik'*|*'get service traefik'*) printf '%s' "$MCA_TEST_GATEWAY" ;;
-  *'/healthz'*) printf '{"paused":false}' ;;
-esac`,
-			}
-			for bin, cmd := range commands {
-				if err := os.WriteFile(filepath.Join(stubBin, bin), []byte("#!/bin/sh\n"+cmd+"\n"), 0o700); err != nil {
-					t.Fatal(err)
+			t.Parallel()
+			f := newPlatformFixture(t, true)
+			root := f.root
+			f.tools["curl"] = commandOutput("200")
+			f.tools["kubectl"] = func(call Command) error {
+				args := strings.Join(call.Args, " ")
+				switch {
+				case strings.Contains(args, "get nodes --no-headers"):
+					return commandOutput("test-node Ready")(call)
+				case strings.Contains(args, "InternalIP"):
+					return commandOutput("192.0.2.8")(call)
+				case strings.Contains(args, "get svc traefik"), strings.Contains(args, "get service traefik"):
+					return commandOutput(tc.gateway)(call)
+				case strings.Contains(args, "/healthz"):
+					return commandOutput(`{"paused":false}`)(call)
 				}
+				return nil
 			}
-			t.Setenv("PATH", stubBin)
-			t.Setenv("MCA_TEST_GATEWAY", tc.gateway)
 			if err := os.Mkdir(filepath.Join(root, ".local"), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +57,7 @@ esac`,
 				drv = drivers.NewLinuxK3sDriver(drivers.Options{KubeContext: cfg.KubeContext})
 			}
 			var out bytes.Buffer
-			if rc := goNoGoCheck(drv, cfg, "production", nil, &out, &out); rc != 1 || !strings.Contains(out.String(), tc.want) {
+			if rc := f.goNoGoCheck(drv, cfg, "production", nil, &out, &out); rc != 1 || !strings.Contains(out.String(), tc.want) {
 				t.Fatalf("want NO-GO mentioning %q, got rc=%d and stdout=%s", tc.want, rc, out.String())
 			}
 		})
@@ -67,6 +65,7 @@ esac`,
 }
 
 func TestC119_StartWithStalePublicHostsUsesStdinTTY(t *testing.T) {
+	t.Parallel()
 	hosts := filepath.Join(t.TempDir(), "hosts")
 	if err := os.WriteFile(hosts, []byte("192.0.2.2 forgejo.mca.local\n"), 0o600); err != nil {
 		t.Fatal(err)

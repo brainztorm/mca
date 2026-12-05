@@ -32,11 +32,11 @@ func (s *setupTable) block(msg string) {
 	_, _ = fmt.Fprintln(s.out, "  ✖ bloquant :", msg)
 	s.blockers = append(s.blockers, msg)
 }
-func setupKeyPath(cfg *FolderConfig) string {
+func (s operation) setupKeyPath(cfg *FolderConfig) string {
 	if cfg.KeyFile != "" {
 		return cfg.KeyFile
 	}
-	return EnvValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(os.Getenv("HOME"), ".omlx", "api_key"))
+	return s.envValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(s.getenv("HOME"), ".omlx", "api_key"))
 }
 
 type setupOMLXState struct {
@@ -50,7 +50,7 @@ type setupOMLXState struct {
 	expectedPort                                        int
 }
 
-func resolveOMLXModelDir(base string, dirs []string, dir string) string {
+func (s operation) resolveOMLXModelDir(base string, dirs []string, dir string) string {
 	path := strings.TrimSpace(dir)
 	if len(dirs) > 0 && strings.TrimSpace(dirs[0]) != "" {
 		path = strings.TrimSpace(dirs[0])
@@ -59,35 +59,35 @@ func resolveOMLXModelDir(base string, dirs []string, dir string) string {
 	case path == "":
 		return filepath.Join(base, "models")
 	case path == "~":
-		return os.Getenv("HOME")
+		return s.getenv("HOME")
 	case strings.HasPrefix(path, "~/"):
-		return filepath.Join(os.Getenv("HOME"), strings.TrimPrefix(path, "~/"))
+		return filepath.Join(s.getenv("HOME"), strings.TrimPrefix(path, "~/"))
 	default:
 		return path
 	}
 }
 
-func inspectSetupOMLX(cfg *FolderConfig) setupOMLXState {
+func (runtime operation) inspectSetupOMLX(cfg *FolderConfig) setupOMLXState {
 	root := cfg.PlatformDir
-	endpoint, host := setupOMLXEndpoint(root)
+	endpoint, host := runtime.setupOMLXEndpoint(root)
 	expectedPort := 8000
 	if u, err := url.Parse(endpoint); err == nil && u.Port() != "" {
 		if p, err := strconv.Atoi(u.Port()); err == nil && p > 0 {
 			expectedPort = p
 		}
 	}
-	dir := filepath.Join(EnvValue(root, "MCA_APPLICATIONS_DIR", "/Applications"), "oMLX.app")
+	dir := filepath.Join(runtime.envValue(root, "MCA_APPLICATIONS_DIR", "/Applications"), "oMLX.app")
 	app, err := os.Stat(dir)
-	base := modelBasePath(root)
+	base := runtime.modelBasePath(root)
 	s := setupOMLXState{
 		app:          err == nil && app.IsDir(),
-		responds:     setupOMLXResponds(endpoint),
-		keyPath:      setupKeyPath(cfg),
+		responds:     runtime.setupOMLXResponds(endpoint),
+		keyPath:      runtime.setupKeyPath(cfg),
 		modelDir:     filepath.Join(base, "models"),
 		expectedPort: expectedPort,
 	}
 	if s.app {
-		s.version = setupCommandOutput("plutil", "-extract", "CFBundleShortVersionString", "raw", filepath.Join(dir, "Contents", "Info.plist"))
+		s.version = runtime.setupCommandOutput("plutil", "-extract", "CFBundleShortVersionString", "raw", filepath.Join(dir, "Contents", "Info.plist"))
 	}
 	var doc omlxSettingsDoc
 	if raw, err := os.ReadFile(filepath.Join(base, "settings.json")); err == nil {
@@ -98,7 +98,7 @@ func inspectSetupOMLX(cfg *FolderConfig) setupOMLXState {
 			s.hasSettingsKey = stripKeyNewlines(doc.Auth.APIKey) != ""
 			s.host = doc.Server.Host
 			s.port = doc.Server.Port
-			s.modelDir = resolveOMLXModelDir(base, doc.Model.ModelDirs, doc.Model.ModelDir)
+			s.modelDir = runtime.resolveOMLXModelDir(base, doc.Model.ModelDirs, doc.Model.ModelDir)
 			if s.host == "" {
 				s.host = "127.0.0.1"
 			}
@@ -114,9 +114,9 @@ func inspectSetupOMLX(cfg *FolderConfig) setupOMLXState {
 		}
 	}
 	if s.responds {
-		s.unprotected = setupUnknownKeyStatus(endpoint+"/v1/models") == "200"
-		_, s.keyAccepted = setupMCAKeyAccepted(cfg, endpoint)
-		s.served = setupServesModel(cfg, endpoint)
+		s.unprotected = runtime.setupUnknownKeyStatus(endpoint+"/v1/models") == "200"
+		_, s.keyAccepted = runtime.setupMCAKeyAccepted(cfg, endpoint)
+		s.served = runtime.setupServesModel(cfg, endpoint)
 	}
 	_, err = os.Stat(filepath.Join(root, ".local/state/omlx-preflight-ok"))
 	s.marked = err == nil
@@ -218,27 +218,27 @@ func writeSetupOMLXDetails(out io.Writer, s setupOMLXState, modelBytes int64) {
 	}
 }
 
-func (s *setupTable) mac(cfg *FolderConfig, installed bool, downloads setupDownloads, downloadErr error) {
+func (s *setupTable) mac(runtime operation, cfg *FolderConfig, installed bool, downloads setupDownloads, downloadErr error) {
 	root := cfg.PlatformDir
-	s.step("1/13 Homebrew", brewExecutable() != "", "setup (installeur officiel de Homebrew, mot de passe du Mac)")
-	actions := inspectSetupTools(root).actions(root)
+	s.step("1/13 Homebrew", runtime.brewPath() != "", "setup (installeur officiel de Homebrew, mot de passe du Mac)")
+	actions := runtime.inspectSetupTools(root).actions(runtime, root)
 	s.step("2/13 Outils (config/Brewfile)", len(actions) == 0, strings.Join(actions, " ; "))
-	engine := inspectSetupEngine()
+	engine := runtime.inspectSetupEngine()
 	actions = engine.actions()
 	s.step("3/13 Moteur container", len(actions) == 0, strings.Join(actions, " ; "))
-	s.step("4/13 Console", setupConsoleReady(), "go -C code run ./cmd/mca-build (puis mca-console --verify)")
+	s.step("4/13 Console", runtime.setupConsoleReady(), "go -C code run ./cmd/mca-build (puis mca-console --verify)")
 	if downloadErr != nil {
 		s.block(downloadErr.Error())
 	}
 	s.step("5/13 Téléchargements (config/downloads.txt)", downloadErr == nil && len(downloads.missing) == 0, fmt.Sprintf("setup télécharge %d fichier(s), %d octets dans %s", len(downloads.missing), downloads.bytes, downloads.dir))
-	omlx := inspectSetupOMLX(cfg)
+	omlx := runtime.inspectSetupOMLX(cfg)
 	writeSetupOMLXDetails(s.out, omlx, downloads.modelBytes)
 	s.step("6/13 oMLX et son modèle", omlx.ready(), omlx.action())
 	switch {
 	case !engine.running:
 		s.step("7/13 Adresse du Mac vue des machines virtuelles", false, "à vérifier après l’étape 3")
 	default:
-		addr, err := setupGateway(root)
+		addr, err := runtime.setupGateway(root)
 		if err != nil {
 			s.block("7/13 Adresse du Mac : " + err.Error())
 		} else if addr == "" {
@@ -248,8 +248,8 @@ func (s *setupTable) mac(cfg *FolderConfig, installed bool, downloads setupDownl
 		}
 	}
 	if !installed {
-		lanTable := EnvValue(root, "MCA_LAN_COMPUTERS", "")
-		lanPort := EnvValue(root, "MCA_LAN_PORT", "30080")
+		lanTable := runtime.envValue(root, "MCA_LAN_COMPUTERS", "")
+		lanPort := runtime.envValue(root, "MCA_LAN_PORT", "30080")
 		inLAN := false
 		for _, entry := range strings.Fields(lanTable) {
 			if k, _, ok := strings.Cut(entry, "="); ok && k == cfg.ClusterName {
@@ -258,7 +258,7 @@ func (s *setupTable) mac(cfg *FolderConfig, installed bool, downloads setupDownl
 			}
 		}
 		if inLAN {
-			res := runExec(6*time.Second, nil, nil, "lsof", "-nP", "-iTCP:"+lanPort, "-sTCP:LISTEN")
+			res := runtime.captureCommand(6*time.Second, nil, nil, "lsof", "-nP", "-iTCP:"+lanPort, "-sTCP:LISTEN")
 			taken := ""
 			if lines := strings.Split(strings.TrimSpace(res.Stdout), "\n"); len(lines) >= 2 {
 				fields := strings.Fields(lines[1])

@@ -10,12 +10,15 @@ import (
 )
 
 func TestSetupCheckListsThirteenStepsAndActionsInOrder(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"aucun-cluster", "production"} {
 		t.Run(state, func(t *testing.T) {
-			root := setupMacFixture(t)
-			teardownTool(t, root, "status", fmt.Sprintf("echo '{\"etat\":%q}'", state))
+			t.Parallel()
+			f := setupMacFixture(t)
+			root := f.root
+			f.tools[f.env["MCA_PLATEFORME_SCRIPT"]] = commandOutput(fmt.Sprintf(`{"etat":%q}`, state))
 			var out bytes.Buffer
-			rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			wantRC := 0
 			if state == "test" {
 				wantRC = 1

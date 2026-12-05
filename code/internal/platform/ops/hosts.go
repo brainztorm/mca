@@ -30,10 +30,14 @@ func CountManagedHostLines(content string, hosts []string) int {
 }
 
 func resolveHostsFile(cfg *FolderConfig) (path string, isPrivate bool) {
+	return (operation{}).resolveHostsFile(cfg)
+}
+
+func (o operation) resolveHostsFile(cfg *FolderConfig) (path string, isPrivate bool) {
 	if cfg != nil && cfg.HostsFile != "" {
 		return cfg.HostsFile, cfg.HostsFile != "/etc/hosts"
 	}
-	if v := strings.TrimSpace(os.Getenv("MCA_MAC_HOSTS_FILE")); v != "" {
+	if v := strings.TrimSpace(o.getenv("MCA_MAC_HOSTS_FILE")); v != "" {
 		return v, v != "/etc/hosts"
 	}
 	return "/etc/hosts", false
@@ -99,14 +103,14 @@ func UpdateHostsFile(hostsPath, ip string, isPrivate bool, stdout, stderr io.Wri
 	return 0
 }
 
-func updateResumeHosts(cfg *FolderConfig, path, ip string, stdin io.Reader, stdout, stderr io.Writer) int {
+func (o operation) updateResumeHosts(cfg *FolderConfig, path, ip string, stdin io.Reader, stdout, stderr io.Writer) int {
 	private := platformPrivateHosts(cfg, path)
 	data, err := os.ReadFile(path)
 	if err != nil && (!private || !os.IsNotExist(err)) {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
-	hosts := folderHostNames(cfg)
+	hosts := o.folderHostNames(cfg)
 	if HostsMatchIP(string(data), ip, hosts) {
 		_, _ = fmt.Fprintf(stdout, "✔ %s est à jour : %s → %s\n", path, strings.Join(hosts, " "), ip)
 		return 0
@@ -138,21 +142,21 @@ func hostsUsage() string {
 `
 }
 
-func syncKiacContext(clusterName, mcaCtx string) {
+func (o operation) syncKiacContext(clusterName, mcaCtx string) {
 	kiacCtx := "kiac-" + clusterName
-	curCtx := strings.TrimSpace(runExec(5*time.Second, nil, nil, "kubectl", "config", "current-context").Stdout)
-	if hasKubeContext(kiacCtx) {
-		_ = runExec(10*time.Second, nil, nil, "kubectl", "config", "set-context", mcaCtx, "--cluster="+kiacCtx, "--user="+kiacCtx)
+	curCtx := strings.TrimSpace(o.captureCommand(5*time.Second, nil, nil, "kubectl", "config", "current-context").Stdout)
+	if o.hasKubeContext(kiacCtx) {
+		_ = o.captureCommand(10*time.Second, nil, nil, "kubectl", "config", "set-context", mcaCtx, "--cluster="+kiacCtx, "--user="+kiacCtx)
 		if curCtx == kiacCtx {
-			_ = runExec(10*time.Second, nil, nil, "kubectl", "config", "use-context", mcaCtx)
+			_ = o.captureCommand(10*time.Second, nil, nil, "kubectl", "config", "use-context", mcaCtx)
 		}
-		_ = runExec(10*time.Second, nil, nil, "kubectl", "config", "delete-context", kiacCtx)
+		_ = o.captureCommand(10*time.Second, nil, nil, "kubectl", "config", "delete-context", kiacCtx)
 	}
 }
 
-func runKiacResumeAttempt(cfg *FolderConfig, timeout time.Duration, stdout io.Writer, extraArgs ...string) (output string, exitCode int) {
+func (o operation) runKiacResumeAttempt(cfg *FolderConfig, timeout time.Duration, stdout io.Writer, extraArgs ...string) (output string, exitCode int) {
 	cmdArgs := append([]string{"resume", "cluster", "--name", cfg.ClusterName}, extraArgs...)
-	res := runExec(timeout, nil, nil, "kiac", cmdArgs...)
+	res := o.captureCommand(timeout, nil, nil, "kiac", cmdArgs...)
 	combined := strings.TrimSpace(strings.TrimSpace(res.Stdout) + "\n" + strings.TrimSpace(res.Stderr))
 	combined = strings.TrimSpace(combined)
 	if combined != "" {
@@ -165,14 +169,14 @@ func runKiacResumeAttempt(cfg *FolderConfig, timeout time.Duration, stdout io.Wr
 		}
 		_, _ = fmt.Fprintf(stdout, "  ⚠ kiac resume a échoué (code %d) : %s\n", res.ExitCode, lastLine)
 	}
-	syncKiacContext(cfg.ClusterName, cfg.KubeContext)
+	o.syncKiacContext(cfg.ClusterName, cfg.KubeContext)
 	return combined, res.ExitCode
 }
 
-func waitResumeRaw(ctxName, rawPath string, sleepDur time.Duration) (ok bool, traefikIP string, lastErr string) {
+func (o operation) waitResumeRaw(ctxName, rawPath string, sleepDur time.Duration) (ok bool, traefikIP string, lastErr string) {
 	for attempt := 0; attempt < 6; attempt++ {
 		t0 := time.Now()
-		res := kubectlExec(ctxName, 8*time.Second, "--request-timeout=5s", "get", "--raw", rawPath)
+		res := o.kubectl(ctxName, 8*time.Second, "--request-timeout=5s", "get", "--raw", rawPath)
 		if res.Err == nil {
 			if rawPath == "/readyz" {
 				return true, "", ""
@@ -209,9 +213,9 @@ func waitResumeRaw(ctxName, rawPath string, sleepDur time.Duration) (ok bool, tr
 	return false, "", lastErr
 }
 
-func writeResumeFailureReport(cfg *FolderConfig, reportPath, cause, lastErr, solution string, stderr io.Writer) int {
+func (o operation) writeResumeFailureReport(cfg *FolderConfig, reportPath, cause, lastErr, solution string, stderr io.Writer) int {
 	kiacCtx := "kiac-" + cfg.ClusterName
-	srvRes := runExec(5*time.Second, nil, nil, "kubectl", "config", "view", "-o",
+	srvRes := o.captureCommand(5*time.Second, nil, nil, "kubectl", "config", "view", "-o",
 		fmt.Sprintf(`jsonpath={.clusters[?(@.name=="%s")].cluster.server}`, kiacCtx))
 	server := strings.TrimSpace(srvRes.Stdout)
 	apiPart := ""
@@ -232,6 +236,10 @@ func writeResumeFailureReport(cfg *FolderConfig, reportPath, cause, lastErr, sol
 
 // RunHosts porte `mca-platform hosts` et la gestion du fichier hosts (C-120).
 func RunHosts(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).hosts(args, stdin, stdout, stderr)
+}
+
+func (o operation) hosts(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	platform, rest, err := parsePlatformFlag(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -264,18 +272,18 @@ func RunHosts(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+	cfg, err := o.loadFolder(o.projectRoot())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	hostsPath, isPrivate := resolveHostsFile(cfg)
+	hostsPath, isPrivate := o.resolveHostsFile(cfg)
 
 	switch mode {
 	case "check":
 		ip := explicitIP
 		if ip == "" {
-			ip = strings.TrimSpace(os.Getenv("TRAEFIK_LB_IP"))
+			ip = strings.TrimSpace(o.getenv("TRAEFIK_LB_IP"))
 		}
 		raw, err := os.ReadFile(hostsPath)
 		if err != nil {
@@ -296,7 +304,7 @@ func RunHosts(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "update":
 		ip := explicitIP
 		if ip == "" {
-			ip = strings.TrimSpace(os.Getenv("TRAEFIK_LB_IP"))
+			ip = strings.TrimSpace(o.getenv("TRAEFIK_LB_IP"))
 		}
 		if ip == "" {
 			_, _ = fmt.Fprintln(stderr, "Erreur : IP de la passerelle manquante (TRAEFIK_LB_IP ou argument).")
@@ -308,32 +316,32 @@ func RunHosts(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	// Mode par défaut : reprise réseau complète (`resume-and-update-kiac-ips.sh`, C-120, MCA-399).
-	if _, rc := OwnerCheck(cfg, "start", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "start", stderr); rc != 0 {
 		return rc
 	}
-	drv, err := makeDriver(platform, cfg)
+	drv, err := o.makeDriver(platform, cfg)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 2
 	}
 
-	return resumeClusterNetwork(drv, cfg, os.Getenv("MCA_REPRISE_SANS_VERIF_FORGEJO") == "1", os.Getenv("MCA_REPRISE_RAPPORT"), stdin, stdout, stderr)
+	return o.resumeClusterNetwork(drv, cfg, o.getenv("MCA_REPRISE_SANS_VERIF_FORGEJO") == "1", o.getenv("MCA_REPRISE_RAPPORT"), stdin, stdout, stderr)
 }
 
-func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo bool, reportPath string, stdin io.Reader, stdout, stderr io.Writer) int {
-	hostsPath, _ := resolveHostsFile(cfg)
+func (o operation) resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo bool, reportPath string, stdin io.Reader, stdout, stderr io.Writer) int {
+	hostsPath, _ := o.resolveHostsFile(cfg)
 	sleepDur := 5 * time.Second
-	if os.Getenv("PLATEFORME_PAS_SECONDES") == "0" {
+	if o.getenv("PLATEFORME_PAS_SECONDES") == "0" {
 		sleepDur = 0
 	}
 
 	_, _ = fmt.Fprintf(stdout, "=== 1. Reprise du cluster %s (%s) ===\n", drv.Name(), cfg.ClusterName)
 	apiHealthyInVM := false
 	if drv.Name() == drivers.PlatformMacKiac {
-		if st := runExec(15*time.Second, nil, nil, "container", "system", "status"); st.Err != nil {
-			_ = runExec(1*time.Minute, nil, nil, "container", "system", "start")
+		if st := o.captureCommand(15*time.Second, nil, nil, "container", "system", "status"); st.Err != nil {
+			_ = o.captureCommand(1*time.Minute, nil, nil, "container", "system", "start")
 		}
-		kiacOut, _ := runKiacResumeAttempt(cfg, 5*time.Minute, stdout)
+		kiacOut, _ := o.runKiacResumeAttempt(cfg, 5*time.Minute, stdout)
 		apiHealthyInVM = strings.Contains(kiacOut, "though it is healthy inside the VM")
 	} else {
 		if err := drv.Start(); err != nil {
@@ -342,38 +350,38 @@ func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo boo
 	}
 
 	_, _ = fmt.Fprintln(stdout, "=== 2. Attente de l'API Kubernetes et de la Gateway ===")
-	apiReady, _, lastErr := waitResumeRaw(cfg.KubeContext, "/readyz", sleepDur)
+	apiReady, _, lastErr := o.waitResumeRaw(cfg.KubeContext, "/readyz", sleepDur)
 	if !apiReady && apiHealthyInVM && drv.Name() == drivers.PlatformMacKiac {
 		_, _ = fmt.Fprintln(stdout, "  L’API répond dans la VM mais le Mac ne la joint pas. MCA retente la reprise réseau une fois.")
-		_, _ = runKiacResumeAttempt(cfg, 25*time.Second, stdout, "--wait", "20s")
-		apiReady, _, lastErr = waitResumeRaw(cfg.KubeContext, "/readyz", sleepDur)
+		_, _ = o.runKiacResumeAttempt(cfg, 25*time.Second, stdout, "--wait", "20s")
+		apiReady, _, lastErr = o.waitResumeRaw(cfg.KubeContext, "/readyz", sleepDur)
 	}
 	if !apiReady {
 		if drv.Name() == drivers.PlatformMacKiac {
-			diagRes := runExec(10*time.Second, nil, nil, "kiac", "verify", "cluster", "--name", cfg.ClusterName, "--timeout", "3s")
+			diagRes := o.captureCommand(10*time.Second, nil, nil, "kiac", "verify", "cluster", "--name", cfg.ClusterName, "--timeout", "3s")
 			diag := diagRes.Stdout + "\n" + diagRes.Stderr
 			switch {
 			case strings.Contains(diag, "✗ Kubernetes API"):
-				return writeResumeFailureReport(cfg, reportPath,
+				return o.writeResumeFailureReport(cfg, reportPath,
 					"Kubernetes ne répond pas correctement dans la VM selon Kiac",
 					lastErr,
 					fmt.Sprintf("Exécutez kiac verify cluster --name %s pour identifier le service en échec, puis relancez mca-platform platform start.", cfg.ClusterName),
 					stderr)
 			case apiHealthyInVM || strings.Contains(diag, "Kubernetes API readyz returned ok"):
-				return writeResumeFailureReport(cfg, reportPath,
+				return o.writeResumeFailureReport(cfg, reportPath,
 					"Le Mac ne parvient pas à joindre l’API Kubernetes, qui répond dans la VM",
 					lastErr,
 					"Quittez complètement l’application qui lance la console (Cmd+Q), rouvrez-la et relancez Vérifier. Si le blocage persiste, essayez depuis Terminal.app avec mca-platform platform start.",
 					stderr)
 			default:
-				return writeResumeFailureReport(cfg, reportPath,
+				return o.writeResumeFailureReport(cfg, reportPath,
 					"L’API Kubernetes est injoignable depuis le Mac et son état dans la VM reste indéterminé",
 					lastErr,
 					fmt.Sprintf("Exécutez kiac verify cluster --name %s pour contrôler l’API dans la VM et depuis le Mac.", cfg.ClusterName),
 					stderr)
 			}
 		}
-		return writeResumeFailureReport(cfg, reportPath,
+		return o.writeResumeFailureReport(cfg, reportPath,
 			"L’API Kubernetes est injoignable",
 			lastErr,
 			"Contrôlez l'état du service Kubernetes puis relancez platform start.",
@@ -381,12 +389,12 @@ func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo boo
 	}
 	_, _ = fmt.Fprintf(stdout, "  ✔ API Kubernetes joignable depuis le Mac (%s)\n", cfg.KubeContext)
 
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
 
 	rawSvcPath := "/api/v1/namespaces/" + DefaultGatewayNS + "/services/traefik"
-	gwOK, ip, gwErr := waitResumeRaw(cfg.KubeContext, rawSvcPath, sleepDur)
+	gwOK, ip, gwErr := o.waitResumeRaw(cfg.KubeContext, rawSvcPath, sleepDur)
 	if !gwOK {
 		if drv.Name() != drivers.PlatformMacKiac {
 			if v, err := drv.ClusterIP(); err == nil && v != "" {
@@ -396,18 +404,18 @@ func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo boo
 		}
 	}
 	if !gwOK || ip == "" {
-		if rCheck := kubectlExec(cfg.KubeContext, 8*time.Second, "--request-timeout=5s", "get", "--raw", "/readyz"); rCheck.Err != nil {
+		if rCheck := o.kubectl(cfg.KubeContext, 8*time.Second, "--request-timeout=5s", "get", "--raw", "/readyz"); rCheck.Err != nil {
 			errMsg := strings.TrimSpace(rCheck.Stdout + " " + rCheck.Stderr)
 			if errMsg == "" {
 				errMsg = "aucune réponse de kubectl"
 			}
-			return writeResumeFailureReport(cfg, reportPath,
+			return o.writeResumeFailureReport(cfg, reportPath,
 				"L’accès à l’API Kubernetes a été perdu pendant l’attente de Traefik",
 				errMsg,
 				fmt.Sprintf("Exécutez kiac verify cluster --name %s pour contrôler l’accès, puis relancez mca-platform platform start.", cfg.ClusterName),
 				stderr)
 		}
-		return writeResumeFailureReport(cfg, reportPath,
+		return o.writeResumeFailureReport(cfg, reportPath,
 			"L’API Kubernetes répond mais la passerelle Traefik est indisponible ou sans adresse",
 			gwErr,
 			fmt.Sprintf("Exécutez kubectl --context %s --request-timeout=5s -n %s describe service traefik pour relever l’état de la passerelle.", cfg.KubeContext, DefaultGatewayNS),
@@ -417,24 +425,24 @@ func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo boo
 
 	_, _ = fmt.Fprintf(stdout, "=== 3. Mise à jour de %s ===\n", hostsPath)
 	hostsRC := 0
-	if day0Script := strings.TrimSpace(os.Getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
-		hostsRC = runExecStream(2*time.Minute, []string{"TRAEFIK_LB_IP=" + ip}, stdin, stdout, stderr, day0Script, "--update-hosts")
+	if day0Script := strings.TrimSpace(o.getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
+		hostsRC = o.stream(2*time.Minute, []string{"TRAEFIK_LB_IP=" + ip}, stdin, stdout, stderr, day0Script, "--update-hosts")
 	} else {
-		hostsRC = updateResumeHosts(cfg, hostsPath, ip, stdin, stdout, stderr)
+		hostsRC = o.updateResumeHosts(cfg, hostsPath, ip, stdin, stdout, stderr)
 	}
 	if hostsRC != 0 {
 		_, _ = fmt.Fprintf(stdout, "  ⚠ %s non mis à jour : relancez mca-platform day0 --update-hosts dans un terminal.\n", hostsPath)
 	}
 
 	_, _ = fmt.Fprintln(stdout, "=== 4. Vérification ===")
-	if res := kubectlExec(cfg.KubeContext, 305*time.Second, "wait", "--for=condition=Ready", "nodes", "--all", "--timeout=300s"); res.Err != nil {
+	if res := o.kubectl(cfg.KubeContext, 305*time.Second, "wait", "--for=condition=Ready", "nodes", "--all", "--timeout=300s"); res.Err != nil {
 		_, _ = fmt.Fprintln(stderr, strings.TrimSpace(res.Stderr))
 		return res.ExitCode
 	}
 	if skipForgejo {
 		_, _ = fmt.Fprintln(stdout, "  (contrôle de Forgejo : à la fin du démarrage)")
 	} else {
-		cRes := runExec(15*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "15", "-w", "%{http_code}", "http://forgejo.mca.local/api/healthz")
+		cRes := o.captureCommand(15*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "15", "-w", "%{http_code}", "http://forgejo.mca.local/api/healthz")
 		if cRes.Err == nil && strings.TrimSpace(cRes.Stdout) != "" {
 			_, _ = fmt.Fprintf(stdout, "  Forgejo : HTTP %s\n", strings.TrimSpace(cRes.Stdout))
 		} else {
@@ -442,7 +450,7 @@ func resumeClusterNetwork(drv drivers.Driver, cfg *FolderConfig, skipForgejo boo
 		}
 	}
 
-	stateMap := ReadStateFile(StateFilePath(cfg.PlatformDir))
+	stateMap := ReadStateFile(o.stateFilePath(cfg.PlatformDir))
 	if !skipForgejo && jsonBool(stateMap, "arretee") {
 		_, _ = fmt.Fprintln(stdout, "  VM reprises ; services et état : lancez mca-platform platform start")
 	}

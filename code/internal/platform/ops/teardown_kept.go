@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,11 +29,10 @@ func brewExecutable() string {
 	return name
 }
 
-func modelBasePath(root string) string {
-	if base := EnvValue(root, "OMLX_BASE_PATH", ""); base != "" {
+func resolveModelBasePath(base, home string) string {
+	if base != "" {
 		return base
 	}
-	home := os.Getenv("HOME")
 	if raw, err := os.ReadFile(filepath.Join(home, "Library/Application Support/oMLX/base-path")); err == nil {
 		first, _, _ := strings.Cut(string(raw), "\n")
 		if base := strings.TrimSpace(first); base != "" {
@@ -47,7 +47,7 @@ type modelDirectories struct {
 	Dir  string   `json:"model_dir"`
 }
 
-func modelStoragePath(base string) string {
+func modelStoragePathForHome(base, home string) string {
 	var doc struct {
 		Model modelDirectories `json:"model"`
 	}
@@ -62,19 +62,19 @@ func modelStoragePath(base string) string {
 	case path == "":
 		return filepath.Join(base, "models")
 	case path == "~":
-		return os.Getenv("HOME")
+		return home
 	case strings.HasPrefix(path, "~/"):
-		return filepath.Join(os.Getenv("HOME"), path[2:])
+		return filepath.Join(home, path[2:])
 	default:
 		return path
 	}
 }
 
-func reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
+func (o operation) reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
 	_, _ = fmt.Fprintln(stdout, "Ce qui reste sur le Mac. Les commandes suivantes sont à lancer à la main si vous souhaitez enlever ces éléments. Ces logiciels et données peuvent vous appartenir et servir à d’autres projets.")
 	count := 0
 	line := func(label, command string) { _, _ = fmt.Fprintf(stdout, "  - %s : %s\n", label, command); count++ }
-	brew := brewExecutable()
+	brew := o.brewPath()
 	if brew != "" {
 		raw, _ := os.ReadFile(filepath.Join(cfg.PlatformDir, "config", "Brewfile"))
 		for _, entry := range strings.Split(string(raw), "\n") {
@@ -90,7 +90,7 @@ func reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
 				options = append(options, "--cask")
 				remove += "--cask "
 			}
-			version := runExec(15*time.Second, nil, nil, brew, append(options, "--versions", name)...)
+			version := o.capture(context.Background(), 15*time.Second, nil, nil, brew, append(options, "--versions", name)...)
 			if v := strings.TrimSpace(version.Stdout); v != "" && version.Err == nil {
 				line(name+" ("+v+")", remove+shellQuote(formula)+"   # d’autres travaux peuvent en dépendre")
 			}
@@ -98,26 +98,26 @@ func reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
 	}
 	containerFromBrew := false
 	if brew != "" {
-		res := runExec(15*time.Second, nil, nil, brew, "list", "--versions", "container")
+		res := o.capture(context.Background(), 15*time.Second, nil, nil, brew, "list", "--versions", "container")
 		containerFromBrew = res.Err == nil && strings.TrimSpace(res.Stdout) != ""
 	}
-	uninstall := EnvValue(cfg.PlatformDir, "MCA_CONTAINER_UNINSTALL", "/usr/local/bin/uninstall-container.sh")
+	uninstall := o.envValue(cfg.PlatformDir, "MCA_CONTAINER_UNINSTALL", "/usr/local/bin/uninstall-container.sh")
 	if containerFromBrew {
 		line("container (Homebrew)", "container system stop && brew uninstall container")
 	} else if pathExists(uninstall) {
 		line("container (paquet d'Apple)", shellQuote(uninstall)+" -d   # demande le mot de passe du Mac et efface les images et machines virtuelles de tous les projets")
 	}
-	if _, err := exec.LookPath("container"); err == nil {
+	if _, err := o.lookPath("container"); err == nil {
 		line("builder de container (≈ 23 Go, partagé par les autres projets)", "container builder stop && container builder delete")
 	}
-	home := os.Getenv("HOME")
-	apps := EnvValue(cfg.PlatformDir, "MCA_APPLICATIONS_DIR", "/Applications")
+	home := o.getenv("HOME")
+	apps := o.envValue(cfg.PlatformDir, "MCA_APPLICATIONS_DIR", "/Applications")
 	app := filepath.Join(apps, "oMLX.app")
 	if isDirFollow(app) {
 		line("oMLX", shellQuote(filepath.Join(app, "Contents/MacOS/omlx-cli"))+" stop; rm -rf "+shellQuote(app))
 	}
-	base := modelBasePath(cfg.PlatformDir)
-	model := filepath.Join(modelStoragePath(base), "mlx-community/Qwen3.5-9B-MLX-4bit")
+	base := o.modelBasePath(cfg.PlatformDir)
+	model := filepath.Join(modelStoragePathForHome(base, home), "mlx-community/Qwen3.5-9B-MLX-4bit")
 	if isDirFollow(model) {
 		line("modèle de la plateforme rangé par MCA", "rm -rf "+shellQuote(model))
 	}
@@ -139,7 +139,7 @@ func reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
 	}
 	key := cfg.KeyFile
 	if key == "" {
-		key = EnvValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(home, ".omlx", "api_key"))
+		key = o.envValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(home, ".omlx", "api_key"))
 	}
 	reportCopies(filepath.Dir(key), filepath.Base(key)+".avant-mca.", "ancien fichier de clé mis de côté par MCA", "rm ")
 	if pathExists(filepath.Join(home, ".kiac")) {
@@ -156,9 +156,9 @@ func reportKeptMac(cfg *FolderConfig, stdout io.Writer) {
 	}
 }
 
-func reportTeardownKept(cfg *FolderConfig, platform string, stdout io.Writer) {
+func (o operation) reportTeardownKept(cfg *FolderConfig, platform string, stdout io.Writer) {
 	if platform == drivers.PlatformMacKiac {
-		reportKeptMac(cfg, stdout)
+		o.reportKeptMac(cfg, stdout)
 	}
 	_, _ = fmt.Fprintln(stdout, "Gardé exprès pour réinstaller (à enlever à la main seulement si vous ne réinstallerez pas) :")
 	for _, rel := range []string{".local/downloads", ".local/offline-images", ".local/venv-console"} {
@@ -170,7 +170,7 @@ func reportTeardownKept(cfg *FolderConfig, platform string, stdout io.Writer) {
 			_, _ = fmt.Fprintf(stdout, "  - %s/ : rm -rf %q\n", rel, path)
 			continue
 		}
-		res := runExec(30*time.Second, nil, nil, "du", "-sh", path)
+		res := o.capture(context.Background(), 30*time.Second, nil, nil, "du", "-sh", path)
 		size := "taille inconnue"
 		if fields := strings.Fields(res.Stdout); res.Err == nil && len(fields) > 0 {
 			size = fields[0]

@@ -30,8 +30,8 @@ func (c *setupClock) begin(step int) {
 	}
 }
 
-func setupCommandOutput(name string, args ...string) string {
-	r := runExec(8*time.Second, nil, nil, name, args...)
+func (s operation) setupCommandOutput(name string, args ...string) string {
+	r := s.captureCommand(8*time.Second, nil, nil, name, args...)
 	if r.Err != nil {
 		return ""
 	}
@@ -86,13 +86,13 @@ func setupFormulas(root string) []setupFormula {
 
 var setupVersionPattern = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+`)
 
-func setupToolVersion(f setupFormula) (version string, managed bool) {
+func (s operation) setupToolVersion(f setupFormula) (version string, managed bool) {
 	args := []string{"list"}
 	if f.kind == "cask" {
 		args = append(args, "--cask")
 	}
 	args = append(args, "--versions", f.name)
-	if fields := strings.Fields(setupCommandOutput("brew", args...)); len(fields) >= 2 {
+	if fields := strings.Fields(s.setupCommandOutput("brew", args...)); len(fields) >= 2 {
 		v, _, _ := strings.Cut(fields[len(fields)-1], "_")
 		return v, true
 	}
@@ -108,16 +108,16 @@ func setupToolVersion(f setupFormula) (version string, managed bool) {
 	if len(call) == 0 {
 		call = []string{f.name, "--version"}
 	}
-	return setupVersionPattern.FindString(setupCommandOutput(call[0], call[1:]...)), false
+	return setupVersionPattern.FindString(s.setupCommandOutput(call[0], call[1:]...)), false
 }
 
-func setupMacVersions(root string) string {
+func (s operation) setupMacVersions(root string) string {
 	var versions, diffs []string
 	for _, f := range setupFormulas(root) {
 		if f.reference == "" {
 			continue
 		}
-		v, _ := setupToolVersion(f)
+		v, _ := s.setupToolVersion(f)
 		if v == "" {
 			v = "?"
 		}
@@ -127,8 +127,8 @@ func setupMacVersions(root string) string {
 			diffs = append(diffs, line)
 		}
 	}
-	app := filepath.Join(EnvValue(root, "MCA_APPLICATIONS_DIR", "/Applications"), "oMLX.app", "Contents", "Info.plist")
-	v := setupCommandOutput("plutil", "-extract", "CFBundleShortVersionString", "raw", app)
+	app := filepath.Join(s.envValue(root, "MCA_APPLICATIONS_DIR", "/Applications"), "oMLX.app", "Contents", "Info.plist")
+	v := s.setupCommandOutput("plutil", "-extract", "CFBundleShortVersionString", "raw", app)
 	if v == "" {
 		v = "?"
 	}
@@ -139,16 +139,16 @@ func setupMacVersions(root string) string {
 	return "Versions : " + strings.Join(versions, ", ") + "\nÉcarts avec le MacBook Pro de référence : " + strings.Join(diffs, ", ") + "\n"
 }
 
-func (c *setupClock) report(root, platform, path, verdict string, stdout, stderr io.Writer) {
+func (c *setupClock) report(runtime operation, root, platform, path, verdict string, stdout, stderr io.Writer) {
 	c.begin(0)
 	var b strings.Builder
 	fmt.Fprintf(&b, "MCA — compte rendu d'installation (%s, plateforme %s", time.Now().Format("2006-01-02 15:04"), platform)
 	if platform == "mac-kiac" {
-		host := setupCommandOutput("scutil", "--get", "ComputerName")
+		host := runtime.setupCommandOutput("scutil", "--get", "ComputerName")
 		if host == "" {
 			host, _ = os.Hostname()
 		}
-		fmt.Fprintf(&b, ", %s, macOS %s)\n%s", host, setupCommandOutput("sw_vers", "-productVersion"), setupMacVersions(root))
+		fmt.Fprintf(&b, ", %s, macOS %s)\n%s", host, runtime.setupCommandOutput("sw_vers", "-productVersion"), runtime.setupMacVersions(root))
 	} else {
 		b.WriteString(")\n")
 	}

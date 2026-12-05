@@ -514,3 +514,15 @@ Relecture intégrale de `.local/state/mca411-l0-complement-notes.txt` et des 4 f
 Points techniques consignés pour les lots ultérieurs (non bloquants pour L0 ni L1a) : en L3b, prévoir la génération/acquisition du sous-dossier `v1.37.0-standalone-strict` depuis le dépôt amont épinglé `e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1` (aucune archive dédiée au seul sous-dossier côté amont) ; en L4a, conserver `Biome` en `correctness: recommended` + `noGlobalEval: error` (et non `--only=correctness` qui active `noNodejsModules`) et normaliser le préfixe de chemin `check_id` d'`Opengrep`. Note de suivi : le commit `b6d4dfa` a été poussé à 16:56:17 juste avant les commits de règle `cbe1722` et `964089c` (`Co-Authored-By`, `PROJECT_RULES.md` §4.9), qui s'appliquent dès le lot L1a.
 
 Verdict L0 : **GO**. Case L0 cochée dans `issue.md` ; prérequis vérifiés pour le lot suivant **L1a**.
+
+## 2026-12-05 18:24 — Codex
+
+Lot L1a exécuté par Codex (GPT-6, signature `gpt-6.2-sol (medium)` selon `PROJECT_RULES.md` §4.9).
+
+Accord de l'utilisateur : « J'autorise l'exécution du lot L1a du plan de MCA-411 (injection d'une interface Runner dans `code/internal/platform/ops`, isolation de l'environnement et parallélisation des tests unitaires sans retrait de couverture), et rien d'autre. »
+
+Le paquet utilise un `Runner` injectable et des environnements propres aux scénarios. Les doublures de commandes en Go remplacent les scripts temporaires. Les assertions qui exigent un vrai sous-processus conservent une exécution isolée, notamment le signal de restauration, le passage par sudo simulé et les outils de la sonde DNS. Les attentes testées et les fichiers temporaires sont isolés.
+
+`go -C code test -race -count=1 ./internal/platform/ops` passe avant et après. Référence `b346a97` à 128,721 s pour le paquet (129,39 s murales). Après rebase, 13,608 s pour le paquet (14,28 s murales), soit 89,4 % de temps en moins. Même cache de compilation sous `/tmp` et même cache de dépendances hors ligne. Le relevé par scénario confirme la présence des 205 entrées de référence parmi les 220 entrées finales.
+
+`go -C code run ./cmd/mca-check --only go-vet,golangci-lint,check-project-rules` passe pour les trois contrôles. Les mesures sont dans `.local/state/mca411-l1a-notes.txt`.

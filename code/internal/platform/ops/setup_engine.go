@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,8 +12,8 @@ import (
 
 type setupEngine struct{ running, kernel, rosetta bool }
 
-func inspectSetupEngine() setupEngine {
-	r := runExec(15*time.Second, nil, nil, "container", "system", "status")
+func (s operation) inspectSetupEngine() setupEngine {
+	r := s.captureCommand(15*time.Second, nil, nil, "container", "system", "status")
 	engine := setupEngine{running: r.Err == nil}
 	for _, line := range strings.Split(r.Stdout, "\n") {
 		f := strings.Fields(line)
@@ -22,12 +21,12 @@ func inspectSetupEngine() setupEngine {
 			continue
 		}
 		root := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), f[0]))
-		arch := setupCommandOutput("uname", "-m")
+		arch := s.setupCommandOutput("uname", "-m")
 		_, err := os.Stat(filepath.Join(root, "kernels", "default.kernel-"+arch))
 		engine.kernel = err == nil
 	}
 	section := ""
-	for _, line := range strings.Split(setupCommandOutput("container", "system", "property", "list"), "\n") {
+	for _, line := range strings.Split(s.setupCommandOutput("container", "system", "property", "list"), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "[") {
 			section = line
@@ -40,7 +39,7 @@ func inspectSetupEngine() setupEngine {
 		}
 	}
 	if !engine.rosetta {
-		engine.rosetta = runExec(8*time.Second, nil, nil, "arch", "-x86_64", "/usr/bin/true").Err == nil
+		engine.rosetta = s.captureCommand(8*time.Second, nil, nil, "arch", "-x86_64", "/usr/bin/true").Err == nil
 	}
 	return engine
 }
@@ -54,30 +53,30 @@ func (e setupEngine) actions() []string {
 	}
 	return a
 }
-func prepareSetupEngine(stdin io.Reader, out, errOut io.Writer) error {
-	e := inspectSetupEngine()
+func (s operation) prepareSetupEngine(stdin io.Reader, out, errOut io.Writer) error {
+	e := s.inspectSetupEngine()
 	if len(e.actions()) == 0 {
 		return nil
 	}
-	if runExecStream(10*time.Minute, nil, stdin, out, errOut, "container", "system", "start", "--enable-kernel-install") != 0 {
+	if s.stream(10*time.Minute, nil, stdin, out, errOut, "container", "system", "start", "--enable-kernel-install") != 0 {
 		return fmt.Errorf("démarrage du moteur container ou installation du noyau en échec")
 	}
-	if !inspectSetupEngine().rosetta {
-		if runExecStream(20*time.Minute, nil, stdin, out, errOut, "softwareupdate", "--install-rosetta", "--agree-to-license") != 0 {
+	if !s.inspectSetupEngine().rosetta {
+		if s.stream(20*time.Minute, nil, stdin, out, errOut, "softwareupdate", "--install-rosetta", "--agree-to-license") != 0 {
 			return fmt.Errorf("installation de Rosetta 2 en échec")
 		}
 	}
-	if _, err := exec.LookPath("kiac"); err == nil {
-		_ = runExecStream(3*time.Minute, nil, stdin, out, errOut, "kiac", "doctor")
+	if _, err := s.lookPath("kiac"); err == nil {
+		_ = s.stream(3*time.Minute, nil, stdin, out, errOut, "kiac", "doctor")
 	}
-	if after := inspectSetupEngine(); len(after.actions()) > 0 {
+	if after := s.inspectSetupEngine(); len(after.actions()) > 0 {
 		return fmt.Errorf("moteur, noyau ou Rosetta 2 toujours indisponible : %s", strings.Join(after.actions(), " ; "))
 	}
 	return nil
 }
 
-func setupConsolePath() string {
-	if explicit := os.Getenv("MCA_CONSOLE_SCRIPT"); explicit != "" {
+func (s operation) setupConsolePath() string {
+	if explicit := s.getenv("MCA_CONSOLE_SCRIPT"); explicit != "" {
 		return explicit
 	}
 	if exe, err := os.Executable(); err == nil {
@@ -88,21 +87,21 @@ func setupConsolePath() string {
 	}
 	return "mca-console"
 }
-func setupConsoleReady() bool {
-	return runExec(30*time.Second, nil, nil, setupConsolePath(), "--verify").Err == nil
+func (s operation) setupConsoleReady() bool {
+	return s.captureCommand(30*time.Second, nil, nil, s.setupConsolePath(), "--verify").Err == nil
 }
-func setupGateway(root string) (address string, err error) {
+func (s operation) setupGateway(root string) (address string, err error) {
 	var networks []struct {
 		Status struct {
 			IPv4Gateway string `json:"ipv4Gateway"`
 		} `json:"status"`
 	}
-	raw := setupCommandOutput("container", "network", "inspect", "default")
+	raw := s.setupCommandOutput("container", "network", "inspect", "default")
 	if json.Unmarshal([]byte(raw), &networks) != nil || len(networks) == 0 {
 		return "", nil
 	}
 	address = networks[0].Status.IPv4Gateway
-	_, want := setupOMLXEndpoint(root)
+	_, want := s.setupOMLXEndpoint(root)
 	if address != "" && address != want {
 		return address, fmt.Errorf("les machines virtuelles voient le Mac en %s, config/mca.env dit %s : corrigez OMLX_BASE_URL", address, want)
 	}

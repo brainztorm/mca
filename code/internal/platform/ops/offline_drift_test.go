@@ -9,22 +9,33 @@ import (
 )
 
 func TestOfflineChecksRequiredImagesBeforeBuilding(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"strict", "warn", "latest", "empty-chart", "render-failure", "covered"} {
 		t.Run(mode, func(t *testing.T) {
-			root := teardownFixture(t)
-			t.Setenv("MCA_GO_DIR", filepath.Join(root, "empty-kit"))
-			t.Setenv("MODE", mode)
-			t.Setenv("BUILD_UI_RUNNER", "0")
-			t.Setenv("STRICT_DRIFT", "1")
+			t.Parallel()
+			f := newOperationFixture(t)
+			root := f.root
+			f.env["BUILD_UI_RUNNER"] = "0"
+			f.env["STRICT_DRIFT"] = "1"
 			if mode == "warn" {
-				t.Setenv("STRICT_DRIFT", "0")
+				f.env["STRICT_DRIFT"] = "0"
 			}
-			for _, tool := range []string{"container", "kiac", "crane"} {
-				teardownTool(t, root, tool, `exit 0`)
+			offlineTestTools(t, f, "ghcr.io/example/chart:0.2", "0")
+			f.tools["helm"] = func(call Command) error {
+				if call.Args[0] != "template" {
+					return nil
+				}
+				switch mode {
+				case "empty-chart":
+					return nil
+				case "render-failure":
+					return commandFailure(3)
+				case "covered":
+					return commandOutput("image: alpine:3.19.1")(call)
+				default:
+					return commandOutput("image: ghcr.io/example/chart:0.2")(call)
+				}
 			}
-			teardownTool(t, root, "helm", `case "$1" in
-template) case "$MODE" in empty-chart) exit 0;; render-failure) exit 3;; covered) echo 'image: alpine:3.19.1';; *) echo 'image: ghcr.io/example/chart:0.2';; esac;;
-esac`)
 			resource := "image: ghcr.io/example/pipeline:9"
 			dockerfile := "FROM quay.io/example/base:1\nCOPY --from=ghcr.io/example/source:3 /bin/x /bin/x"
 			if mode == "latest" {
@@ -47,7 +58,7 @@ esac`)
 				}
 			}
 			var out bytes.Buffer
-			_ = RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &out)
+			_ = f.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &out)
 			var want []string
 			switch mode {
 			case "strict", "warn":

@@ -7,25 +7,64 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
+func restoreRecoveryOperation(t *testing.T, root, source, fault string) operation {
+	t.Helper()
+	f := newOperationFixture(t)
+	f.env["MCA_PLATFORM_DIR"] = root
+	f.env["MCA_PLATEFORME_ASSUREE"] = "1"
+	f.env["CLUSTER_NAME"] = "fixture"
+	f.env["KUBE_CONTEXT"] = "fixture-context"
+	f.env["FORGEJO_NAMESPACE"] = "forge"
+	f.env["RESTORE_HELPER_IMAGE"] = "local/helper:fixture"
+	f.env["MCA_PLATFORM"] = "macos-kiac"
+	f.env["PLATEFORME_PAS_SECONDES"] = "0"
+	f.tools["container"] = commandOutput("docker.io/local/helper:fixture")
+	f.tools["kubectl"] = func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		switch {
+		case strings.Contains(args, "--field-selector=status.phase=Running"):
+			return commandOutput("forgejo-pod")(call)
+		case strings.Contains(args, " cp ") && strings.Contains(args, "forgejo-pod:/tmp/forgejo-dump.zip"):
+			raw, err := os.ReadFile(source)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(call.Args[len(call.Args)-1], raw, 0600)
+		case strings.Contains(args, "get deploy forgejo"):
+			return commandOutput("volume")(call)
+		case strings.Contains(args, "get nodes"):
+			return commandOutput(`{"items":[{"metadata":{"name":"n"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}`)(call)
+		case strings.Contains(args, "scale deploy/forgejo --replicas=0") && fault == "signal":
+			if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+				t.Fatal(err)
+			}
+			return commandFailure(1)
+		case strings.Contains(args, "preparer ") && fault == "exchange":
+			return commandFailure(1)
+		case strings.Contains(args, "rollout status") && (fault == "rollback" || fault == "exchange"):
+			return commandFailure(1)
+		case strings.Contains(args, "wget "):
+			return commandOutput(`{"status":"pass"}`)(call)
+		case strings.Contains(args, "regenerate hooks"):
+			return commandFailure(1)
+		case strings.Contains(args, "find "):
+			return commandOutput("/data/git/gitea-repositories/team/demo.git")(call)
+		}
+		return nil
+	}
+	return f.operation
+}
+
 func TestRestoreRecoveryMessages(t *testing.T) {
 	if path := os.Getenv("MCA_TEST_RESTORE_RECOVERY_INPUT"); path != "" {
-		os.Exit(RunRestore([]string{path, "--oui"}, nil, os.Stdout, os.Stderr))
+		o := restoreRecoveryOperation(t, filepath.Dir(path), path, "signal")
+		os.Exit(o.restore([]string{path, "--oui"}, nil, os.Stdout, os.Stderr))
 	}
-	root := t.TempDir()
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("MCA_PLATEFORME_ASSUREE", "1")
-	t.Setenv("CLUSTER_NAME", "fixture")
-	t.Setenv("KUBE_CONTEXT", "fixture-context")
-	t.Setenv("FORGEJO_NAMESPACE", "forge")
-	t.Setenv("RESTORE_HELPER_IMAGE", "local/helper:fixture")
-	t.Setenv("MCA_PLATFORM", "macos-kiac")
-	t.Setenv("PLATEFORME_PAS_SECONDES", "0")
-	if err := os.MkdirAll(filepath.Join(root, ".local", "backups"), 0700); err != nil {
-		t.Fatal(err)
-	}
+	t.Parallel()
 	var data bytes.Buffer
 	z := zip.NewWriter(&data)
 	for _, name := range []string{"forgejo-db.sql", "repos/team/demo.git/HEAD"} {
@@ -36,36 +75,6 @@ func TestRestoreRecoveryMessages(t *testing.T) {
 	if err := z.Close(); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(root, "source.zip")
-	if err := os.WriteFile(path, data.Bytes(), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MCA_TEST_RESTORE_RECOVERY_INPUT", path)
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	kube := `#!/bin/sh
-case "$*" in
-*"get configmap"*) ;;
-*"--field-selector=status.phase=Running"*) echo forgejo-pod ;;
-*"get pods "*) ;;
-*" cp "*"forgejo-pod:/tmp/forgejo-dump.zip"*) for last do :; done; /bin/cp "$MCA_TEST_RESTORE_RECOVERY_INPUT" "$last" ;;
-*"get deploy forgejo"*) echo volume ;;
-*"get nodes"*) echo '{"items":[{"metadata":{"name":"n"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}' ;;
-*"scale deploy/forgejo --replicas=0"*) if [ "$FAULT" = signal ]; then kill -INT "$PPID"; exit 1; fi ;;
-*" apply -f -"*) /bin/cat >/dev/null ;;
-*"preparer "*) if [ "$FAULT" = exchange ]; then exit 1; fi ;;
-*"rollout status"*) if [ "$FAULT" = rollback ] || [ "$FAULT" = exchange ]; then exit 1; fi ;;
-*"wget "*) echo '{"status":"pass"}' ;;
-*"regenerate hooks"*) exit 1 ;;
-*"find "*) echo /data/git/gitea-repositories/team/demo.git ;;
-esac
-exit 0
-`
-	for tool, script := range map[string]string{"kubectl": kube, "container": "#!/bin/sh\necho docker.io/local/helper:fixture\n"} {
-		if err := os.WriteFile(filepath.Join(bin, tool), []byte(script), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, tc := range []struct{ fault, stage, advice string }{
 		{"signal", "arret", ""},
 		{"exchange", "echange", ""},
@@ -73,18 +82,35 @@ exit 0
 		{"hooks", "", "kubectl --context fixture-context -n forge exec deploy/forgejo -- forgejo admin regenerate hooks -c /data/gitea/conf/app.ini"},
 	} {
 		t.Run(tc.fault, func(t *testing.T) {
-			t.Setenv("FAULT", tc.fault)
-			cmd := exec.Command(os.Args[0], "-test.run=^TestRestoreRecoveryMessages$")
-			out, err := cmd.CombinedOutput()
-			if (err == nil) != (tc.stage == "") {
-				t.Fatalf("résultat inattendu : %v\n%s", err, out)
+			t.Parallel()
+			root := t.TempDir()
+			path := filepath.Join(root, "source.zip")
+			if err := os.WriteFile(path, data.Bytes(), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var out string
+			var success bool
+			if tc.fault == "signal" {
+				// Garder le vrai SIGINT dans un sous-processus, loin des autres tests.
+				cmd := exec.Command(os.Args[0], "-test.run=^TestRestoreRecoveryMessages$")
+				cmd.Env = append(os.Environ(), "MCA_TEST_RESTORE_RECOVERY_INPUT="+path)
+				result, err := cmd.CombinedOutput()
+				out, success = string(result), err == nil
+			} else {
+				o := restoreRecoveryOperation(t, root, path, tc.fault)
+				var result bytes.Buffer
+				success = o.restore([]string{path, "--oui"}, nil, &result, &result) == 0
+				out = result.String()
+			}
+			if success != (tc.stage == "") {
+				t.Fatalf("résultat inattendu : %s", out)
 			}
 			wants := []string{tc.advice}
 			if tc.stage != "" {
 				wants = append(wants, "Restauration interrompue (étape : "+tc.stage+")", filepath.Join(root, ".local/backups/forgejo-dump-avant-restauration-"), "kubectl --context fixture-context -n forge delete pod forgejo-restauration", "kubectl --context fixture-context -n forge scale deploy/forgejo --replicas=1")
 			}
 			for _, want := range wants {
-				if !strings.Contains(string(out), want) {
+				if !strings.Contains(out, want) {
 					t.Errorf("information manquante %q\n%s", want, out)
 				}
 			}

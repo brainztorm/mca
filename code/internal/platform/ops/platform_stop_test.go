@@ -9,11 +9,8 @@ import (
 )
 
 func TestPlatformStopExplainsConsequences(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("MCA_STATE_FILE", filepath.Join(root, "state.json"))
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("CONFIRM_PLATEFORME", "")
-	t.Setenv("PATH", root)
+	t.Parallel()
+	f := newPlatformFixture(t, true)
 	for _, tc := range []struct {
 		action    string
 		fragments []string
@@ -23,7 +20,7 @@ func TestPlatformStopExplainsConsequences(t *testing.T) {
 		{"force-stop", []string{"Forgejo, CI, SonarQube", "coupure de courant", "en Pause au prochain Démarrer"}},
 	} {
 		var out bytes.Buffer
-		rc := RunPlatform([]string{"--platform", "mac-kiac", tc.action}, nil, &out, &out)
+		rc := f.platform([]string{"--platform", "mac-kiac", tc.action}, nil, &out, &out)
 		if rc != 1 {
 			t.Fatalf("%s : %d", tc.action, rc)
 		}
@@ -36,23 +33,21 @@ func TestPlatformStopExplainsConsequences(t *testing.T) {
 }
 
 func TestForcedStopReportsNodeFailureAndDeferredDisk(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("MCA_STATE_FILE", filepath.Join(root, "state.json"))
-	t.Setenv("HOME", root)
-	t.Setenv("PATH", root)
-	t.Setenv("CONFIRM_PLATEFORME", "1")
-	t.Setenv("CLUSTER_NAME", "fixture")
-	t.Setenv("STOP_ATTEMPT", filepath.Join(root, "attempt"))
-	statusStub(t, root, "kubectl", "exit 0")
-	statusStub(t, root, "kiac", `echo stop > "$STOP_ATTEMPT"; exit 1`)
-	statusStub(t, root, "container", `[ -f "$STOP_ATTEMPT" ] || echo kiac-fixture-worker-0`)
+	root := os.Getenv("MCA_TEST_DRIVER_ROOT")
+	if root == "" {
+		t.Parallel()
+		runMacDriverTest(t, "^TestForcedStopReportsNodeFailureAndDeferredDisk$", "forced-stop", "kiac", "container")
+		return
+	}
+	f := newPlatformFixture(t, true)
+	f.driver = nil
+	f.env["CONFIRM_PLATEFORME"] = "1"
 	var out, stderr bytes.Buffer
-	if rc := RunPlatform([]string{"--platform", "mac-kiac", "force-stop"}, nil, &out, &stderr); rc != 0 {
+	if rc := f.platform([]string{"--platform", "mac-kiac", "force-stop"}, nil, &out, &stderr); rc != 0 {
 		t.Fatal(rc, stderr.String())
 	}
-	if _, err := os.Stat(os.Getenv("STOP_ATTEMPT")); err != nil {
-		t.Fatal(err)
+	if !pathExists(filepath.Join(root, "attempt")) {
+		t.Fatal("arrêt forcé non tenté")
 	}
 	if !strings.Contains(stderr.String(), "arrêt de kiac-fixture-worker-0 en échec") {
 		t.Errorf("avertissement absent : %s", &stderr)

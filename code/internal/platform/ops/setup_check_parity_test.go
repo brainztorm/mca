@@ -2,110 +2,81 @@ package ops
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func setupCheckParityBase(t *testing.T) string {
+func setupCheckParityBase(t *testing.T) *operationFixture {
 	t.Helper()
-	root := t.TempDir()
-	binDir := filepath.Join(root, "bin")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, ".local", "state"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "config"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HOME", root)
-	t.Setenv("PATH", binDir)
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("MCA_BREW_PREFIX", root)
-	t.Setenv("MCA_APPLICATIONS_DIR", filepath.Join(root, "apps"))
-	t.Setenv("MCA_SETUP_DISQUE", root)
-	t.Setenv("OMLX_BASE_PATH", filepath.Join(root, "omlx-base"))
-	t.Setenv("OMLX_BASE_URL", "http://192.168.64.1:8000/v1")
-	t.Setenv("OMLX_API_KEY_FILE", filepath.Join(root, ".local", "omlx.key"))
-	t.Setenv("MCA_MAC_HOSTS_FILE", filepath.Join(root, "hosts"))
-	t.Setenv("MCA_STATE_FILE", filepath.Join(root, "etat.json"))
-	t.Setenv("KUBECONFIG", filepath.Join(root, "kubeconfig"))
-	t.Setenv("CLUSTER_NAME", "mca-cluster")
-	t.Setenv("KUBE_CONTEXT", "mca-cluster-context")
-	t.Setenv("MCA_DOWNLOADS_LIST", filepath.Join(root, "downloads.txt"))
-	t.Setenv("MCA_LAN_COMPUTERS", "")
-	t.Setenv("MCA_LAN_PORT", "30080")
-	if err := os.WriteFile(filepath.Join(root, "downloads.txt"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ".local", "omlx.key"), []byte("fixture-key"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ".local", "state", "omlx-preflight-ok"), []byte("ok"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "omlx-base"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
-		[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1,192.168.64.1","port":8000}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	f := setupMacFixture(t)
+	root := f.root
+	f.env["MCA_APPLICATIONS_DIR"] = filepath.Join(root, "apps")
+	f.env["OMLX_BASE_PATH"] = filepath.Join(root, "omlx-base")
+	f.env["OMLX_BASE_URL"] = "http://192.168.64.1:8000/v1"
+	f.env["MCA_LAN_COMPUTERS"] = ""
+	f.env["MCA_LAN_PORT"] = "30080"
+	writeOfflineTestFile(t, f.env["OMLX_API_KEY_FILE"], "fixture-key")
+	writeOfflineTestFile(t, filepath.Join(root, "omlx-base", "settings.json"), `{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1,192.168.64.1","port":8000}}`)
+	writeOfflineTestFile(t, filepath.Join(root, "engine", "kernels", "default.kernel-arm64"), "")
+	f.tools["arch"] = commandOutput("")
+	f.tools["plutil"] = commandOutput("0.7.2")
+	f.tools["lsof"] = commandOutput("")
+	f.tools["container"] = setupParityContainer(root, "192.168.64.1")
+	f.tools["curl"] = setupParityCurl("fixture-key", `{"data":[{"id":"Qwen3.5-9B-MLX-4bit"}]}`, "401", "403")
+	return f
+}
 
-	writeTool := func(name, body string) {
-		if err := os.WriteFile(filepath.Join(binDir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
-			t.Fatal(err)
+func setupParityContainer(root, gateway string) func(Command) error {
+	return func(call Command) error {
+		switch strings.Join(call.Args, " ") {
+		case "system status":
+			return commandOutput("paths.appRoot " + filepath.Join(root, "engine"))(call)
+		case "system property list":
+			return commandOutput("[build]\nrosetta = true")(call)
+		case "network inspect default":
+			return commandOutput(fmt.Sprintf(`[{"status":{"ipv4Gateway":%q}}]`, gateway))(call)
 		}
+		return nil
 	}
-	writeTool("uname", "echo arm64")
-	writeTool("df", `printf 'disk size used avail\ndisk 5 1 200000000\n'`)
-	writeTool("id", "echo 'staff admin'")
-	writeTool("sw_vers", "echo '26.0'")
-	writeTool("xcode-select", "exit 0")
-	writeTool("brew", `exit 0`)
-	writeTool("helm", "exit 0")
-	writeTool("go", "echo 'go version go1.27.3 darwin/arm64'")
-	writeTool("golangci-lint", "echo 'golangci-lint has version 2.15.0'")
-	writeTool("crane", "exit 0")
-	writeTool("arch", "exit 0")
-	writeTool("plutil", "echo 0.7.2")
-	writeTool("lsof", "exit 0")
-	writeTool("curl", `case "$*" in
-*https://*) exit 0;;
-*"-K -"*) read -r h; case "$h" in *"Bearer fixture-key"*) case "$*" in *"%{http_code}"*) echo 200;; *) echo '{"data":[{"id":"Qwen3.5-9B-MLX-4bit"}]}';; esac;; *) echo 403;; esac;;
-*) echo 401;;
-esac`)
-	writeTool("container", `case "$*" in
-"system status") echo "paths.appRoot $HOME/engine";;
-"system property list") printf '[build]\nrosetta = true\n';;
-"network inspect default") echo '[{"status":{"ipv4Gateway":"192.168.64.1"}}]' ;;
-esac`)
-	if err := os.MkdirAll(filepath.Join(root, "engine", "kernels"), 0o755); err != nil {
-		t.Fatal(err)
+}
+
+func setupParityCurl(key, modelReply, withoutKey, refused string) func(Command) error {
+	return func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		if strings.Contains(args, "https://") {
+			return nil
+		}
+		if !strings.Contains(args, "-K -") || key == "" {
+			return commandOutput(withoutKey)(call)
+		}
+		raw, err := io.ReadAll(call.Stdin)
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(string(raw), "Bearer "+key) {
+			return commandOutput(refused)(call)
+		}
+		if strings.Contains(args, "%{http_code}") {
+			return commandOutput("200")(call)
+		}
+		return commandOutput(modelReply)(call)
 	}
-	if err := os.WriteFile(filepath.Join(root, "engine", "kernels", "default.kernel-arm64"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	platScript := filepath.Join(binDir, "platform-status.sh")
-	if err := os.WriteFile(platScript, []byte("#!/bin/sh\necho '{\"etat\":\"aucun-cluster\"}'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MCA_PLATEFORME_SCRIPT", platScript)
-	return root
 }
 
 func TestSetupCheckParityH176H179(t *testing.T) {
+	t.Parallel()
 	t.Run("H176_vm_gateway_mismatch_blocks", func(t *testing.T) {
-		root := setupCheckParityBase(t)
-		containerStub := filepath.Join(root, "bin", "container")
-		if err := os.WriteFile(containerStub, []byte("#!/bin/sh\ncase \"$*\" in\n\"system status\") echo \"paths.appRoot $HOME/engine\";;\n\"system property list\") printf '[build]\\nrosetta = true\\n';;\n\"network inspect default\") echo '[{\"status\":{\"ipv4Gateway\":\"192.168.65.1\"}}]';;\nesac\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
+
+		f.tools["container"] = setupParityContainer(root, "192.168.65.1")
 		var out bytes.Buffer
-		rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		if rc != 1 || !strings.Contains(got, "192.168.65.1") || !strings.Contains(got, "corrigez OMLX_BASE_URL") {
 			t.Fatalf("H176: expected VM gateway blocker, rc=%d out=%s", rc, got)
@@ -113,22 +84,20 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 	})
 
 	t.Run("H177_lan_port_free_and_taken", func(t *testing.T) {
-		root := setupCheckParityBase(t)
-		t.Setenv("MCA_LAN_COMPUTERS", "mca-cluster=aa:bb:cc:dd:ee:ff")
-		t.Setenv("MCA_LAN_PORT", "30080")
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		f.env["MCA_LAN_COMPUTERS"] = "mca-cluster=aa:bb:cc:dd:ee:ff"
+		f.env["MCA_LAN_PORT"] = "30080"
 
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		if !strings.Contains(out.String(), "le port 30080 du Mac est libre") {
 			t.Fatalf("H177 (free): expected free LAN port notice, got:\n%s", out.String())
 		}
 
-		lsofStub := filepath.Join(root, "bin", "lsof")
-		if err := os.WriteFile(lsofStub, []byte("#!/bin/sh\nprintf 'COMMAND PID USER\\nnginx 4242 root\\n'\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.tools["lsof"] = commandOutput("COMMAND PID USER\nnginx 4242 root")
 		out.Reset()
-		rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		if rc != 1 || !strings.Contains(got, "le port 30080 du Mac est pris par nginx (pid 4242)") || !strings.Contains(got, "MCA_LAN_PORT") {
 			t.Fatalf("H177 (taken): expected LAN port blocker with proc/pid, rc=%d out=%s", rc, got)
@@ -136,14 +105,17 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 	})
 
 	t.Run("H178_omlx_port_guidance_missing_dir_and_low_space", func(t *testing.T) {
+		t.Parallel()
 		t.Run("port_guidance", func(t *testing.T) {
-			root := setupCheckParityBase(t)
+			t.Parallel()
+			f := setupCheckParityBase(t)
+			root := f.root
 			if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
 				[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1","port":9999}}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			var out bytes.Buffer
-			rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			got := out.String()
 			if rc != 1 || !strings.Contains(got, "changez le port dans oMLX, ou OMLX_BASE_URL") || !strings.Contains(got, "MCA ne change pas le port") {
 				t.Fatalf("H178 (port): expected port guidance blocker, rc=%d out=%s", rc, got)
@@ -151,19 +123,19 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 		})
 
 		t.Run("missing_model_dir", func(t *testing.T) {
-			root := setupCheckParityBase(t)
+			t.Parallel()
+			f := setupCheckParityBase(t)
+			root := f.root
 			absentDir := filepath.Join(root, "unmounted-disk", "models")
 			if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
 				[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1","port":8000},"model":{"model_dirs":["`+absentDir+`"]}}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			// oMLX does not serve the model yet -> model is needed.
-			curlStub := filepath.Join(root, "bin", "curl")
-			if err := os.WriteFile(curlStub, []byte("#!/bin/sh\ncase \"$*\" in\n*https://*) exit 0;;\n*\"-K -\"*) read -r h; case \"$h\" in *\"Bearer fixture-key\"*) case \"$*\" in *\"%{http_code}\"*) echo 200;; *) echo '{\"data\":[]}';; esac;; *) echo 403;; esac;;\n*) echo 401;;\nesac\n"), 0o700); err != nil {
-				t.Fatal(err)
-			}
+
+			f.tools["curl"] = setupParityCurl("fixture-key", `{"data":[]}`, "401", "403")
 			var out bytes.Buffer
-			rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			got := out.String()
 			if rc != 1 || !strings.Contains(got, "dossier de modèles d'oMLX absent ou inaccessible") || !strings.Contains(got, "branchez le disque") {
 				t.Fatalf("H178 (missing dir): expected unmounted model dir blocker, rc=%d out=%s", rc, got)
@@ -171,7 +143,9 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 		})
 
 		t.Run("low_space_model_dir", func(t *testing.T) {
-			root := setupCheckParityBase(t)
+			t.Parallel()
+			f := setupCheckParityBase(t)
+			root := f.root
 			extModels := filepath.Join(root, "ext-models")
 			if err := os.MkdirAll(extModels, 0o755); err != nil {
 				t.Fatal(err)
@@ -180,16 +154,18 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 				[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1","port":8000},"model":{"model_dir":"`+extModels+`"}}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			curlStub := filepath.Join(root, "bin", "curl")
-			if err := os.WriteFile(curlStub, []byte("#!/bin/sh\ncase \"$*\" in\n*https://*) exit 0;;\n*\"-K -\"*) read -r h; case \"$h\" in *\"Bearer fixture-key\"*) case \"$*\" in *\"%{http_code}\"*) echo 200;; *) echo '{\"data\":[]}';; esac;; *) echo 403;; esac;;\n*) echo 401;;\nesac\n"), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			dfStub := filepath.Join(root, "bin", "df")
-			if err := os.WriteFile(dfStub, []byte("#!/bin/sh\ncase \"$*\" in\n*ext-models*) printf 'disk size used avail\\ndisk 5 1 3000000\\n';;\n*) printf 'disk size used avail\\ndisk 5 1 200000000\\n';;\nesac\n"), 0o700); err != nil {
-				t.Fatal(err)
+
+			f.tools["curl"] = setupParityCurl("fixture-key", `{"data":[]}`, "401", "403")
+
+			f.tools["df"] = func(call Command) error {
+				free := "200000000"
+				if strings.Contains(strings.Join(call.Args, " "), "ext-models") {
+					free = "3000000"
+				}
+				return commandOutput("disk size used avail\ndisk 5 1 " + free)(call)
 			}
 			var out bytes.Buffer
-			rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			got := out.String()
 			if rc != 1 || !strings.Contains(got, "3 Go libres dans le dossier de modèles d'oMLX") || !strings.Contains(got, "7 exigés") {
 				t.Fatalf("H178 (low space): expected model dir low space blocker, rc=%d out=%s", rc, got)
@@ -198,13 +174,12 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 	})
 
 	t.Run("H179_preserved_state_and_steps_11_12", func(t *testing.T) {
-		root := setupCheckParityBase(t)
-		platScript := filepath.Join(root, "bin", "platform-status.sh")
-		if err := os.WriteFile(platScript, []byte("#!/bin/sh\necho '{\"etat\":\"production\"}'\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		t.Parallel()
+		f := setupCheckParityBase(t)
+
+		f.tools[f.env["MCA_PLATEFORME_SCRIPT"]] = commandOutput(`{"etat":"production"}`)
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		for _, want := range []string{
 			"11/13 Plateforme, phase 2",
@@ -219,6 +194,7 @@ func TestSetupCheckParityH176H179(t *testing.T) {
 }
 
 func TestSetupCheckOMLXDetailsF33(t *testing.T) {
+	t.Parallel()
 	assertOrderedLines := func(t *testing.T, output string, wants ...string) {
 		t.Helper()
 		pos := 0
@@ -232,19 +208,19 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	}
 
 	t.Run("newer_app_all_compatible_before_step_6", func(t *testing.T) {
-		root := setupCheckParityBase(t)
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
 		if err := os.MkdirAll(filepath.Join(root, "apps", "oMLX.app", "Contents"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "bin", "plutil"), []byte("#!/bin/sh\necho 0.8.3\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.tools["plutil"] = commandOutput("0.8.3")
 		if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
 			[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"::","port":8000}}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		if rc != 0 {
 			t.Fatalf("rc=%d out=%s", rc, out.String())
 		}
@@ -259,7 +235,9 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("exact_ref_and_missing_settings_stops_detail", func(t *testing.T) {
-		root := setupCheckParityBase(t)
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
 		if err := os.MkdirAll(filepath.Join(root, "apps", "oMLX.app", "Contents"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +245,7 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		assertOrderedLines(t, got,
 			"    ✔ déjà là, compatible : application oMLX 0.7.2",
@@ -280,22 +258,20 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("older_app_port_mismatch_and_not_responding_stops_detail", func(t *testing.T) {
-		root := setupCheckParityBase(t)
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
 		if err := os.MkdirAll(filepath.Join(root, "apps", "oMLX.app", "Contents"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "bin", "plutil"), []byte("#!/bin/sh\necho 0.6.1\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.tools["plutil"] = commandOutput("0.6.1")
 		if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
 			[]byte(`{"auth":{"api_key":"fixture-key"},"server":{"host":"127.0.0.1","port":9999}}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "bin", "curl"), []byte("#!/bin/sh\ncase \"$*\" in *https://*) exit 0;; *) echo 000;; esac\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.tools["curl"] = setupParityCurl("", "", "000", "")
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		assertOrderedLines(t, got,
 			"    ✖ oMLX 0.6.1 est plus ancienne que 0.7.2 : elle sera remplacée (.dmg téléchargé, oMLX arrêté puis relancé, l'ancienne application gardée sous un autre nom)",
@@ -309,7 +285,9 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("installed_otherwise_key_copy_host_incompat_model_missing", func(t *testing.T) {
-		root := setupCheckParityBase(t)
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
 		keyPath := filepath.Join(root, ".local", "omlx.key")
 		const secretSettingsKey = "settings-secret-f33-never-leak"
 		const secretMCAKey = "stale-mca-secret-f33-never-leak"
@@ -324,11 +302,9 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 			[]byte("models/mlx-community/Qwen3.5-9B-MLX-4bit/model.safetensors 5700000000 sha256:0000000000000000000000000000000000000000000000000000000000000000 https://example.test/m\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "bin", "curl"), []byte("#!/bin/sh\ncase \"$*\" in\n*https://*) exit 0;;\n*\"-K -\"*) read -r h; case \"$h\" in *\"Bearer "+secretSettingsKey+"\"*) case \"$*\" in *\"%{http_code}\"*) echo 200;; *) echo '{\"data\":[]}';; esac;; *) echo 401;; esac;;\n*) echo 401;;\nesac\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		f.tools["curl"] = setupParityCurl(secretSettingsKey, `{"data":[]}`, "401", "401")
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		if strings.Contains(got, secretSettingsKey) || strings.Contains(got, secretMCAKey) {
 			t.Fatalf("fuite de secret dans la sortie :\n%s", got)
@@ -346,13 +322,22 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("unprotected_and_refused_without_settings_key", func(t *testing.T) {
+		t.Parallel()
 		t.Run("unprotected", func(t *testing.T) {
-			root := setupCheckParityBase(t)
-			if err := os.WriteFile(filepath.Join(root, "bin", "curl"), []byte("#!/bin/sh\ncase \"$*\" in *https://*) exit 0;; *\"%{http_code}\"*) echo 200;; *) echo '{\"data\":[{\"id\":\"Qwen3.5-9B-MLX-4bit\"}]}';; esac\n"), 0o700); err != nil {
-				t.Fatal(err)
+			t.Parallel()
+			f := setupCheckParityBase(t)
+			f.tools["curl"] = func(call Command) error {
+				args := strings.Join(call.Args, " ")
+				if strings.Contains(args, "https://") {
+					return nil
+				}
+				if strings.Contains(args, "%{http_code}") {
+					return commandOutput("200")(call)
+				}
+				return commandOutput(`{"data":[{"id":"Qwen3.5-9B-MLX-4bit"}]}`)(call)
 			}
 			var out bytes.Buffer
-			_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			assertOrderedLines(t, out.String(),
 				"    ✖ oMLX n'a aucune clé (il accepte toute requête venue de ce Mac) : créez-en une dans son tableau de bord (http://127.0.0.1:8000/admin)",
 				"6/13 oMLX et son modèle",
@@ -360,16 +345,16 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 		})
 
 		t.Run("refused_no_settings_key", func(t *testing.T) {
-			root := setupCheckParityBase(t)
+			t.Parallel()
+			f := setupCheckParityBase(t)
+			root := f.root
 			if err := os.WriteFile(filepath.Join(root, "omlx-base", "settings.json"),
 				[]byte(`{"auth":{"api_key":""},"server":{"host":"127.0.0.1,192.168.64.1","port":8000}}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(root, "bin", "curl"), []byte("#!/bin/sh\ncase \"$*\" in *https://*) exit 0;; *\"-K -\"*) echo 401;; *) echo 401;; esac\n"), 0o700); err != nil {
-				t.Fatal(err)
-			}
+			f.tools["curl"] = setupParityCurl("", "", "401", "")
 			var out bytes.Buffer
-			_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+			_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 			assertOrderedLines(t, out.String(),
 				"    ✖ clé de MCA refusée et aucune clé dans les réglages d'oMLX : à régler par vous",
 				"6/13 oMLX et son modèle",
@@ -378,7 +363,9 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("compatible_but_preflight_unmarked", func(t *testing.T) {
-		root := setupCheckParityBase(t)
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		root := f.root
 		if err := os.MkdirAll(filepath.Join(root, "apps", "oMLX.app", "Contents"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -386,7 +373,7 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		rc := RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		rc := f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		if rc != 0 {
 			t.Fatalf("rc=%d out=%s", rc, out.String())
 		}
@@ -402,12 +389,11 @@ func TestSetupCheckOMLXDetailsF33(t *testing.T) {
 	})
 
 	t.Run("absent_omlx_emits_no_details", func(t *testing.T) {
-		root := setupCheckParityBase(t)
-		if err := os.WriteFile(filepath.Join(root, "bin", "curl"), []byte("#!/bin/sh\ncase \"$*\" in *https://*) exit 0;; *) echo 000;; esac\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		t.Parallel()
+		f := setupCheckParityBase(t)
+		f.tools["curl"] = setupParityCurl("", "", "000", "")
 		var out bytes.Buffer
-		_ = RunSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
+		_ = f.runSetup([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out)
 		got := out.String()
 		if strings.Contains(got, "déjà là, compatible") || strings.Contains(got, "réglages d'oMLX absents") {
 			t.Fatalf("détail affiché alors qu'oMLX est absent :\n%s", got)

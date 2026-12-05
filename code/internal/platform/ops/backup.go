@@ -58,6 +58,10 @@ type zipInspectInfo struct {
 }
 
 func inspectDumpZip(zipPath string) (*zipInspectInfo, error) {
+	return inspectDumpZipInLocation(zipPath, time.Local)
+}
+
+func inspectDumpZipInLocation(zipPath string, location *time.Location) (*zipInspectInfo, error) {
 	st, err := os.Stat(zipPath)
 	if err != nil || st.IsDir() || st.Size() == 0 {
 		return nil, fmt.Errorf("archive vide ou introuvable : %s", zipPath)
@@ -78,7 +82,7 @@ func inspectDumpZip(zipPath string) (*zipInspectInfo, error) {
 		if info.SQLName == "" && dumpSQLNameRe.MatchString(name) {
 			info.SQLName = name
 			if !f.Modified.IsZero() {
-				info.DumpDate = dumpEntryTime(f).Format("02/01/2006 à 15:04")
+				info.DumpDate = dumpEntryTime(f, location).Format("02/01/2006 à 15:04")
 			} else {
 				info.DumpDate = st.ModTime().Format("02/01/2006 à 15:04")
 			}
@@ -98,7 +102,7 @@ func inspectDumpZip(zipPath string) (*zipInspectInfo, error) {
 }
 
 // unzip -l affiche les dates Unix dans le fuseau local, les dates DOS en heure murale.
-func dumpEntryTime(file *zip.File) time.Time {
+func dumpEntryTime(file *zip.File, location *time.Location) time.Time {
 	for extra := file.Extra; len(extra) >= 4; {
 		tag := binary.LittleEndian.Uint16(extra)
 		size := int(binary.LittleEndian.Uint16(extra[2:]))
@@ -109,11 +113,11 @@ func dumpEntryTime(file *zip.File) time.Time {
 		switch tag {
 		case 0x5455: // extended timestamp, drapeau de présence du mtime
 			if len(field) >= 5 && field[0]&1 != 0 {
-				return time.Unix(int64(int32(binary.LittleEndian.Uint32(field[1:]))), 0).Local()
+				return time.Unix(int64(int32(binary.LittleEndian.Uint32(field[1:]))), 0).In(location)
 			}
 		case 0x5855: // Info-ZIP Unix, atime suivi du mtime
 			if len(field) >= 8 {
-				return time.Unix(int64(int32(binary.LittleEndian.Uint32(field[4:]))), 0).Local()
+				return time.Unix(int64(int32(binary.LittleEndian.Uint32(field[4:]))), 0).In(location)
 			}
 		}
 		extra = extra[4+size:]
@@ -130,8 +134,8 @@ func verifyDumpEntry(file *zip.File) error {
 	return errors.Join(readErr, reader.Close())
 }
 
-func findForgejoPod(ctxName, ns string) string {
-	res := kubectlExec(ctxName, 15*time.Second, "-n", ns, "get", "pods",
+func (c commands) findForgejoPod(ctxName, ns string) string {
+	res := c.kubectl(ctxName, 15*time.Second, "-n", ns, "get", "pods",
 		"-l", "app.kubernetes.io/instance=forgejo",
 		"--field-selector=status.phase=Running",
 		"-o", "jsonpath={.items[0].metadata.name}")
@@ -141,24 +145,28 @@ func findForgejoPod(ctxName, ns string) string {
 	return strings.TrimSpace(res.Stdout)
 }
 
-func ensurePlatformForBackup(cfg *FolderConfig, reason string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if os.Getenv("MCA_PLATEFORME_ASSUREE") == "1" {
+func (c commands) ensurePlatformForBackup(reason string, assured bool, script string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if assured {
 		return 0
 	}
-	if platScript := strings.TrimSpace(os.Getenv("MCA_PLATEFORME_SCRIPT")); platScript != "" {
-		return runExecStream(10*time.Minute, nil, stdin, stdout, stderr, platScript, "ensure-started", reason)
+	if script != "" {
+		return c.stream(10*time.Minute, nil, stdin, stdout, stderr, script, "ensure-started", reason)
 	}
 	return RunPlatform([]string{"ensure-started", reason}, stdin, stdout, stderr)
 }
 
 // RunDump porte `mca-platform dump` (C-121).
 func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+	return (operation{}).dump(ProjectRoot(), os.Getenv("MCA_PLATEFORME_ASSUREE") == "1", strings.TrimSpace(os.Getenv("MCA_PLATEFORME_SCRIPT")), args, stdin, stdout, stderr)
+}
+
+func (c operation) dump(root string, assured bool, script string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	cfg, err := c.loadFolder(root)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	ns := EnvValue(cfg.PlatformDir, "FORGEJO_NAMESPACE", DefaultForgejoNS)
+	ns := c.envValue(cfg.PlatformDir, "FORGEJO_NAMESPACE", DefaultForgejoNS)
 
 	localDump := ""
 	if len(args) > 0 {
@@ -184,14 +192,14 @@ func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	partial := localDump + ".partiel"
 
-	if rc := ensurePlatformForBackup(cfg, "sauvegarde de Forgejo", stdin, stdout, stderr); rc != 0 {
+	if rc := c.ensurePlatformForBackup("sauvegarde de Forgejo", assured, script, stdin, stdout, stderr); rc != 0 {
 		if rc == 2 {
 			return 2
 		}
 		_, _ = fmt.Fprintln(stderr, "❌ démarrage impossible : la sauvegarde n'a pas été lancée.")
 		return 1
 	}
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+	if _, rc := c.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
 
@@ -203,7 +211,7 @@ func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	_, _ = fmt.Fprintln(stdout, "🔍 Recherche du pod Forgejo...")
-	pod := findForgejoPod(cfg.KubeContext, ns)
+	pod := c.findForgejoPod(cfg.KubeContext, ns)
 	if pod == "" {
 		_, _ = fmt.Fprintf(stderr, "❌ aucun pod Forgejo en service (namespace %s, contexte %s).\n", ns, cfg.KubeContext)
 		return 1
@@ -211,7 +219,7 @@ func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "📦 Pod : %s\n", pod)
 
 	_, _ = fmt.Fprintln(stdout, "🚀 Génération du dump...")
-	dumpRes := kubectlExec(cfg.KubeContext, 10*time.Minute, "exec", "-n", ns, "-c", "forgejo", pod, "--",
+	dumpRes := c.kubectl(cfg.KubeContext, 10*time.Minute, "exec", "-n", ns, "-c", "forgejo", pod, "--",
 		"forgejo", "dump", "-c", "/data/gitea/conf/app.ini", "-f", "/tmp/forgejo-dump.zip")
 	if dumpRes.Err != nil {
 		if msg := strings.TrimSpace(dumpRes.Stdout + "\n" + dumpRes.Stderr); msg != "" {
@@ -223,9 +231,9 @@ func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	_, _ = fmt.Fprintln(stdout, "📥 Rapatriement de l'archive...")
 	_ = os.Remove(partial)
-	cpRes := kubectlExec(cfg.KubeContext, 10*time.Minute, "cp", "-n", ns, "-c", "forgejo",
+	cpRes := c.kubectl(cfg.KubeContext, 10*time.Minute, "cp", "-n", ns, "-c", "forgejo",
 		pod+":/tmp/forgejo-dump.zip", partial)
-	_ = kubectlExec(cfg.KubeContext, 30*time.Second, "exec", "-n", ns, "-c", "forgejo", pod, "--",
+	_ = c.kubectl(cfg.KubeContext, 30*time.Second, "exec", "-n", ns, "-c", "forgejo", pod, "--",
 		"rm", "-f", "/tmp/forgejo-dump.zip")
 	if cpRes.Err != nil {
 		_ = os.Remove(partial)
@@ -251,7 +259,7 @@ func RunDump(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "❌ remplacement de la sauvegarde impossible : %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "✅ Sauvegarde terminée : %s (%s, %d dépôts)\n", localDump, humanDiskUsage(localDump, info.Size), len(info.Repos))
+	_, _ = fmt.Fprintf(stdout, "✅ Sauvegarde terminée : %s (%s, %d dépôts)\n", localDump, c.humanDiskUsage(localDump, info.Size), len(info.Repos))
 	return 0
 }
 
@@ -270,12 +278,12 @@ func qualifyRestoreImageRef(ref string) string {
 // systématiquement (`local/...` → `docker.io/local/...`) quelle que soit sa source.
 // Priorité : RESTORE_HELPER_IMAGE, puis LOCALIMAGE\trestore-go, puis LOCALIMAGE\trestore
 // dans .local/offline-images/versions.lock, puis restore-image.ref, et enfin DefaultRestoreImage.
-func resolveRestoreHelperImage(root string) string {
-	return qualifyRestoreImageRef(selectRestoreHelperImage(root))
+func (c operation) resolveRestoreHelperImage(root string) string {
+	return qualifyRestoreImageRef(c.selectRestoreHelperImage(root))
 }
 
-func selectRestoreHelperImage(root string) string {
-	if v := strings.TrimSpace(os.Getenv("RESTORE_HELPER_IMAGE")); v != "" {
+func (c operation) selectRestoreHelperImage(root string) string {
+	if v := strings.TrimSpace(c.getenv("RESTORE_HELPER_IMAGE")); v != "" {
 		return v
 	}
 	lockPath := filepath.Join(root, ".local", "offline-images", "versions.lock")
@@ -366,8 +374,8 @@ func restoreNodeReportsImage(node corev1.Node, image string) bool {
 	return false
 }
 
-func kiacRestoreImagePresent(node, image string) (bool, error) {
-	res := runExec(20*time.Second, nil, nil, "container", "exec", node, "ctr", "-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images", "ls", "-q")
+func (c operation) kiacRestoreImagePresent(node, image string) (bool, error) {
+	res := c.capture(context.Background(), 20*time.Second, nil, nil, "container", "exec", node, "ctr", "-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images", "ls", "-q")
 	if res.Err != nil {
 		return false, fmt.Errorf("vérification de l'image %s sur le nœud %s impossible : %w (%s)", image, node, res.Err, strings.TrimSpace(res.Stderr))
 	}
@@ -375,9 +383,9 @@ func kiacRestoreImagePresent(node, image string) (bool, error) {
 }
 
 // ensureRestoreHelperImageLoaded confirme l'image sur chaque nœud où le pod d'aide peut être planifié.
-func ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
+func (c operation) ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
 	helperImg = qualifyRestoreImageRef(helperImg)
-	nodesRes := kubectlExec(cfg.KubeContext, 15*time.Second, "get", "nodes", "-o", "json")
+	nodesRes := c.kubectl(cfg.KubeContext, 15*time.Second, "get", "nodes", "-o", "json")
 	if nodesRes.Err != nil {
 		return fmt.Errorf("liste des nœuds illisible : %w (%s)", nodesRes.Err, strings.TrimSpace(nodesRes.Stderr))
 	}
@@ -399,7 +407,7 @@ func ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
 	if len(eligibleNodes) == 0 {
 		return errors.New("aucun nœud éligible pour le pod d'aide")
 	}
-	if drivers.DefaultPlatform() == drivers.PlatformLinuxK3s {
+	if c.defaultPlatform() == drivers.PlatformLinuxK3s {
 		if len(missing) == 0 {
 			return nil
 		}
@@ -407,7 +415,7 @@ func ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
 		machineID, err := os.ReadFile("/etc/machine-id")
 		localID := strings.TrimSpace(string(machineID))
 		if len(nodes.Items) == 1 && err == nil && localID != "" && localID == nodes.Items[0].Status.NodeInfo.MachineID {
-			res := runExec(20*time.Second, nil, nil, "k3s", "ctr", "-n", "k8s.io", "images", "ls", "-q")
+			res := c.capture(context.Background(), 20*time.Second, nil, nil, "k3s", "ctr", "-n", "k8s.io", "images", "ls", "-q")
 			if res.Err == nil && hasRestoreImage(strings.Fields(res.Stdout), helperImg) {
 				return nil
 			}
@@ -419,7 +427,7 @@ func ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
 	// vérifier le runtime containerd de chaque nœud éligible avant tout arrêt de Forgejo.
 	loadNodes := make([]string, 0, len(eligibleNodes))
 	for _, node := range eligibleNodes {
-		present, err := kiacRestoreImagePresent(node, helperImg)
+		present, err := c.kiacRestoreImagePresent(node, helperImg)
 		if err != nil {
 			return err
 		}
@@ -432,13 +440,13 @@ func ensureRestoreHelperImageLoaded(cfg *FolderConfig, helperImg string) error {
 	}
 	if strings.HasPrefix(helperImg, "docker.io/local/") {
 		shortRef := strings.TrimPrefix(helperImg, "docker.io/")
-		_ = runExec(15*time.Second, nil, nil, "container", "image", "tag", shortRef, helperImg)
+		_ = c.capture(context.Background(), 15*time.Second, nil, nil, "container", "image", "tag", shortRef, helperImg)
 	}
-	if res := runExec(3*time.Minute, nil, nil, "kiac", "load", "image", "--name", cfg.ClusterName, helperImg); res.Err != nil {
+	if res := c.capture(context.Background(), 3*time.Minute, nil, nil, "kiac", "load", "image", "--name", cfg.ClusterName, helperImg); res.Err != nil {
 		return fmt.Errorf("chargement de l'image %s dans %s (nœuds : %s) : %w (%s)", helperImg, cfg.ClusterName, strings.Join(loadNodes, ", "), res.Err, strings.TrimSpace(res.Stderr))
 	}
 	for _, node := range loadNodes {
-		present, err := kiacRestoreImagePresent(node, helperImg)
+		present, err := c.kiacRestoreImagePresent(node, helperImg)
 		if err != nil {
 			return err
 		}
@@ -494,16 +502,20 @@ spec:
 }
 
 // RunRestore porte `mca-platform restore` en utilisant l'image dédiée `local/mca-restore` (C-121).
-func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc int) {
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).restore(args, stdin, stdout, stderr)
+}
+
+func (c operation) restore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc int) {
+	cfg, err := c.loadFolder(c.projectRoot())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	ns := EnvValue(cfg.PlatformDir, "FORGEJO_NAMESPACE", DefaultForgejoNS)
+	ns := c.envValue(cfg.PlatformDir, "FORGEJO_NAMESPACE", DefaultForgejoNS)
 	helperName := "forgejo-restauration"
-	helperUID := EnvValue(cfg.PlatformDir, "RESTORE_HELPER_UID", "1000")
-	readyTimeout := EnvValue(cfg.PlatformDir, "RESTORE_READY_TIMEOUT", "300s")
+	helperUID := c.envValue(cfg.PlatformDir, "RESTORE_HELPER_UID", "1000")
+	readyTimeout := c.envValue(cfg.PlatformDir, "RESTORE_READY_TIMEOUT", "300s")
 
 	dumpPath := ""
 	yes := false
@@ -542,10 +554,10 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 	}
 	_, _ = fmt.Fprintf(stdout, "✔ %s : sauvegarde du %s, %d dépôts, %d octets\n", dumpPath, info.DumpDate, len(info.Repos), info.Size)
 
-	if _, rc := OwnerCheck(cfg, "start", stderr); rc != 0 {
+	if _, rc := c.ownerCheck(cfg, "start", stderr); rc != 0 {
 		return rc
 	}
-	if rc := ensurePlatformForBackup(cfg, "restauration de Forgejo", stdin, stdout, stderr); rc != 0 {
+	if rc := c.ensurePlatformForBackup("restauration de Forgejo", c.getenv("MCA_PLATEFORME_ASSUREE") == "1", strings.TrimSpace(c.getenv("MCA_PLATEFORME_SCRIPT")), stdin, stdout, stderr); rc != 0 {
 		if rc == 2 {
 			return 2
 		}
@@ -555,12 +567,12 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 
 	// 2. Aperçu
 	_, _ = fmt.Fprintln(stdout, "\n=== 2. Ce que la restauration va changer ===")
-	pod := findForgejoPod(cfg.KubeContext, ns)
+	pod := c.findForgejoPod(cfg.KubeContext, ns)
 	if pod == "" {
 		_, _ = fmt.Fprintf(stderr, "❌ Forgejo ne tourne pas (namespace %s, contexte %s) : rien n'a été modifié.\n", ns, cfg.KubeContext)
 		return 1
 	}
-	reposRoot := strings.TrimSpace(kubectlExec(cfg.KubeContext, 15*time.Second, "-n", ns, "exec", "-c", "forgejo", pod, "--",
+	reposRoot := strings.TrimSpace(c.kubectl(cfg.KubeContext, 15*time.Second, "-n", ns, "exec", "-c", "forgejo", pod, "--",
 		"sed", "-n", `s/^ROOT *= *//p`, "/data/gitea/conf/app.ini").Stdout)
 	if reposRoot == "" {
 		reposRoot = "/data/git/gitea-repositories"
@@ -568,7 +580,7 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 		reposRoot = strings.TrimSpace(reposRoot[:idx])
 	}
 
-	curRepos := listRemoteRepos(cfg.KubeContext, ns, pod, reposRoot)
+	curRepos := c.listRemoteRepos(cfg.KubeContext, ns, pod, reposRoot)
 	gone, back := diffSortedStrings(curRepos, info.Repos)
 	for _, r := range gone {
 		_, _ = fmt.Fprintf(stdout, "  dépôt SUPPRIMÉ (créé après la sauvegarde) : %s\n", r)
@@ -579,8 +591,8 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 	if len(gone) == 0 && len(back) == 0 {
 		_, _ = fmt.Fprintf(stdout, "  dépôts : mêmes dépôts ; leur contenu, les PR, issues, comptes et paquets reviennent à l'état du %s\n", info.DumpDate)
 	}
-	repo := EnvValue(cfg.PlatformDir, "GITOPS_REPO", "ci-admin/apps-gitops")
-	changes, err := restoreProductionPreview(dumpPath, repo, cfg.KubeContext, ns, pod, reposRoot, stdout)
+	repo := c.envValue(cfg.PlatformDir, "GITOPS_REPO", "ci-admin/apps-gitops")
+	changes, err := c.restoreProductionPreview(dumpPath, repo, cfg.KubeContext, ns, pod, reposRoot, stdout)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "❌ aperçu de production impossible : %v\n", err)
 		return 1
@@ -607,28 +619,21 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 		_, _ = fmt.Fprintf(stderr, "❌ dossier de sauvegarde de sécurité : %v\n", err)
 		return 1
 	}
-	prevAssured := os.Getenv("MCA_PLATEFORME_ASSUREE")
-	_ = os.Setenv("MCA_PLATEFORME_ASSUREE", "1")
-	dumpRC := RunDump([]string{safetyPath}, stdin, stdout, stderr)
-	if prevAssured == "" {
-		_ = os.Unsetenv("MCA_PLATEFORME_ASSUREE")
-	} else {
-		_ = os.Setenv("MCA_PLATEFORME_ASSUREE", prevAssured)
-	}
+	dumpRC := c.dump(cfg.PlatformDir, true, "", []string{safetyPath}, stdin, stdout, stderr)
 	if dumpRC != 0 {
 		_, _ = fmt.Fprintln(stderr, "❌ sauvegarde de sécurité impossible : restauration abandonnée, rien n'a été modifié.")
 		return 1
 	}
 
 	// 4. Arrêt de Forgejo et remplacement via pod d'aide Go dédié (`local/mca-restore`, C-121)
-	pvc := strings.TrimSpace(kubectlExec(cfg.KubeContext, 15*time.Second, "-n", ns, "get", "deploy", "forgejo",
+	pvc := strings.TrimSpace(c.kubectl(cfg.KubeContext, 15*time.Second, "-n", ns, "get", "deploy", "forgejo",
 		"-o", `jsonpath={.spec.template.spec.volumes[?(@.persistentVolumeClaim)].persistentVolumeClaim.claimName}`).Stdout)
 	if pvc == "" {
 		_, _ = fmt.Fprintln(stderr, "❌ volume de Forgejo introuvable : rien n'a été modifié.")
 		return 1
 	}
-	helperImg := resolveRestoreHelperImage(cfg.PlatformDir)
-	if err := ensureRestoreHelperImageLoaded(cfg, helperImg); err != nil {
+	helperImg := c.resolveRestoreHelperImage(cfg.PlatformDir)
+	if err := c.ensureRestoreHelperImageLoaded(cfg, helperImg); err != nil {
 		_, _ = fmt.Fprintf(stderr, "❌ image du pod d'aide : %v ; aucune donnée de Forgejo modifiée.\n", err)
 		return 1
 	}
@@ -648,7 +653,7 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 		}
 	}()
 	kc := func(timeout time.Duration, args ...string) cmdRes {
-		return runExecContext(ctx, timeout, nil, nil, "kubectl", append([]string{"--context", cfg.KubeContext}, args...)...)
+		return c.capture(ctx, timeout, nil, nil, "kubectl", append([]string{"--context", cfg.KubeContext}, args...)...)
 	}
 	helperStop := func() error {
 		if res := kc(1*time.Minute, "-n", ns, "delete", "pod", helperName, "--ignore-not-found", "--wait=true"); res.Err != nil {
@@ -661,7 +666,7 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 			return err
 		}
 		podYAML := buildRestoreHelperPodYAML(ns, helperName, helperImg, pvc, helperUID)
-		if res := runExecContext(ctx, 30*time.Second, nil, strings.NewReader(podYAML), "kubectl", "--context", cfg.KubeContext, "apply", "-f", "-"); res.Err != nil {
+		if res := c.capture(ctx, 30*time.Second, nil, strings.NewReader(podYAML), "kubectl", "--context", cfg.KubeContext, "apply", "-f", "-"); res.Err != nil {
 			return fmt.Errorf("création pod d'aide (%s) : %s", helperImg, strings.TrimSpace(res.Stderr))
 		}
 		if res := kc(3*time.Minute, "-n", ns, "wait", "--for=condition=Ready", "pod/"+helperName, "--timeout=180s"); res.Err != nil {
@@ -697,15 +702,15 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 			return false
 		}
 		sleepDur := 2 * time.Second
-		if os.Getenv("PLATEFORME_PAS_SECONDES") == "0" {
+		if c.getenv("PLATEFORME_PAS_SECONDES") == "0" {
 			sleepDur = 0
 		}
 		maxChecks := 30
-		if os.Getenv("PLATEFORME_PAS_SECONDES") == "0" {
+		if c.getenv("PLATEFORME_PAS_SECONDES") == "0" {
 			maxChecks = 3
 		}
 		for i := 0; i < maxChecks; i++ {
-			p := findForgejoPod(cfg.KubeContext, ns)
+			p := c.findForgejoPod(cfg.KubeContext, ns)
 			if p != "" {
 				hRes := kc(10*time.Second, "-n", ns, "exec", "-c", "forgejo", p, "--",
 					"wget", "-q", "-O-", "http://127.0.0.1:3000/api/healthz")
@@ -789,7 +794,7 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 			_, _ = fmt.Fprintf(stderr, "❌ retour arrière non confirmé : %v ; sauvegarde de sécurité : %s\n", cause, safetyPath)
 			return 1
 		}
-		if err := ensureRestoreHelperImageLoaded(cfg, helperImg); err != nil {
+		if err := c.ensureRestoreHelperImageLoaded(cfg, helperImg); err != nil {
 			return rollbackFailure(err)
 		}
 		if _, err := forgejoStop(); err != nil {
@@ -815,12 +820,12 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 		return 1
 	}
 
-	pod = findForgejoPod(cfg.KubeContext, ns)
+	pod = c.findForgejoPod(cfg.KubeContext, ns)
 	if hRes := kc(1*time.Minute, "-n", ns, "exec", "-c", "forgejo", pod, "--",
 		"forgejo", "admin", "regenerate", "hooks", "-c", "/data/gitea/conf/app.ini"); hRes.Err != nil {
 		_, _ = fmt.Fprintf(stderr, "⚠ régénération des crochets git impossible : kubectl --context %s -n %s exec deploy/forgejo -- forgejo admin regenerate hooks -c /data/gitea/conf/app.ini\n", cfg.KubeContext, ns)
 	}
-	afterRepos := listRemoteRepos(cfg.KubeContext, ns, pod, reposRoot)
+	afterRepos := c.listRemoteRepos(cfg.KubeContext, ns, pod, reposRoot)
 	if ctx.Err() != nil {
 		return 1
 	}
@@ -848,8 +853,8 @@ func RunRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) (rc in
 	return 0
 }
 
-func listRemoteRepos(ctxName, ns, pod, reposRoot string) []string {
-	res := kubectlExec(ctxName, 30*time.Second, "-n", ns, "exec", "-c", "forgejo", pod, "--",
+func (c operation) listRemoteRepos(ctxName, ns, pod, reposRoot string) []string {
+	res := c.kubectl(ctxName, 30*time.Second, "-n", ns, "exec", "-c", "forgejo", pod, "--",
 		"find", reposRoot, "-mindepth", "2", "-maxdepth", "2", "-name", "*.git")
 	if res.Err != nil {
 		return nil
@@ -908,8 +913,8 @@ func equalStringSlices(a, b []string) bool {
 	return true
 }
 
-func humanDiskUsage(path string, fallbackBytes int64) string {
-	res := runExec(5*time.Second, nil, nil, "du", "-h", path)
+func (c operation) humanDiskUsage(path string, fallbackBytes int64) string {
+	res := c.capture(context.Background(), 5*time.Second, nil, nil, "du", "-h", path)
 	if res.Err == nil {
 		line := strings.TrimSpace(res.Stdout)
 		if idx := strings.IndexAny(line, " \t"); idx > 0 {

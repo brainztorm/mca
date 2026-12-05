@@ -1,13 +1,13 @@
 package ops
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,12 +20,12 @@ import (
 
 // FolderConfig porte l'identité publique du dossier de travail MCA (C-117, portage de platform_folder.sh).
 type FolderConfig struct {
-	PlatformDir     string
-	Origin          string
-	ClusterName     string
-	KubeContext     string
-	HostsFile       string
-	KeyFile         string
+	PlatformDir string
+	Origin      string
+	ClusterName string
+	KubeContext string
+	HostsFile   string
+	KeyFile     string
 }
 
 // OwnerReceipt est le reçu public écrit dans `.local/state/platform-installation.json` et dans la ConfigMap `mca-installation`.
@@ -45,6 +45,10 @@ func LoadPlatformFolder(root string) (*FolderConfig, error) {
 	if root == "" {
 		root = ProjectRoot()
 	}
+	return loadPlatformFolder(root, EnvValue, os.Getenv)
+}
+
+func loadPlatformFolder(root string, envValue func(string, string, string) string, getenv func(string) string) (*FolderConfig, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -56,10 +60,10 @@ func LoadPlatformFolder(root string) (*FolderConfig, error) {
 	cfg := &FolderConfig{
 		PlatformDir: abs,
 		Origin:      "environnement ou config/mca.env",
-		ClusterName: EnvValue(abs, "CLUSTER_NAME", DefaultClusterName),
-		KubeContext: EnvValue(abs, "KUBE_CONTEXT", DefaultKubeContext),
-		HostsFile:   os.Getenv("MCA_MAC_HOSTS_FILE"),
-		KeyFile:     os.Getenv("OMLX_API_KEY_FILE"),
+		ClusterName: envValue(abs, "CLUSTER_NAME", DefaultClusterName),
+		KubeContext: envValue(abs, "KUBE_CONTEXT", DefaultKubeContext),
+		HostsFile:   getenv("MCA_MAC_HOSTS_FILE"),
+		KeyFile:     getenv("OMLX_API_KEY_FILE"),
 	}
 	return cfg, nil
 }
@@ -133,7 +137,11 @@ func saveOwnerReceiptAtomic(path string, rec *OwnerReceipt) error {
 // OwnerProbe interroge la ConfigMap `mca-installation` du cluster.
 // Retourne (trace, apiAvailable). Une API joignable sans ConfigMap retourne (nil, true).
 func OwnerProbe(cfg *FolderConfig) (*OwnerReceipt, bool) {
-	res := runExec(5*time.Second, nil, nil, "kubectl",
+	return (commands{}).ownerProbe(cfg)
+}
+
+func (c commands) ownerProbe(cfg *FolderConfig) (*OwnerReceipt, bool) {
+	res := c.capture(context.Background(), 5*time.Second, nil, nil, "kubectl",
 		"--context", cfg.KubeContext,
 		"--cache-dir", DefaultKubeCacheDir,
 		"--request-timeout=3s",
@@ -161,7 +169,7 @@ func OwnerProbe(cfg *FolderConfig) (*OwnerReceipt, bool) {
 	return &rec, true
 }
 
-func otherOwnerFolders(cfg *FolderConfig) []string {
+func otherOwnerFolders(cfg *FolderConfig, lanDirs string) []string {
 	seen := map[string]bool{cfg.PlatformDir: true}
 	var others []string
 	check := func(dir string) {
@@ -180,7 +188,7 @@ func otherOwnerFolders(cfg *FolderConfig) []string {
 			others = append(others, dir)
 		}
 	}
-	for _, entry := range strings.Fields(os.Getenv("MCA_LAN_DIRS")) {
+	for _, entry := range strings.Fields(lanDirs) {
 		if _, d, ok := strings.Cut(entry, "="); ok {
 			check(d)
 		}
@@ -206,12 +214,16 @@ func ownerError(cfg *FolderConfig, stderr io.Writer, detail string) int {
 // OwnerCheck contrôle la propriété de la plateforme avant lecture, mutation, démarrage ou installation (C-117).
 // Retourne (trace, code) où code == 0 autorise et code == 2 refuse.
 func OwnerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt, int) {
+	return (operation{}).ownerCheck(cfg, mode, stderr)
+}
+
+func (c operation) ownerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt, int) {
 	receiptPath := cfg.ReceiptPath()
 	_, receiptExists := os.Lstat(receiptPath)
 	hasReceipt := receiptExists == nil
 
 	if mode == "start" {
-		others := otherOwnerFolders(cfg)
+		others := otherOwnerFolders(cfg, c.getenv("MCA_LAN_DIRS"))
 		if hasReceipt || len(others) > 0 {
 			macDrv := drivers.NewMacKiacDriver(drivers.Options{ClusterName: cfg.ClusterName, KubeContext: cfg.KubeContext})
 			running, _ := macDrv.RunningNodes()
@@ -228,7 +240,7 @@ func OwnerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt
 		}
 	}
 
-	if trace, apiOK := OwnerProbe(cfg); apiOK {
+	if trace, apiOK := c.ownerProbe(cfg); apiOK {
 		if trace == nil {
 			if mode != "read" && hasReceipt {
 				return nil, ownerError(cfg, stderr, "trace attendue absente du cluster")
@@ -277,8 +289,8 @@ func OwnerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt
 	}
 
 	if mode == "start" {
-		if res := runExec(10*time.Second, nil, nil, "container", "system", "status"); res.Err == nil {
-			kRes := runExec(15*time.Second, nil, nil, "kiac", "get", "clusters")
+		if res := c.capture(context.Background(), 10*time.Second, nil, nil, "container", "system", "status"); res.Err == nil {
+			kRes := c.capture(context.Background(), 15*time.Second, nil, nil, "kiac", "get", "clusters")
 			if kRes.Err != nil {
 				return nil, ownerError(cfg, stderr, "inventaire indisponible et reçu absent : démarrage refusé, propriété non prouvée")
 			}
@@ -293,18 +305,18 @@ func OwnerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt
 				return nil, ownerError(cfg, stderr, fmt.Sprintf("autre plateforme MCA sur ce Mac (%s) : utilisez son dossier d'installation", strings.Join(others, "\n")))
 			}
 		}
-		if os.Getenv("MCA_ADOPT_START") == cfg.ClusterName {
+		if c.getenv("MCA_ADOPT_START") == cfg.ClusterName {
 			return nil, 0
 		}
 		return nil, ownerError(cfg, stderr, fmt.Sprintf("API injoignable et reçu absent : démarrage refusé. Pour rattacher cette plateforme à ce dossier : CONFIRM_ADOPT=%s mca-platform day0 --adopt-platform (démarre la plateforme, lit sa trace, refuse si elle appartient à un autre dossier)", cfg.ClusterName))
 	}
 
 	// Absence de contexte : installation neuve ou commandes sans cluster.
-	if !hasKubeContext(cfg.KubeContext) {
-		if _, err := exec.LookPath("kiac"); err != nil {
+	if !c.hasKubeContext(cfg.KubeContext) {
+		if _, err := c.lookPath("kiac"); err != nil {
 			return nil, 0
 		}
-		kRes := runExec(15*time.Second, nil, nil, "kiac", "get", "clusters")
+		kRes := c.capture(context.Background(), 15*time.Second, nil, nil, "kiac", "get", "clusters")
 		if kRes.Err != nil {
 			return nil, ownerError(cfg, stderr, "impossible de vérifier les plateformes existantes")
 		}
@@ -319,8 +331,8 @@ func OwnerCheck(cfg *FolderConfig, mode string, stderr io.Writer) (*OwnerReceipt
 	return nil, ownerError(cfg, stderr, "API injoignable et reçu absent : propriété impossible à vérifier")
 }
 
-func hasKubeContext(ctxName string) bool {
-	res := runExec(10*time.Second, nil, nil, "kubectl", "config", "get-contexts", "-o", "name")
+func (c commands) hasKubeContext(ctxName string) bool {
+	res := c.capture(context.Background(), 10*time.Second, nil, nil, "kubectl", "config", "get-contexts", "-o", "name")
 	if res.Err != nil {
 		return false
 	}
@@ -459,7 +471,6 @@ func OwnerAdopt(cfg *FolderConfig, platform string, stdin io.Reader, stdout, std
 	}
 	return OwnerPublish(cfg, "adopted")
 }
-
 
 func physicalPath(p string) (string, error) {
 	dir, err := filepath.EvalSymlinks(filepath.Dir(p))

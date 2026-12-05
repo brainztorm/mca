@@ -53,6 +53,18 @@ type PlatformIdentity struct {
 }
 
 // PlatformStatus est la structure JSON exacte émise par `platform status --json [--work]` (C-118).
+type runningMacNodes interface {
+	RunningNodes() ([]string, error)
+}
+
+type macShutdown interface {
+	StopWithReport(io.Writer) error
+}
+
+type macForcedShutdown interface {
+	StopForcedWithReport(io.Writer) error
+}
+
 type PlatformStatus struct {
 	Etat                string            `json:"etat"`
 	DernierEtat         *string           `json:"dernier_etat"`
@@ -73,8 +85,8 @@ type PlatformStatus struct {
 	Identite            *PlatformIdentity `json:"identite,omitempty"`
 }
 
-func platformMilestone(stdout io.Writer, id, text string) {
-	if os.Getenv("MCA_JALONS") == "1" {
+func (o operation) platformMilestone(stdout io.Writer, id, text string) {
+	if o.getenv("MCA_JALONS") == "1" {
 		_, _ = fmt.Fprintf(stdout, "::jalon:: %s %s\n", id, text)
 	}
 }
@@ -109,13 +121,13 @@ func platformUsage() string {
 `
 }
 
-func apiResponds(ctxName string) bool {
-	res := kubectlExec(ctxName, 6*time.Second, "--request-timeout=5s", "get", "--raw", "/readyz")
+func (o operation) apiResponds(ctxName string) bool {
+	res := o.kubectl(ctxName, 6*time.Second, "--request-timeout=5s", "get", "--raw", "/readyz")
 	return res.Err == nil
 }
 
-func readStateCM(ctxName string) map[string]string {
-	res := kubectlExec(ctxName, 6*time.Second, "--request-timeout=6s", "-n", "mca-system",
+func (o operation) readStateCM(ctxName string) map[string]string {
+	res := o.kubectl(ctxName, 6*time.Second, "--request-timeout=6s", "-n", "mca-system",
 		"get", "configmap", DefaultStateCM, "-o", "json")
 	if res.Err != nil || strings.TrimSpace(res.Stdout) == "" {
 		return nil
@@ -129,9 +141,9 @@ func readStateCM(ctxName string) map[string]string {
 	return cm.Data
 }
 
-func patchStateCM(ctxName string, updates map[string]any) error {
+func (o operation) patchStateCM(ctxName string, updates map[string]any) error {
 	patchBytes, _ := json.Marshal(map[string]any{"data": updates})
-	res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM,
+	res := o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM,
 		"--type", "merge", "-p", string(patchBytes))
 	if res.Err != nil {
 		// Créer la ConfigMap si absente.
@@ -159,20 +171,20 @@ func patchStateCM(ctxName string, updates map[string]any) error {
 			Data: data,
 		}
 		raw, _ := json.Marshal(cmObj)
-		res = runExec(10*time.Second, nil, strings.NewReader(string(raw)), "kubectl", "--context", ctxName, "apply", "-f", "-")
+		res = o.captureCommand(10*time.Second, nil, strings.NewReader(string(raw)), "kubectl", "--context", ctxName, "apply", "-f", "-")
 	}
 	return res.Err
 }
 
-func writePlatformState(ctxName, stateFile, etat, geste string) {
+func (o operation) writePlatformState(ctxName, stateFile, etat, geste string) {
 	now := time.Now().Unix()
 	depuis := now
-	if cm := readStateCM(ctxName); cm != nil && cm["etat"] == etat {
+	if cm := o.readStateCM(ctxName); cm != nil && cm["etat"] == etat {
 		if d, err := strconv.ParseInt(cm["depuis"], 10, 64); err == nil && d > 0 {
 			depuis = d
 		}
 	}
-	_ = patchStateCM(ctxName, map[string]any{
+	_ = o.patchStateCM(ctxName, map[string]any{
 		"etat":            etat,
 		"depuis":          strconv.FormatInt(depuis, 10),
 		"geste":           geste,
@@ -187,18 +199,18 @@ func writePlatformState(ctxName, stateFile, etat, geste string) {
 	})
 }
 
-func deducePlatformState(ctxName string) (etat, geste string) {
-	if kubectlExec(ctxName, 6*time.Second, "-n", "mca-system", "get", "cronjob", "renovate").Err != nil {
+func (c commands) deducePlatformState(ctxName string) (etat, geste string) {
+	if c.kubectl(ctxName, 6*time.Second, "-n", "mca-system", "get", "cronjob", "renovate").Err != nil {
 		return "pause", "installation"
 	}
-	projects := kubectlExec(ctxName, 6*time.Second, "-n", "mca-system", "get", "configmap", "mca-validated-projects", "-o", "jsonpath={.data.projects}")
+	projects := c.kubectl(ctxName, 6*time.Second, "-n", "mca-system", "get", "configmap", "mca-validated-projects", "-o", "jsonpath={.data.projects}")
 	var names []string
 	if projects.Err != nil || json.Unmarshal([]byte(projects.Stdout), &names) != nil || len(names) == 0 {
 		return "pause", "installation"
 	}
-	susp := strings.TrimSpace(kubectlExec(ctxName, 6*time.Second, "-n", "mca-system",
+	susp := strings.TrimSpace(c.kubectl(ctxName, 6*time.Second, "-n", "mca-system",
 		"get", "cronjob", "renovate", "-o", "jsonpath={.spec.suspend}").Stdout)
-	fault := strings.TrimSpace(kubectlExec(ctxName, 6*time.Second, "-n", "mca-system",
+	fault := strings.TrimSpace(c.kubectl(ctxName, 6*time.Second, "-n", "mca-system",
 		"get", "configmap", pannesCMName, "-o", "jsonpath={.data.renovate}").Stdout)
 	if susp == "true" && fault == "" {
 		return "pause", "suspendu"
@@ -206,24 +218,24 @@ func deducePlatformState(ctxName string) (etat, geste string) {
 	return "production", "production"
 }
 
-func readPlatformStateName(ctxName string) string {
-	if cm := readStateCM(ctxName); cm != nil && cm["etat"] != "" {
+func (o operation) readPlatformStateName(ctxName string) string {
+	if cm := o.readStateCM(ctxName); cm != nil && cm["etat"] != "" {
 		return cm["etat"]
 	}
-	e, _ := deducePlatformState(ctxName)
+	e, _ := o.deducePlatformState(ctxName)
 	return e
 }
 
-func isTestInProgress(ctxName string) bool {
-	return readPlatformStateName(ctxName) == "test"
+func (o operation) isTestInProgress(ctxName string) bool {
+	return o.readPlatformStateName(ctxName) == "test"
 }
 
 func shSingleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
 }
 
-func controllerHealthz(ctxName string) (paused bool, ok bool) {
-	p, valid := controllerHealthzFull(ctxName)
+func (o operation) controllerHealthz(ctxName string) (paused bool, ok bool) {
+	p, valid := o.controllerHealthzFull(ctxName)
 	return p, valid
 }
 
@@ -234,14 +246,14 @@ type pauseAPIResponse struct {
 	Erreurs    []string         `json:"erreurs"`
 }
 
-func controllerPauseAPI(ctxName, action string) (*pauseAPIResponse, error) {
+func (o operation) controllerPauseAPI(ctxName, action string) (*pauseAPIResponse, error) {
 	payloadBytes, _ := json.Marshal(struct {
 		Action string `json:"action"`
 		Par    string `json:"par"`
 	}{Action: action, Par: "platform " + action})
 	script := `wget -q -O - --header "Authorization: Bearer $MCA_API_TOKEN" --header 'Content-Type: application/json' --post-data ` +
 		shSingleQuote(string(payloadBytes)) + ` http://127.0.0.1:8000/api/admin/platform-pause`
-	res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
+	res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
 		"-c", "controller", "--", "sh", "-c", script)
 	var parsed pauseAPIResponse
 	_ = json.Unmarshal([]byte(strings.TrimSpace(res.Stdout)), &parsed)
@@ -256,7 +268,11 @@ func controllerPauseAPI(ctxName, action string) (*pauseAPIResponse, error) {
 }
 
 func probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
-	fm := ReadStateFile(StateFilePath(cfg.PlatformDir))
+	return (operation{}).probePlatformStatus(drv, cfg)
+}
+
+func (o operation) probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
+	fm := ReadStateFile(o.stateFilePath(cfg.PlatformDir))
 	st := PlatformStatus{
 		Arretee:             jsonBool(fm, "arretee"),
 		TestCoupe:           jsonIntPtr(fm, "test_coupe"),
@@ -267,7 +283,7 @@ func probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
 	}
 
 	exists, existsErr := drv.ClusterExists()
-	ctxPresent := hasKubeContext(cfg.KubeContext)
+	ctxPresent := o.hasKubeContext(cfg.KubeContext)
 	if drv.Name() == drivers.PlatformLinuxK3s && exists {
 		ctxPresent = true
 	}
@@ -280,13 +296,13 @@ func probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
 	}
 
 	nodesRunning := true
-	if macDrv, ok := drv.(*drivers.MacKiacDriver); ok {
+	if macDrv, ok := drv.(runningMacNodes); ok {
 		running, _ := macDrv.RunningNodes()
 		nodesRunning = len(running) > 0
 	}
 
-	if nodesRunning && apiResponds(cfg.KubeContext) {
-		cm := readStateCM(cfg.KubeContext)
+	if nodesRunning && o.apiResponds(cfg.KubeContext) {
+		cm := o.readStateCM(cfg.KubeContext)
 		if cm != nil && cm["etat"] != "" {
 			st.Etat = cm["etat"]
 			st.Geste = cm["geste"]
@@ -306,7 +322,7 @@ func probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
 				st.ServicesArretes = true
 			}
 		} else {
-			e, g := deducePlatformState(cfg.KubeContext)
+			e, g := o.deducePlatformState(cfg.KubeContext)
 			st.Etat = e
 			st.Geste = g
 			st.Source = "deduit"
@@ -341,8 +357,8 @@ func probePlatformStatus(drv drivers.Driver, cfg *FolderConfig) PlatformStatus {
 	return st
 }
 
-func activeRenovateJobs(ctxName string) []string {
-	res := kubectlExec(ctxName, 6*time.Second, "-n", "mca-system", "get", "jobs", "-o", "json")
+func (c commands) activeRenovateJobs(ctxName string) []string {
+	res := c.kubectl(ctxName, 6*time.Second, "-n", "mca-system", "get", "jobs", "-o", "json")
 	var jobs struct {
 		Items []struct {
 			Metadata struct{ Name string }
@@ -374,13 +390,21 @@ func activeRenovateJobs(ctxName string) []string {
 	return names
 }
 
-func probeActiveWork(ctxName string) ([]string, int64) {
+func (o operation) platformWork(ctxName string) ([]string, int64) {
+	data := o.getenv("CONTAINER_DATA_DIR")
+	if data == "" {
+		data = filepath.Join(o.getenv("HOME"), "Library", "Application Support", "com.apple.container")
+	}
+	return o.probeActiveWork(ctxName, data)
+}
+
+func (c commands) probeActiveWork(ctxName, data string) ([]string, int64) {
 	work := []string{}
-	for _, name := range activeRenovateJobs(ctxName) {
+	for _, name := range c.activeRenovateJobs(ctxName) {
 		work = append(work, fmt.Sprintf("passage de Renovate en cours (%s)", name))
 	}
 	// 2. Jobs workers IA actifs
-	wRes := kubectlExec(ctxName, 6*time.Second, "-n", "mca-workers", "get", "jobs", "-o", "json")
+	wRes := c.kubectl(ctxName, 6*time.Second, "-n", "mca-workers", "get", "jobs", "-o", "json")
 	if wRes.Err == nil {
 		var list struct {
 			Items []struct {
@@ -400,7 +424,7 @@ func probeActiveWork(ctxName string) ([]string, int64) {
 		}
 	}
 	// 3. Pipelines CI en cours
-	pRes := kubectlExec(ctxName, 6*time.Second, "-n", "mca-ci", "get", "pods", "--no-headers")
+	pRes := c.kubectl(ctxName, 6*time.Second, "-n", "mca-ci", "get", "pods", "--no-headers")
 	if pRes.Err == nil {
 		n := 0
 		for _, line := range strings.Split(pRes.Stdout, "\n") {
@@ -414,24 +438,24 @@ func probeActiveWork(ctxName string) ([]string, int64) {
 		}
 	}
 	// 4. Mises en production actives dans le contrôleur (/api/state)
-	if n := controllerActivePromotions(ctxName); n > 0 {
+	if n := c.controllerActivePromotions(ctxName); n > 0 {
 		work = append(work, fmt.Sprintf("%d mise(s) en production en cours", n))
 	}
-	data := os.Getenv("CONTAINER_DATA_DIR")
-	if data == "" {
-		data = filepath.Join(os.Getenv("HOME"), "Library", "Application Support", "com.apple.container")
-	}
-	nodes := kubectlExec(ctxName, 6*time.Second, "get", "nodes", "--no-headers", "-o", "custom-columns=NAME:.metadata.name")
+	nodes := c.kubectl(ctxName, 6*time.Second, "get", "nodes", "--no-headers", "-o", "custom-columns=NAME:.metadata.name")
 	cfg := &day0.Config{KubeContext: ctxName, KubeCacheDir: DefaultKubeCacheDir}
 	var reclaimable int64
 	for _, node := range strings.Fields(nodes.Stdout) {
-		reclaimable += day0.ReclaimableNodeGiB(context.Background(), cfg, &day0.ExecRunner{}, data, node)
+		reclaimable += day0.ReclaimableNodeGiB(context.Background(), cfg, day0CommandRunner{c}, data, node)
 	}
 	return work, reclaimable
 }
 
 // RunPlatform porte `mca-platform platform` (C-117, C-118, C-119).
 func RunPlatform(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).platform(args, stdin, stdout, stderr)
+}
+
+func (o operation) platform(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	platform, rest, err := parsePlatformFlag(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -452,11 +476,11 @@ func RunPlatform(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if rc := validateDiagnoseArgs(subArgs, stderr); rc != 0 {
 			return rc
 		}
-		root := ProjectRoot()
-		if os.Getenv("MCA_DIAG_ROOT") == "" {
-			_ = os.Setenv("MCA_DIAG_ROOT", root)
+		root := o.projectRoot()
+		if o.getenv("MCA_DIAG_ROOT") == "" {
+			_ = o.setenv("MCA_DIAG_ROOT", root)
 		}
-		folder, err := LoadPlatformFolder(os.Getenv("MCA_DIAG_ROOT"))
+		folder, err := o.loadFolder(o.getenv("MCA_DIAG_ROOT"))
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, err)
 			return 2
@@ -464,12 +488,12 @@ func RunPlatform(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return diagnostichelper.RunForFolder(subArgs, folder.ClusterName, folder.KubeContext, stdout, stderr)
 	}
 
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+	cfg, err := o.loadFolder(o.projectRoot())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	drv, err := makeDriver(platform, cfg)
+	drv, err := o.makeDriver(platform, cfg)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 2
@@ -477,28 +501,28 @@ func RunPlatform(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	switch sub {
 	case "status":
-		return runPlatformStatus(drv, cfg, subArgs, stdout, stderr)
+		return o.runPlatformStatus(drv, cfg, subArgs, stdout, stderr)
 	case "pause":
-		return runPlatformPause(drv, cfg, stdin, stdout, stderr)
+		return o.runPlatformPause(drv, cfg, stdin, stdout, stderr)
 	case "production":
-		return runPlatformProduction(drv, cfg, stdin, stdout, stderr)
+		return o.runPlatformProduction(drv, cfg, stdin, stdout, stderr)
 	case "stop":
-		return runPlatformStop(drv, cfg, false, stdin, stdout, stderr)
+		return o.runPlatformStop(drv, cfg, false, stdin, stdout, stderr)
 	case "stop-and-reset":
-		return runPlatformStop(drv, cfg, true, stdin, stdout, stderr)
+		return o.runPlatformStop(drv, cfg, true, stdin, stdout, stderr)
 	case "force-stop":
-		return runPlatformForceStop(drv, cfg, stdin, stdout, stderr)
+		return o.runPlatformForceStop(drv, cfg, stdin, stdout, stderr)
 	case "start":
-		return runPlatformStart(drv, cfg, subArgs, stdin, stdout, stderr)
+		return o.runPlatformStart(drv, cfg, subArgs, stdin, stdout, stderr)
 	case "ensure-started":
-		if _, rc := OwnerCheck(cfg, "start", stderr); rc != 0 {
+		if _, rc := o.ownerCheck(cfg, "start", stderr); rc != 0 {
 			return rc
 		}
 		reason := "une commande"
 		if len(subArgs) > 0 && subArgs[0] != "" {
 			reason = subArgs[0]
 		}
-		return runPlatformEnsureStarted(drv, cfg, reason, "", stdin, stdout, stderr)
+		return o.runPlatformEnsureStarted(drv, cfg, reason, "", stdin, stdout, stderr)
 	default:
 		_, _ = fmt.Fprint(stderr, platformUsage())
 		return 2
@@ -527,14 +551,14 @@ func validateDiagnoseArgs(args []string, stderr io.Writer) int {
 	return 0
 }
 
-func runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args []string, stdout, stderr io.Writer) int {
+func (o operation) runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args []string, stdout, stderr io.Writer) int {
 	wantJSON := len(args) > 0 && args[0] == "--json"
 	wantWork := len(args) > 1 && args[1] == "--work"
-	st := probePlatformStatus(drv, cfg)
+	st := o.probePlatformStatus(drv, cfg)
 	var trace *OwnerReceipt
 	if st.Source == "cluster" || st.Source == "deduit" {
 		var rc int
-		trace, rc = OwnerCheck(cfg, "read", stderr)
+		trace, rc = o.ownerCheck(cfg, "read", stderr)
 		if rc != 0 {
 			return rc
 		}
@@ -545,7 +569,7 @@ func runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args []string, std
 	if wantJSON {
 		if wantWork {
 			if st.Source == "cluster" || st.Source == "deduit" {
-				work, place := probeActiveWork(cfg.KubeContext)
+				work, place := o.platformWork(cfg.KubeContext)
 				st.TravailEnCours = work
 				st.PlaceARendreGo = &place
 			} else {
@@ -554,7 +578,7 @@ func runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args []string, std
 				st.PlaceARendreGo = &zero
 			}
 		}
-		st.MacGoLibres = macFreeGB(cfg.PlatformDir)
+		st.MacGoLibres = o.macFreeGB(cfg.PlatformDir)
 		var installDir *string
 		if trace != nil && trace.Directory != "" {
 			d := trace.Directory
@@ -628,20 +652,20 @@ func runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args []string, std
 	return 0
 }
 
-func runPlatformPause(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+func (o operation) runPlatformPause(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
-	if rc := runPlatformEnsureStarted(drv, cfg, "pause", "--for-pause", stdin, stdout, stderr); rc != 0 {
+	if rc := o.runPlatformEnsureStarted(drv, cfg, "pause", "--for-pause", stdin, stdout, stderr); rc != 0 {
 		return rc
 	}
-	if rc := requirePlatformCluster(cfg, stderr); rc != 0 {
+	if rc := o.requirePlatformCluster(cfg, stderr); rc != 0 {
 		return rc
 	}
 	_, _ = fmt.Fprintln(stdout, "=== Pause de la plateforme ===")
-	alreadyPaused := readPlatformStateName(cfg.KubeContext) == "pause"
-	platformMilestone(stdout, "pause-pose", "Les pipelines attendent une approbation, le contrôleur n'entreprend plus rien")
-	res, err := controllerPauseAPI(cfg.KubeContext, "poser")
+	alreadyPaused := o.readPlatformStateName(cfg.KubeContext) == "pause"
+	o.platformMilestone(stdout, "pause-pose", "Les pipelines attendent une approbation, le contrôleur n'entreprend plus rien")
+	res, err := o.controllerPauseAPI(cfg.KubeContext, "poser")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : Pause refusée par le contrôleur : %v ; rien n'a changé.\n", err)
 		return 1
@@ -649,13 +673,13 @@ func runPlatformPause(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, st
 	if res != nil && len(res.NonRetenus) > 0 {
 		_, _ = fmt.Fprintf(stderr, "  ⚠ dépôt(s) inconnu(s) de Woodpecker, non retenu(s) : %s\n", strings.Join(res.NonRetenus, " "))
 	}
-	platformMilestone(stdout, "pause-renovate", "Renovate est suspendu (un passage déjà lancé va à son terme)")
-	if pRes := kubectlExec(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
+	o.platformMilestone(stdout, "pause-renovate", "Renovate est suspendu (un passage déjà lancé va à son terme)")
+	if pRes := o.kubectl(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
 		"-p", `{"spec":{"suspend":true}}`); pRes.Err != nil {
 		_, _ = fmt.Fprintln(stderr, "Erreur : impossible de suspendre le CronJob Renovate (Pause du contrôleur déjà posée : mca-platform platform production pour la lever).")
 		return 1
 	}
-	writePlatformState(cfg.KubeContext, StateFilePath(cfg.PlatformDir), "pause", "Pause")
+	o.writePlatformState(cfg.KubeContext, o.stateFilePath(cfg.PlatformDir), "pause", "Pause")
 	if alreadyPaused {
 		_, _ = fmt.Fprintln(stdout, "  ✔ déjà en pause (Pause du contrôleur reposée : idempotent)")
 	} else {
@@ -665,32 +689,32 @@ func runPlatformPause(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, st
 	return 0
 }
 
-func runPlatformProduction(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+func (o operation) runPlatformProduction(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
-	if rc := runPlatformEnsureStarted(drv, cfg, "production", "", stdin, stdout, stderr); rc != 0 {
+	if rc := o.runPlatformEnsureStarted(drv, cfg, "production", "", stdin, stdout, stderr); rc != 0 {
 		return rc
 	}
-	return enterProduction(cfg, stdout, stderr)
+	return o.enterProduction(cfg, stdout, stderr)
 }
 
-func enterProduction(cfg *FolderConfig, stdout, stderr io.Writer) int {
-	if rc := requirePlatformCluster(cfg, stderr); rc != 0 {
+func (o operation) enterProduction(cfg *FolderConfig, stdout, stderr io.Writer) int {
+	if rc := o.requirePlatformCluster(cfg, stderr); rc != 0 {
 		return rc
 	}
-	if isTestInProgress(cfg.KubeContext) {
+	if o.isTestInProgress(cfg.KubeContext) {
 		_, _ = fmt.Fprintln(stderr, "Erreur : un test est en cours : quittez-le d'abord (mca-platform reset quit) ; la plateforme passera en Pause, puis : mca-platform platform production. Rien n'a été modifié.")
 		return 1
 	}
-	paused, _ := controllerHealthz(cfg.KubeContext)
-	if readPlatformStateName(cfg.KubeContext) == "production" && !paused {
+	paused, _ := o.controllerHealthz(cfg.KubeContext)
+	if o.readPlatformStateName(cfg.KubeContext) == "production" && !paused {
 		_, _ = fmt.Fprintln(stdout, "  ✔ déjà en production")
 		return 0
 	}
 	_, _ = fmt.Fprintln(stdout, "=== Production : fonctionnement normal ===")
-	platformMilestone(stdout, "production-pause-levee", "La Pause est levée : les pipelines en attente partent, la plateforme travaille de nouveau")
-	if res, err := controllerPauseAPI(cfg.KubeContext, "lever"); err == nil {
+	o.platformMilestone(stdout, "production-pause-levee", "La Pause est levée : les pipelines en attente partent, la plateforme travaille de nouveau")
+	if res, err := o.controllerPauseAPI(cfg.KubeContext, "lever"); err == nil {
 		approved := 0
 		if res != nil {
 			for _, lst := range res.Approuves {
@@ -704,17 +728,17 @@ func enterProduction(cfg *FolderConfig, stdout, stderr io.Writer) int {
 	} else {
 		_, _ = fmt.Fprintf(stderr, "  ⚠ la Pause du contrôleur n'a pas pu être levée (%v) : mca-platform platform production à relancer\n", err)
 	}
-	writePlatformState(cfg.KubeContext, StateFilePath(cfg.PlatformDir), "production", "Production")
-	platformMilestone(stdout, "production-renovate", "Renovate est remis en marche")
-	resumeProductionRenovate(cfg, stdout, stderr)
-	reportOldVulnerabilityDB(cfg.KubeContext, stdout)
+	o.writePlatformState(cfg.KubeContext, o.stateFilePath(cfg.PlatformDir), "production", "Production")
+	o.platformMilestone(stdout, "production-renovate", "Renovate est remis en marche")
+	o.resumeProductionRenovate(cfg, stdout, stderr)
+	o.reportOldVulnerabilityDB(cfg.KubeContext, stdout)
 	_, _ = fmt.Fprintln(stdout, "  ✔ plateforme en production")
 	return 0
 }
 
-func confirmPlatformAction(cfg *FolderConfig, lines []string, stdin io.Reader, stderr io.Writer) int {
-	if os.Getenv("CONFIRM_PLATEFORME") == "1" {
-		_, rc := OwnerCheck(cfg, "mutate", stderr)
+func (o operation) confirmPlatformAction(cfg *FolderConfig, lines []string, stdin io.Reader, stderr io.Writer) int {
+	if o.getenv("CONFIRM_PLATEFORME") == "1" {
+		_, rc := o.ownerCheck(cfg, "mutate", stderr)
 		return rc
 	}
 	for _, l := range lines {
@@ -729,7 +753,7 @@ func confirmPlatformAction(cfg *FolderConfig, lines []string, stdin io.Reader, s
 		_, _ = fmt.Fprintf(stderr, "Refusé : réponse « %s ». Rien n'a été fait.\n", ans)
 		return 1
 	}
-	_, rc := OwnerCheck(cfg, "mutate", stderr)
+	_, rc := o.ownerCheck(cfg, "mutate", stderr)
 	return rc
 }
 
@@ -744,7 +768,7 @@ func longKind(k string) string {
 	}
 }
 
-func discoverArgoAppsToSuspend(ctxName string) []string {
+func (o operation) discoverArgoAppsToSuspend(ctxName string) []string {
 	targets := make(map[string]bool, len(servicesStopOrder))
 	for _, s := range servicesStopOrder {
 		targets[s.Namespace+"/"+longKind(s.Kind)+"/"+s.Name] = true
@@ -753,7 +777,7 @@ func discoverArgoAppsToSuspend(ctxName string) []string {
 	for _, a := range argoAppsToSuspend {
 		candidates[a] = true
 	}
-	res := kubectlExec(ctxName, 10*time.Second, "-n", "argocd", "get", "application", "-o", "json")
+	res := o.kubectl(ctxName, 10*time.Second, "-n", "argocd", "get", "application", "-o", "json")
 	if res.Err == nil && strings.TrimSpace(res.Stdout) != "" {
 		var list struct {
 			Items []struct {
@@ -787,19 +811,19 @@ func discoverArgoAppsToSuspend(ctxName string) []string {
 	sort.Strings(names)
 	var present []string
 	for _, n := range names {
-		if gRes := kubectlExec(ctxName, 6*time.Second, "-n", "argocd", "get", "application", n); gRes.Err == nil {
+		if gRes := o.kubectl(ctxName, 6*time.Second, "-n", "argocd", "get", "application", n); gRes.Err == nil {
 			present = append(present, n)
 		}
 	}
 	return present
 }
 
-func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdin io.Reader, stdout, stderr io.Writer) int {
+func (o operation) runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdin io.Reader, stdout, stderr io.Writer) int {
 	var promptLines []string
 	if withReset {
 		promptLines = []string{
 			"⚠  Arrêter et remettre à zéro : les tests sont remis à zéro (projets de démonstration retirés, demo-app à neuf, preuves et comptes de test effacés,",
-			"   pannes levées, délais normaux ; durée : " + announcedDuration(jsonIntPtr(ReadStateFile(StateFilePath(cfg.PlatformDir)), "duree_remise_recette_s"), "environ 2 min") + "), puis le cluster est éteint tout de suite",
+			"   pannes levées, délais normaux ; durée : " + announcedDuration(jsonIntPtr(ReadStateFile(o.stateFilePath(cfg.PlatformDir)), "duree_remise_recette_s"), "environ 2 min") + "), puis le cluster est éteint tout de suite",
 			"   (travail en cours coupé, relancé en Production). L'installation et la production de demo-app sont gardées.",
 		}
 	} else {
@@ -809,15 +833,15 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 			"   Rien n'est effacé d'autre ; « mca-platform platform start » reprend tout. L'IA locale n'est pas touchée.",
 		}
 	}
-	if rc := confirmPlatformAction(cfg, promptLines, stdin, stderr); rc != 0 {
+	if rc := o.confirmPlatformAction(cfg, promptLines, stdin, stderr); rc != 0 {
 		return rc
 	}
 
-	if os.Getenv("MCA_FLEET_RESTORE") == "1" {
-		cur := probePlatformStatus(drv, cfg)
+	if o.getenv("MCA_FLEET_RESTORE") == "1" {
+		cur := o.probePlatformStatus(drv, cfg)
 		switch cur.Etat {
 		case "arretee", "coupure":
-			if macDrv, ok := drv.(*drivers.MacKiacDriver); ok {
+			if macDrv, ok := drv.(runningMacNodes); ok {
 				if nodes, err := macDrv.RunningNodes(); err == nil && len(nodes) > 0 {
 					_, _ = fmt.Fprintln(stderr, "Erreur : restauration refusée : des machines tournent avec une API injoignable.")
 					return 1
@@ -825,7 +849,7 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 			}
 			return 0
 		case "pause":
-			if isTestInProgress(cfg.KubeContext) {
+			if o.isTestInProgress(cfg.KubeContext) {
 				_, _ = fmt.Fprintln(stderr, "Erreur : restauration refusée : un test est en cours.")
 				return 1
 			}
@@ -835,16 +859,16 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 		}
 	}
 
-	stateFile := StateFilePath(cfg.PlatformDir)
-	if !hasKubeContext(cfg.KubeContext) {
+	stateFile := o.stateFilePath(cfg.PlatformDir)
+	if !o.hasKubeContext(cfg.KubeContext) {
 		_, _ = fmt.Fprintf(stderr, "plateforme non installée : contexte %s introuvable (mca-platform setup).\n", cfg.KubeContext)
 		return 1
 	}
 	_, _ = fmt.Fprintln(stdout, "=== Arrêter la plateforme ===")
 
-	if !apiResponds(cfg.KubeContext) {
+	if !o.apiResponds(cfg.KubeContext) {
 		running := false
-		if macDrv, ok := drv.(*drivers.MacKiacDriver); ok {
+		if macDrv, ok := drv.(runningMacNodes); ok {
 			if nodes, err := macDrv.RunningNodes(); err == nil && len(nodes) > 0 {
 				running = true
 			}
@@ -857,29 +881,29 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 			_, _ = fmt.Fprintf(stdout, "  ✔ plateforme déjà arrêtée (%s)\n", detail)
 			return 0
 		}
-		limit := platformSeconds("PLATEFORME_ATTENTE_API_SECONDES", 180)
+		limit := o.platformSeconds("PLATEFORME_ATTENTE_API_SECONDES", 180)
 		_, _ = fmt.Fprintf(stdout, "  Le cluster ne répond pas encore : j'attends qu'il réponde pour un arrêt propre (au plus %d s).\n", limit)
-		if !waitPlatform(limit, func() bool { return apiResponds(cfg.KubeContext) }) {
+		if !o.waitPlatform(limit, func() bool { return o.apiResponds(cfg.KubeContext) }) {
 			_, _ = fmt.Fprintln(stderr, "Erreur : le cluster ne répond pas : arrêt propre impossible. Pour éteindre quand même les machines sans arrêt propre : mca-platform platform force-stop")
 			return 1
 		}
 	}
 
-	memoryBefore := vmMemoryMiB()
-	freeBefore := macFreeGB(cfg.PlatformDir)
+	memoryBefore := o.vmMemoryMiB()
+	freeBefore := o.macFreeGB(cfg.PlatformDir)
 	testCoupe := false
 	var warnings []string
-	if withReset || isTestInProgress(cfg.KubeContext) {
-		if os.Getenv("MCA_FLEET_RESTORE") == "1" {
+	if withReset || o.isTestInProgress(cfg.KubeContext) {
+		if o.getenv("MCA_FLEET_RESTORE") == "1" {
 			_, _ = fmt.Fprintln(stderr, "Erreur : restauration refusée : un test est en cours.")
 			return 1
 		}
-		platformMilestone(stdout, "arret-tests", "Les tests sont remis à zéro avant l'arrêt")
+		o.platformMilestone(stdout, "arret-tests", "Les tests sont remis à zéro avant l'arrêt")
 		var resetRC int
-		if recScript := strings.TrimSpace(os.Getenv("MCA_RECETTE_SCRIPT")); recScript != "" {
-			resetRC = runExecStream(10*time.Minute, []string{"CONFIRM_RECETTE=1", "MCA_SANS_TRIM=1"}, stdin, stdout, stderr, recScript, "reset")
+		if recScript := strings.TrimSpace(o.getenv("MCA_RECETTE_SCRIPT")); recScript != "" {
+			resetRC = o.stream(10*time.Minute, []string{"CONFIRM_RECETTE=1", "MCA_SANS_TRIM=1"}, stdin, stdout, stderr, recScript, "reset")
 		} else {
-			resetRC = runInternalStopReset(cfg, stdout, stderr)
+			resetRC = o.runInternalStopReset(cfg, stdout, stderr)
 		}
 		if resetRC != 0 {
 			_, _ = fmt.Fprintln(stderr, "  ⚠ remise à zéro des tests incomplète : l'arrêt continue ; à relancer après Démarrer (mca-platform reset reset)")
@@ -888,33 +912,33 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 		}
 	}
 
-	platformMilestone(stdout, "arret-travail", "Le travail automatique est coupé : Renovate, pipelines en attente, contrôleur en pause")
-	if res := kubectlExec(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`); res.Err != nil {
+	o.platformMilestone(stdout, "arret-travail", "Le travail automatique est coupé : Renovate, pipelines en attente, contrôleur en pause")
+	if res := o.kubectl(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`); res.Err != nil {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ CronJob Renovate non suspendu")
 	}
-	stopRenovateJobs(cfg.KubeContext, stdout, stderr)
+	o.stopRenovateJobs(cfg.KubeContext, stdout, stderr)
 	pausePosee := true
-	if _, err := controllerPauseAPI(cfg.KubeContext, "poser"); err != nil {
+	if _, err := o.controllerPauseAPI(cfg.KubeContext, "poser"); err != nil {
 		pausePosee = false
 		warnings = append(warnings, "Pause du contrôleur non posée")
 		_, _ = fmt.Fprintln(stderr, "  ⚠ Pause du contrôleur non posée : elle sera reposée au démarrage")
 	}
-	writePlatformState(cfg.KubeContext, stateFile, "pause", "Arrêter")
+	o.writePlatformState(cfg.KubeContext, stateFile, "pause", "Arrêter")
 
-	platformMilestone(stdout, "arret-services", "Les services qui gardent des données sont arrêtés proprement (CI, SonarQube, Forgejo…)")
+	o.platformMilestone(stdout, "arret-services", "Les services qui gardent des données sont arrêtés proprement (CI, SonarQube, Forgejo…)")
 	// Sauvegarde selfHeal Argo CD et replicas avant mise à 0 (ne jamais écraser une valeur déjà mémorisée).
 	fm := ReadStateFile(stateFile)
-	cm := readStateCM(cfg.KubeContext)
+	cm := o.readStateCM(cfg.KubeContext)
 	replicas := loadStringIntMap(cm, fm, "replicas")
 	selfHeal := loadStringBoolMap(cm, fm, "selfheal")
 
-	for _, app := range discoverArgoAppsToSuspend(cfg.KubeContext) {
+	for _, app := range o.discoverArgoAppsToSuspend(cfg.KubeContext) {
 		if _, exists := selfHeal[app]; !exists {
-			v := strings.TrimSpace(kubectlExec(cfg.KubeContext, 6*time.Second, "-n", "argocd", "get", "application", app,
+			v := strings.TrimSpace(o.kubectl(cfg.KubeContext, 6*time.Second, "-n", "argocd", "get", "application", app,
 				"-o", "jsonpath={.spec.syncPolicy.automated.selfHeal}").Stdout)
 			selfHeal[app] = (v == "true")
 		}
-		if res := kubectlExec(cfg.KubeContext, 10*time.Second, "-n", "argocd", "patch", "application", app,
+		if res := o.kubectl(cfg.KubeContext, 10*time.Second, "-n", "argocd", "patch", "application", app,
 			"--type", "merge", "-p", `{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}`); res.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "  ⚠ réparation automatique de %s non suspendue\n", app)
 		}
@@ -922,12 +946,12 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 
 	for _, svc := range servicesStopOrder {
 		key := fmt.Sprintf("%s/%s/%s", svc.Namespace, svc.Kind, svc.Name)
-		if res := kubectlExec(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name); res.Err != nil {
+		if res := o.kubectl(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name); res.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "  ⚠ %s absent : ignoré\n", key)
 			continue
 		}
 		if _, exists := replicas[key]; !exists {
-			curStr := strings.TrimSpace(kubectlExec(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name,
+			curStr := strings.TrimSpace(o.kubectl(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name,
 				"-o", "jsonpath={.spec.replicas}").Stdout)
 			cur, err := strconv.Atoi(curStr)
 			if err != nil {
@@ -935,15 +959,15 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 			}
 			replicas[key] = cur
 		}
-		saveStoppedServices(cfg, replicas, selfHeal, stderr)
-		if !stopPlatformService(cfg.KubeContext, svc, stdout, stderr) {
+		o.saveStoppedServices(cfg, replicas, selfHeal, stderr)
+		if !o.stopPlatformService(cfg.KubeContext, svc, stdout, stderr) {
 			warnings = append(warnings, svc.Name+" encore actif")
 		}
 	}
 
-	platformMilestone(stdout, "arret-place", "La place libérée dans les machines virtuelles est rendue au Mac")
-	trimCfg := &day0.Config{KubeContext: cfg.KubeContext, KubeCacheDir: DefaultKubeCacheDir, Env: day0.CurrentEnvMap()}
-	trimFailed := day0.TrimClusterNodes(context.Background(), trimCfg, &day0.ExecRunner{}, stdout, stderr) != 0
+	o.platformMilestone(stdout, "arret-place", "La place libérée dans les machines virtuelles est rendue au Mac")
+	trimCfg := &day0.Config{KubeContext: cfg.KubeContext, KubeCacheDir: DefaultKubeCacheDir, Env: o.environment()}
+	trimFailed := day0.TrimClusterNodes(context.Background(), trimCfg, day0CommandRunner{o.commands}, stdout, stderr) != 0
 	if trimFailed {
 		warnings = append(warnings, "place non rendue")
 	}
@@ -962,7 +986,7 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 	} else {
 		cmUpdates["test_coupe"] = nil
 	}
-	_ = patchStateCM(cfg.KubeContext, cmUpdates)
+	_ = o.patchStateCM(cfg.KubeContext, cmUpdates)
 
 	_ = UpdateStateFile(stateFile, func(m map[string]any) {
 		m["replicas"] = replicas
@@ -979,9 +1003,9 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 		}
 	})
 
-	platformMilestone(stdout, "arret-vm", "Les machines virtuelles du cluster sont éteintes")
+	o.platformMilestone(stdout, "arret-vm", "Les machines virtuelles du cluster sont éteintes")
 	var stopErr error
-	if mac, ok := drv.(*drivers.MacKiacDriver); ok {
+	if mac, ok := drv.(macShutdown); ok {
 		stopErr = mac.StopWithReport(stderr)
 	} else {
 		stopErr = drv.Stop()
@@ -990,8 +1014,8 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", stopErr)
 		return 1
 	}
-	memoryFreed := (memoryBefore - vmMemoryMiB() + 512) / 1024
-	freeAfter := macFreeGB(cfg.PlatformDir)
+	memoryFreed := (memoryBefore - o.vmMemoryMiB() + 512) / 1024
+	freeAfter := o.macFreeGB(cfg.PlatformDir)
 	local := ReadStateFile(stateFile)
 	local["memoire_rendue_go"] = memoryFreed
 	local["place_rendue_go"] = freeGBValue(freeAfter) - freeGBValue(freeBefore)
@@ -1007,17 +1031,17 @@ func runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withReset bool, stdi
 	return 0
 }
 
-func runPlatformForceStop(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
+func (o operation) runPlatformForceStop(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) int {
 	lines := []string{
 		"⚠  Forcer l'arrêt : les machines virtuelles sont éteintes TOUT DE SUITE, sans arrêt propre : les services qui gardent des données (Forgejo, CI, SonarQube)",
 		"   sont coupés comme par une coupure de courant. Rien n'est effacé ; la plateforme repartira en Pause au prochain Démarrer.",
 	}
-	if rc := confirmPlatformAction(cfg, lines, stdin, stderr); rc != 0 {
+	if rc := o.confirmPlatformAction(cfg, lines, stdin, stderr); rc != 0 {
 		return rc
 	}
 	_, _ = fmt.Fprintln(stdout, "=== Forcer l'arrêt (sans arrêt propre) ===")
 	var err error
-	if macDrv, ok := drv.(*drivers.MacKiacDriver); ok {
+	if macDrv, ok := drv.(macForcedShutdown); ok {
 		err = macDrv.StopForcedWithReport(stderr)
 	} else {
 		err = drv.Stop()
@@ -1027,7 +1051,7 @@ func runPlatformForceStop(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader
 		return 1
 	}
 	now := time.Now().Unix()
-	_ = UpdateStateFile(StateFilePath(cfg.PlatformDir), func(m map[string]any) {
+	_ = UpdateStateFile(o.stateFilePath(cfg.PlatformDir), func(m map[string]any) {
 		m["arretee"] = true
 		m["par"] = "force-stop"
 		m["quand"] = now
@@ -1038,8 +1062,8 @@ func runPlatformForceStop(drv drivers.Driver, cfg *FolderConfig, stdin io.Reader
 	return 0
 }
 
-func allNodesReady(ctxName string) bool {
-	res := kubectlExec(ctxName, 8*time.Second, "get", "nodes", "--no-headers")
+func (o operation) allNodesReady(ctxName string) bool {
+	res := o.kubectl(ctxName, 8*time.Second, "get", "nodes", "--no-headers")
 	if res.Err != nil {
 		return false
 	}
@@ -1052,27 +1076,27 @@ func allNodesReady(ctxName string) bool {
 	return true
 }
 
-func rienDArrete(ctxName string, fm map[string]any) bool {
-	if !apiResponds(ctxName) {
+func (o operation) rienDArrete(ctxName string, fm map[string]any) bool {
+	if !o.apiResponds(ctxName) {
 		return false
 	}
 	if jsonBool(fm, "arretee") {
 		return false
 	}
-	if cm := readStateCM(ctxName); cm != nil {
+	if cm := o.readStateCM(ctxName); cm != nil {
 		if cm["replicas"] != "" || cm["selfheal"] != "" || cm["arretee_par"] != "" {
 			return false
 		}
 	}
-	return allNodesReady(ctxName)
+	return o.allNodesReady(ctxName)
 }
 
-func dejaDemarree(ctxName string, fm map[string]any) bool {
-	return rienDArrete(ctxName, fm) && !jsonBool(fm, "demarrage_inacheve")
+func (o operation) dejaDemarree(ctxName string, fm map[string]any) bool {
+	return o.rienDArrete(ctxName, fm) && !jsonBool(fm, "demarrage_inacheve")
 }
 
-func forceDeleteStaleTerminatingPods(ctxName string, stdout io.Writer) {
-	res := kubectlExec(ctxName, 10*time.Second, "get", "pods", "-A", "-o", "json")
+func (o operation) forceDeleteStaleTerminatingPods(ctxName string, stdout io.Writer) {
+	res := o.kubectl(ctxName, 10*time.Second, "get", "pods", "-A", "-o", "json")
 	if res.Err != nil || strings.TrimSpace(res.Stdout) == "" {
 		return
 	}
@@ -1099,19 +1123,23 @@ func forceDeleteStaleTerminatingPods(ctxName string, stdout io.Writer) {
 		}
 		if now.Sub(ts) > 60*time.Second {
 			_, _ = fmt.Fprintf(stdout, "  ⚠ pod %s resté Terminating : suppression forcée\n", it.Metadata.Name)
-			_ = kubectlExec(ctxName, 10*time.Second, "-n", it.Metadata.Namespace, "delete", "pod", it.Metadata.Name,
+			_ = o.kubectl(ctxName, 10*time.Second, "-n", it.Metadata.Namespace, "delete", "pod", it.Metadata.Name,
 				"--grace-period=0", "--force")
 		}
 	}
 }
 
-func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdin io.Reader, stdout, stderr io.Writer) (result int) {
+func (o operation) runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdin io.Reader, stdout, stderr io.Writer) (result int) {
 	started := time.Now().Unix()
 	step := "vérification du dossier"
 	reportDir := ""
 	defer func() {
-		if result != 0 && os.Getenv("MCA_IN_DIAGNOSE") != "1" {
-			if diagnostichelper.ReportFailedStart(cfg.PlatformDir, cfg.ClusterName, cfg.KubeContext, step, started, result, stdout, stderr) == 127 {
+		if result != 0 && o.getenv("MCA_IN_DIAGNOSE") != "1" {
+			report := o.reportStartFailure
+			if report == nil {
+				report = diagnostichelper.ReportFailedStart
+			}
+			if report(cfg.PlatformDir, cfg.ClusterName, cfg.KubeContext, step, started, result, stdout, stderr) == 127 {
 				_, _ = fmt.Fprintln(stderr, "(diagnostic : kiac doctor)")
 			}
 		}
@@ -1124,7 +1152,7 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 			_ = os.Remove(reportDir)
 		}
 	}()
-	if _, rc := OwnerCheck(cfg, "start", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "start", stderr); rc != 0 {
 		return rc
 	}
 	pour := ""
@@ -1138,16 +1166,16 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 		}
 	}
 
-	stateFile := StateFilePath(cfg.PlatformDir)
+	stateFile := o.stateFilePath(cfg.PlatformDir)
 	_, _ = fmt.Fprintln(stdout, "=== Démarrer la plateforme ===")
 
 	step = "démarrage du moteur et inventaire kiac"
-	platformMilestone(stdout, "demarrage-existe", "Le cluster est retrouvé")
+	o.platformMilestone(stdout, "demarrage-existe", "Le cluster est retrouvé")
 	if drv.Name() == drivers.PlatformMacKiac {
-		if status := runExec(15*time.Second, nil, nil, "container", "system", "status"); status.Err != nil {
-			_ = runExec(time.Minute, nil, nil, "container", "system", "start")
+		if status := o.captureCommand(15*time.Second, nil, nil, "container", "system", "status"); status.Err != nil {
+			_ = o.captureCommand(time.Minute, nil, nil, "container", "system", "start")
 		}
-		if !hasKubeContext(cfg.KubeContext) {
+		if !o.hasKubeContext(cfg.KubeContext) {
 			_, _ = fmt.Fprintln(stderr, "Erreur : aucun cluster : installer d'abord (mca-platform setup).")
 			return 1
 		}
@@ -1163,18 +1191,18 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 	}
 
 	fm := ReadStateFile(stateFile)
-	if dejaDemarree(cfg.KubeContext, fm) {
-		curState := readPlatformStateName(cfg.KubeContext)
+	if o.dejaDemarree(cfg.KubeContext, fm) {
+		curState := o.readPlatformStateName(cfg.KubeContext)
 		_, _ = fmt.Fprintf(stdout, "  ✔ plateforme déjà démarrée (état : %s) : contrôle seulement\n", curState)
-			step = "contrôle de la plateforme déjà démarrée"
-		return goNoGoCheck(drv, cfg, curState, stdin, stdout, stderr)
+		step = "contrôle de la plateforme déjà démarrée"
+		return o.goNoGoCheck(drv, cfg, curState, stdin, stdout, stderr)
 	}
 
 	_, _ = fmt.Fprintf(stdout, "  Démarrage : %s.\n", announcedDuration(jsonIntPtr(fm, "duree_demarrage_s"), "5 à 8 min"))
-	reel := !rienDArrete(cfg.KubeContext, fm)
+	reel := !o.rienDArrete(cfg.KubeContext, fm)
 	var avantEtat, avantDepuis, avantGeste string
 	if !reel {
-		if cm0 := readStateCM(cfg.KubeContext); cm0 != nil {
+		if cm0 := o.readStateCM(cfg.KubeContext); cm0 != nil {
 			avantEtat = cm0["etat"]
 			avantDepuis = cm0["depuis"]
 			avantGeste = cm0["geste"]
@@ -1190,29 +1218,29 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 
 	t0 := time.Now()
 	step = "reprise des machines virtuelles"
-	platformMilestone(stdout, "demarrage-vm", "Les machines virtuelles du cluster sont rallumées")
+	o.platformMilestone(stdout, "demarrage-vm", "Les machines virtuelles du cluster sont rallumées")
 	reportDir, err = os.MkdirTemp("", "mca-start-*")
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	reportPath := filepath.Join(reportDir, "reprise-diagnostic")
-	if repriseScript := strings.TrimSpace(os.Getenv("MCA_REPRISE_SCRIPT")); repriseScript != "" {
-		if rc := runExecStream(10*time.Minute, []string{"MCA_REPRISE_SANS_VERIF_FORGEJO=1", "MCA_REPRISE_RAPPORT=" + reportPath}, stdin, stdout, stderr, repriseScript); rc != 0 {
+	if repriseScript := strings.TrimSpace(o.getenv("MCA_REPRISE_SCRIPT")); repriseScript != "" {
+		if rc := o.stream(10*time.Minute, []string{"MCA_REPRISE_SANS_VERIF_FORGEJO=1", "MCA_REPRISE_RAPPORT=" + reportPath}, stdin, stdout, stderr, repriseScript); rc != 0 {
 			_, _ = fmt.Fprintln(stderr, "Erreur : reprise des machines virtuelles en échec.")
 			return 1
 		}
-	} else if rc := resumeClusterNetwork(drv, cfg, true, reportPath, stdin, stdout, stderr); rc != 0 {
+	} else if rc := o.resumeClusterNetwork(drv, cfg, true, reportPath, stdin, stdout, stderr); rc != 0 {
 		_, _ = fmt.Fprintln(stderr, "Erreur : reprise des machines virtuelles en échec.")
 		return 1
 	}
 
-	if _, rc := OwnerCheck(cfg, "mutate", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "mutate", stderr); rc != 0 {
 		return rc
 	}
 
-	if ip := startGatewayIP(drv, cfg); ip != "" {
-		path, _ := resolveHostsFile(cfg)
+	if ip := o.startGatewayIP(drv, cfg); ip != "" {
+		path, _ := o.resolveHostsFile(cfg)
 		file, _ := stdin.(*os.File)
 		if file == nil || !term.IsTerminal(int(file.Fd())) {
 			if msg := checkStartHosts(path, platformPrivateHosts(cfg, path), ip, stdin, stdout); msg != "" {
@@ -1221,48 +1249,48 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 			}
 		}
 	}
-	if !waitPlatform(300, func() bool { return kubectlExec(cfg.KubeContext, 10*time.Second, "get", "nodes").Err == nil }) {
+	if !o.waitPlatform(300, func() bool { return o.kubectl(cfg.KubeContext, 10*time.Second, "get", "nodes").Err == nil }) {
 		_, _ = fmt.Fprintf(stderr, "API Kubernetes (%s) indisponible après 300 s\n", cfg.KubeContext)
 		return 1
 	}
-	if res := kubectlExec(cfg.KubeContext, 305*time.Second, "wait", "--for=condition=Ready", "nodes", "--all", "--timeout=300s"); res.Err != nil {
+	if res := o.kubectl(cfg.KubeContext, 305*time.Second, "wait", "--for=condition=Ready", "nodes", "--all", "--timeout=300s"); res.Err != nil {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ tous les nœuds ne sont pas encore prêts")
 	}
 	step = "reprise des services"
-	platformMilestone(stdout, "demarrage-services", "Les services sont remis en route (Forgejo, CI, SonarQube, contrôleur…)")
-	restartLocalModelIfNeeded(cfg, stdout, stderr)
+	o.platformMilestone(stdout, "demarrage-services", "Les services sont remis en route (Forgejo, CI, SonarQube, contrôleur…)")
+	o.restartLocalModelIfNeeded(cfg, stdout, stderr)
 	// Remise en route des services dans l'ordre inverse de l'arrêt (Forgejo d'abord).
-	cm := readStateCM(cfg.KubeContext)
+	cm := o.readStateCM(cfg.KubeContext)
 	replicas := loadStringIntMap(cm, fm, "replicas")
 	selfHeal := loadStringBoolMap(cm, fm, "selfheal")
 
 	var warnings []string
-	readySeconds := platformSeconds("PLATEFORME_ATTENTE_PRETS_SECONDES", 600)
+	readySeconds := o.platformSeconds("PLATEFORME_ATTENTE_PRETS_SECONDES", 600)
 	for i := len(servicesStopOrder) - 1; i >= 0; i-- {
 		svc := servicesStopOrder[i]
 		key := fmt.Sprintf("%s/%s/%s", svc.Namespace, svc.Kind, svc.Name)
-		if res := kubectlExec(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name); res.Err != nil {
+		if res := o.kubectl(cfg.KubeContext, 6*time.Second, "-n", svc.Namespace, "get", svc.Kind, svc.Name); res.Err != nil {
 			continue
 		}
 		if r, ok := replicas[key]; ok {
-			if res := kubectlExec(cfg.KubeContext, 15*time.Second, "-n", svc.Namespace, "scale", svc.Kind, svc.Name, fmt.Sprintf("--replicas=%d", r)); res.Err != nil {
+			if res := o.kubectl(cfg.KubeContext, 15*time.Second, "-n", svc.Namespace, "scale", svc.Kind, svc.Name, fmt.Sprintf("--replicas=%d", r)); res.Err != nil {
 				_, _ = fmt.Fprintf(stderr, "  ⚠ %s non remis en route\n", key)
 			}
 		}
-		if res := kubectlExec(cfg.KubeContext, time.Duration(readySeconds+5)*time.Second, "-n", svc.Namespace, "rollout", "status", fmt.Sprintf("%s/%s", svc.Kind, svc.Name), fmt.Sprintf("--timeout=%ds", readySeconds)); res.Err != nil {
+		if res := o.kubectl(cfg.KubeContext, time.Duration(readySeconds+5)*time.Second, "-n", svc.Namespace, "rollout", "status", fmt.Sprintf("%s/%s", svc.Kind, svc.Name), fmt.Sprintf("--timeout=%ds", readySeconds)); res.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "  ⚠ %s pas prêt après %d s\n", svc.Name, readySeconds)
 			warnings = append(warnings, svc.Name+" pas prêt")
 		}
 		_, _ = fmt.Fprintf(stdout, "  ✔ %s prêt\n", svc.Name)
 	}
 	for app, val := range selfHeal {
-		if res := kubectlExec(cfg.KubeContext, 10*time.Second, "-n", "argocd", "patch", "application", app,
+		if res := o.kubectl(cfg.KubeContext, 10*time.Second, "-n", "argocd", "patch", "application", app,
 			"--type", "merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":{"selfHeal":%t}}}}`, val)); res.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "  ⚠ réparation automatique de %s non rétablie\n", app)
 		}
 	}
-	forceDeleteStaleTerminatingPods(cfg.KubeContext, stdout)
-	_ = patchStateCM(cfg.KubeContext, map[string]any{"replicas": nil, "selfheal": nil})
+	o.forceDeleteStaleTerminatingPods(cfg.KubeContext, stdout)
+	_ = o.patchStateCM(cfg.KubeContext, map[string]any{"replicas": nil, "selfheal": nil})
 	_ = UpdateStateFile(stateFile, func(m map[string]any) {
 		delete(m, "replicas")
 		delete(m, "selfheal")
@@ -1282,7 +1310,7 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 		}
 	}
 
-	platformMilestone(stdout, "demarrage-etat", "La plateforme arrive dans son état de départ (Pause, ou Production après une coupure en Production)")
+	o.platformMilestone(stdout, "demarrage-etat", "La plateforme arrive dans son état de départ (Pause, ou Production après une coupure en Production)")
 	arrivee := "pause"
 	testCoupe := false
 	switch {
@@ -1303,16 +1331,16 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 	now := time.Now().Unix()
 	switch arrivee {
 	case "pause":
-		if res := kubectlExec(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
+		if res := o.kubectl(cfg.KubeContext, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
 			"-p", `{"spec":{"suspend":true}}`); res.Err != nil {
 			_, _ = fmt.Fprintln(stderr, "  ⚠ CronJob Renovate non suspendu")
 		}
-		if _, err := controllerPauseAPI(cfg.KubeContext, "poser"); err != nil {
+		if _, err := o.controllerPauseAPI(cfg.KubeContext, "poser"); err != nil {
 			_, _ = fmt.Fprintln(stderr, "  ⚠ Pause du contrôleur non posée : mca-platform platform pause")
 		}
-		writePlatformState(cfg.KubeContext, stateFile, "pause", "Démarrer")
+		o.writePlatformState(cfg.KubeContext, stateFile, "pause", "Démarrer")
 		if testCoupe {
-			_ = patchStateCM(cfg.KubeContext, map[string]any{"test_coupe": strconv.FormatInt(now, 10)})
+			_ = o.patchStateCM(cfg.KubeContext, map[string]any{"test_coupe": strconv.FormatInt(now, 10)})
 			_ = UpdateStateFile(stateFile, func(m map[string]any) {
 				m["test_coupe"] = now
 			})
@@ -1320,13 +1348,13 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 		}
 	case "production":
 		_, _ = fmt.Fprintln(stdout, "  La plateforme était en production avant la coupure : reprise en production.")
-		writePlatformState(cfg.KubeContext, stateFile, "production", "Démarrer")
-		if rc := enterProduction(cfg, stdout, stderr); rc != 0 {
+		o.writePlatformState(cfg.KubeContext, stateFile, "production", "Démarrer")
+		if rc := o.enterProduction(cfg, stdout, stderr); rc != 0 {
 			return rc
 		}
 	}
 
-	_ = patchStateCM(cfg.KubeContext, map[string]any{
+	_ = o.patchStateCM(cfg.KubeContext, map[string]any{
 		"depuis":         strconv.FormatInt(now, 10),
 		"geste":          "Démarrer",
 		"arretee_par":    nil,
@@ -1345,7 +1373,7 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 	// MCA-372 : rejeu d'un démarrage inachevé alors que rien n'était arrêté -> conserver date et geste d'origine.
 	if !reel && !jsonBool(fm, "demarrage_reel") && arrivee == avantEtat && avantDepuis != "" {
 		if dNum, err := strconv.ParseInt(avantDepuis, 10, 64); err == nil {
-			_ = patchStateCM(cfg.KubeContext, map[string]any{
+			_ = o.patchStateCM(cfg.KubeContext, map[string]any{
 				"depuis": avantDepuis,
 				"geste":  avantGeste,
 			})
@@ -1358,8 +1386,8 @@ func runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args []string, stdi
 	}
 
 	step = "contrôle de fin de démarrage"
-	platformMilestone(stdout, "demarrage-controle", "Contrôle de fin de démarrage")
-	rc := goNoGoCheck(drv, cfg, arrivee, stdin, stdout, stderr)
+	o.platformMilestone(stdout, "demarrage-controle", "Contrôle de fin de démarrage")
+	rc := o.goNoGoCheck(drv, cfg, arrivee, stdin, stdout, stderr)
 	dur := int64(time.Since(t0).Seconds())
 	_ = UpdateStateFile(stateFile, func(m map[string]any) {
 		if rc == 0 {
@@ -1390,13 +1418,13 @@ func checkStartHosts(hostsPath string, isPrivate bool, gatewayIP string, stdin i
 	return ""
 }
 
-func startGatewayIP(drv drivers.Driver, cfg *FolderConfig) string {
+func (o operation) startGatewayIP(drv drivers.Driver, cfg *FolderConfig) string {
 	namespace := DefaultGatewayNS
 	if drv.Name() == drivers.PlatformLinuxK3s {
 		namespace = "kube-system"
 	}
-	namespace = EnvValue(cfg.PlatformDir, "GATEWAY_NS", namespace)
-	res := kubectlExec(cfg.KubeContext, 8*time.Second, "--cache-dir", DefaultKubeCacheDir,
+	namespace = o.envValue(cfg.PlatformDir, "GATEWAY_NS", namespace)
+	res := o.kubectl(cfg.KubeContext, 8*time.Second, "--cache-dir", DefaultKubeCacheDir,
 		"-n", namespace, "get", "svc", "traefik", "-o", "jsonpath={.status.loadBalancer.ingress[0].ip}")
 	ip := strings.TrimSpace(res.Stdout)
 	if res.Err != nil || net.ParseIP(ip) == nil {
@@ -1405,14 +1433,14 @@ func startGatewayIP(drv drivers.Driver, cfg *FolderConfig) string {
 	return ip
 }
 
-func goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, stdin io.Reader, stdout, stderr io.Writer) int {
+func (o operation) goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var problems []string
-	count := startArgoStatus(cfg)
+	count := o.startArgoStatus(cfg)
 	if count > 0 {
 		problems = append(problems, fmt.Sprintf("%d application(s) Argo CD pas encore Synced/Healthy", count))
 	}
 	// Nœuds Ready
-	if nRes := kubectlExec(cfg.KubeContext, 10*time.Second, "get", "nodes", "--no-headers"); nRes.Err == nil {
+	if nRes := o.kubectl(cfg.KubeContext, 10*time.Second, "get", "nodes", "--no-headers"); nRes.Err == nil {
 		for _, line := range strings.Split(nRes.Stdout, "\n") {
 			f := strings.Fields(line)
 			if len(f) >= 2 && f[1] != "Ready" {
@@ -1423,23 +1451,23 @@ func goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, st
 	}
 	// IP LoadBalancer Traefik (si joignable) : permet de sonder Forgejo même si /etc/hosts
 	// n'a pas pu être mis à jour en mode non-interactif après changement d'IP DHCP Kiac.
-	traefikIP := startGatewayIP(drv, cfg)
+	traefikIP := o.startGatewayIP(drv, cfg)
 	if traefikIP == "" {
 		problems = append(problems, "passerelle du cluster illisible")
 	} else {
-		hostsPath, _ := resolveHostsFile(cfg)
+		hostsPath, _ := o.resolveHostsFile(cfg)
 		if msg := checkStartHosts(hostsPath, platformPrivateHosts(cfg, hostsPath), traefikIP, stdin, stdout); msg != "" {
 			problems = append(problems, msg)
 		}
 	}
 	// Forgejo HTTP 200 sur l'adresse vérifiée de cette plateforme.
 	if traefikIP != "" {
-		forgejoHost := EnvValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local")
+		forgejoHost := o.envValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local")
 		address := traefikIP
 		if strings.ContainsRune(address, ':') {
 			address = "[" + address + "]"
 		}
-		cRes := runExec(15*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "15", "-w", "%{http_code}",
+		cRes := o.captureCommand(15*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "15", "-w", "%{http_code}",
 			"--resolve", forgejoHost+":80:"+address, "http://"+forgejoHost+"/api/healthz")
 		if code := strings.TrimSpace(cRes.Stdout); cRes.Err != nil || code != "200" {
 			if code == "" {
@@ -1449,7 +1477,7 @@ func goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, st
 		}
 	}
 	// Contrôleur paused state
-	paused, ok := controllerHealthz(cfg.KubeContext)
+	paused, ok := o.controllerHealthz(cfg.KubeContext)
 	if !ok {
 		problems = append(problems, "contrôleur injoignable")
 	} else {
@@ -1461,7 +1489,7 @@ func goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, st
 		}
 	}
 
-	pods := kubectlExec(cfg.KubeContext, 10*time.Second, "get", "pods", "-A", "--no-headers")
+	pods := o.kubectl(cfg.KubeContext, 10*time.Second, "get", "pods", "-A", "--no-headers")
 	for _, line := range strings.Split(pods.Stdout, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) >= 4 && fields[3] == "Terminating" {
@@ -1469,7 +1497,7 @@ func goNoGoCheck(drv drivers.Driver, cfg *FolderConfig, expectedState string, st
 			break
 		}
 	}
-	if !day0.ModelResponds(context.Background(), &day0.ExecRunner{}, EnvValue(cfg.PlatformDir, "OMLX_BASE_URL", "http://127.0.0.1:1/v1"), 10) {
+	if !day0.ModelResponds(context.Background(), day0CommandRunner{o.commands}, o.envValue(cfg.PlatformDir, "OMLX_BASE_URL", "http://127.0.0.1:1/v1"), 10) {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ IA locale arrêtée : lancez oMLX ; les réparations attendront")
 	}
 	if len(problems) == 0 {
@@ -1487,19 +1515,19 @@ func announcedDuration(seconds *int64, fallback string) string {
 	return fmt.Sprintf("environ %d min (dernière fois : %d min %d s)", (*seconds+59)/60, *seconds/60, *seconds%60)
 }
 
-func requirePlatformCluster(cfg *FolderConfig, stderr io.Writer) int {
-	if !hasKubeContext(cfg.KubeContext) {
+func (o operation) requirePlatformCluster(cfg *FolderConfig, stderr io.Writer) int {
+	if !o.hasKubeContext(cfg.KubeContext) {
 		_, _ = fmt.Fprintf(stderr, "contexte %s introuvable : la plateforme n'est pas installée (docs/manuals/administrator/quick-start.md).\n", cfg.KubeContext)
 		return 1
 	}
-	if !apiResponds(cfg.KubeContext) {
+	if !o.apiResponds(cfg.KubeContext) {
 		_, _ = fmt.Fprintln(stderr, "plateforme arrêtée : mca-platform platform start (état : mca-platform platform status).")
 		return 1
 	}
-	if _, rc := OwnerCheck(cfg, "read", stderr); rc != 0 {
+	if _, rc := o.ownerCheck(cfg, "read", stderr); rc != 0 {
 		return rc
 	}
-	present := kubectlExec(cfg.KubeContext, 6*time.Second, "-n", "mca-system", "get", "secret", "mca-forgejo-token",
+	present := o.kubectl(cfg.KubeContext, 6*time.Second, "-n", "mca-system", "get", "secret", "mca-forgejo-token",
 		"-o", "go-template={{if .data.token}}present{{end}}")
 	if present.Err != nil || strings.TrimSpace(present.Stdout) != "present" {
 		_, _ = fmt.Fprintln(stderr, "jeton du contrôleur introuvable (Secret mca-system/mca-forgejo-token) : relancez --finalize.")
@@ -1508,19 +1536,19 @@ func requirePlatformCluster(cfg *FolderConfig, stderr io.Writer) int {
 	return 0
 }
 
-func runPlatformEnsureStarted(drv drivers.Driver, cfg *FolderConfig, reason, flag string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if os.Getenv("MCA_DEMARRAGE_EN_COURS") == "1" {
+func (o operation) runPlatformEnsureStarted(drv drivers.Driver, cfg *FolderConfig, reason, flag string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if o.getenv("MCA_DEMARRAGE_EN_COURS") == "1" {
 		return 0
 	}
-	if !hasKubeContext(cfg.KubeContext) {
+	if !o.hasKubeContext(cfg.KubeContext) {
 		_, _ = fmt.Fprintln(stderr, "aucun cluster : installer d'abord (mca-platform setup).")
 		return 1
 	}
-	fm := ReadStateFile(StateFilePath(cfg.PlatformDir))
-	if dejaDemarree(cfg.KubeContext, fm) {
+	fm := ReadStateFile(o.stateFilePath(cfg.PlatformDir))
+	if o.dejaDemarree(cfg.KubeContext, fm) {
 		return 0
 	}
-	if os.Getenv("MCA_SANS_DEMARRAGE") == "1" {
+	if o.getenv("MCA_SANS_DEMARRAGE") == "1" {
 		_, _ = fmt.Fprintf(stderr, "cluster injoignable : rien n'est démarré (« %s » abandonnée).\n", reason)
 		return 1
 	}
@@ -1530,7 +1558,7 @@ func runPlatformEnsureStarted(drv drivers.Driver, cfg *FolderConfig, reason, fla
 	if flag != "" {
 		startArgs = append(startArgs, flag)
 	}
-	if runPlatformStart(drv, cfg, startArgs, stdin, stdout, stderr) != 0 {
+	if o.runPlatformStart(drv, cfg, startArgs, stdin, stdout, stderr) != 0 {
 		_, _ = fmt.Fprintf(stderr, "démarrage impossible : la commande « %s » n'a pas été lancée.\n", reason)
 		return 1
 	}

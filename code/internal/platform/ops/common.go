@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/brainztorm/mca/code/internal/platform/drivers"
@@ -37,7 +38,11 @@ const (
 
 // ProjectRoot détermine la racine du clone courant (MCA_PLATFORM_DIR, ou remontée jusqu'à config/mca.env).
 func ProjectRoot() string {
-	if v := strings.TrimSpace(os.Getenv("MCA_PLATFORM_DIR")); v != "" {
+	return projectRoot(os.Getenv("MCA_PLATFORM_DIR"))
+}
+
+func projectRoot(root string) string {
+	if v := strings.TrimSpace(root); v != "" {
 		if abs, err := filepath.Abs(v); err == nil {
 			if real, err := filepath.EvalSymlinks(abs); err == nil {
 				return real
@@ -72,13 +77,17 @@ func ProjectRoot() string {
 
 // ParseEnvFile lit un fichier clé=valeur de type shell (config/mca.env) sans exécuter de shell.
 func ParseEnvFile(path string) (map[string]string, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
 	home := os.Getenv("HOME")
 	if home == "" {
 		home, _ = os.UserHomeDir()
+	}
+	return parseEnvFile(path, home)
+}
+
+func parseEnvFile(path, home string) (map[string]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[string]string)
 	sc := bufio.NewScanner(bytes.NewReader(raw))
@@ -195,78 +204,119 @@ type cmdRes struct {
 	Err      error
 }
 
-func runExec(timeout time.Duration, extraEnv []string, stdin io.Reader, name string, args ...string) cmdRes {
-	return runExecContext(context.Background(), timeout, extraEnv, stdin, name, args...)
+// Command describes an external command without changing the process environment.
+type Command struct {
+	Name      string
+	Args      []string
+	Dir       string
+	ExtraEnv  []string
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
+	KillGroup bool
 }
 
-func runExecContext(parent context.Context, timeout time.Duration, extraEnv []string, stdin io.Reader, name string, args ...string) cmdRes {
+// Runner executes external commands requested by operations.
+type Runner interface {
+	Run(context.Context, Command) error
+}
+
+type execRunner struct{}
+
+func (execRunner) Run(ctx context.Context, call Command) error {
+	cmd := exec.CommandContext(ctx, call.Name, call.Args...)
+	cmd.Dir = call.Dir
+	if len(call.ExtraEnv) > 0 {
+		cmd.Env = append(os.Environ(), call.ExtraEnv...)
+	}
+	if call.KillGroup {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error {
+			return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		}
+		cmd.WaitDelay = 500 * time.Millisecond
+	}
+	cmd.Stdin = call.Stdin
+	cmd.Stdout = call.Stdout
+	cmd.Stderr = call.Stderr
+	return cmd.Run()
+}
+
+type commands struct {
+	runner Runner
+}
+
+func (c commands) execute(ctx context.Context, call Command) error {
+	if c.runner == nil {
+		return (execRunner{}).Run(ctx, call)
+	}
+	return c.runner.Run(ctx, call)
+}
+
+func (c commands) run(ctx context.Context, extraEnv []string, stdin io.Reader, stdout, stderr io.Writer, name string, args ...string) error {
+	return c.execute(ctx, Command{Name: name, Args: args, ExtraEnv: extraEnv, Stdin: stdin, Stdout: stdout, Stderr: stderr})
+}
+
+// day0CommandRunner lets operations reuse Day-0 probes with the same runner.
+type day0CommandRunner struct{ commands }
+
+func (r day0CommandRunner) Run(ctx context.Context, name string, args ...string) (string, string, error) {
+	return r.RunStdin(ctx, nil, name, args...)
+}
+
+func (r day0CommandRunner) RunStdin(ctx context.Context, stdin io.Reader, name string, args ...string) (string, string, error) {
+	var stdout, stderr bytes.Buffer
+	err := r.run(ctx, nil, stdin, &stdout, &stderr, name, args...)
+	return stdout.String(), stderr.String(), err
+}
+
+func commandExitCode(ctx context.Context, err error) int {
+	if err == nil {
+		return 0
+	}
+	var exited interface{ ExitCode() int }
+	if errors.As(err, &exited) && ctx.Err() == nil {
+		return exited.ExitCode()
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return 124
+	}
+	return 127
+}
+
+func runExec(timeout time.Duration, extraEnv []string, stdin io.Reader, name string, args ...string) cmdRes {
+	return (commands{}).capture(context.Background(), timeout, extraEnv, stdin, name, args...)
+}
+
+func (c commands) capture(parent context.Context, timeout time.Duration, extraEnv []string, stdin io.Reader, name string, args ...string) cmdRes {
 	if timeout <= 0 {
 		timeout = 2 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	if len(extraEnv) > 0 {
-		cmd.Env = append(os.Environ(), extraEnv...)
-	}
-	if stdin != nil {
-		cmd.Stdin = stdin
-	}
-	var outBuf, errBuf bytes.Buffer
-	cmd.Stdout = &outBuf
-	cmd.Stderr = &errBuf
-	err := cmd.Run()
-	res := cmdRes{Stdout: outBuf.String(), Stderr: errBuf.String()}
-	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) && ctx.Err() == nil {
-			res.ExitCode = ee.ExitCode()
-			res.Err = err
-			return res
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			res.ExitCode = 124
-		} else {
-			res.ExitCode = 127
-		}
-		res.Err = err
-	}
-	return res
+	var stdout, stderr bytes.Buffer
+	err := c.run(ctx, extraEnv, stdin, &stdout, &stderr, name, args...)
+	return cmdRes{Stdout: stdout.String(), Stderr: stderr.String(), Err: err, ExitCode: commandExitCode(ctx, err)}
 }
 
 func runExecStream(timeout time.Duration, extraEnv []string, stdin io.Reader, stdout, stderr io.Writer, name string, args ...string) int {
+	return (commands{}).stream(timeout, extraEnv, stdin, stdout, stderr, name, args...)
+}
+
+func (c commands) stream(timeout time.Duration, extraEnv []string, stdin io.Reader, stdout, stderr io.Writer, name string, args ...string) int {
 	if timeout <= 0 {
 		timeout = 30 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	if len(extraEnv) > 0 {
-		cmd.Env = append(os.Environ(), extraEnv...)
-	}
-	cmd.Stdin = stdin
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) && ctx.Err() == nil {
-			return ee.ExitCode()
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return 124
-		}
-		return 127
-	}
-	return 0
+	return commandExitCode(ctx, c.run(ctx, extraEnv, stdin, stdout, stderr, name, args...))
 }
 
-func kubectlExec(ctxName string, timeout time.Duration, args ...string) cmdRes {
-	full := make([]string, 0, len(args)+4)
+func (c commands) kubectl(ctxName string, timeout time.Duration, args ...string) cmdRes {
 	if ctxName != "" {
-		full = append(full, "--context", ctxName)
+		args = append([]string{"--context", ctxName}, args...)
 	}
-	full = append(full, args...)
-	return runExec(timeout, nil, nil, "kubectl", full...)
+	return c.capture(context.Background(), timeout, nil, nil, "kubectl", args...)
 }
 
 func makeDriver(platform string, cfg *FolderConfig) (drivers.Driver, error) {

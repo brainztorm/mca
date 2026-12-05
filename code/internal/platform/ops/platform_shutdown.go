@@ -12,17 +12,17 @@ import (
 	"time"
 )
 
-func platformSeconds(key string, fallback int) int {
-	n, err := strconv.Atoi(os.Getenv(key))
+func (o operation) platformSeconds(key string, fallback int) int {
+	n, err := strconv.Atoi(o.getenv(key))
 	if err != nil || n < 0 {
 		return fallback
 	}
 	return n
 }
 
-func waitPlatform(seconds int, ready func() bool) bool {
+func (o operation) waitPlatform(seconds int, ready func() bool) bool {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	step := time.Duration(platformSeconds("PLATEFORME_PAS_SECONDES", 3)) * time.Second
+	step := time.Duration(o.platformSeconds("PLATEFORME_PAS_SECONDES", 3)) * time.Second
 	for !ready() {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
@@ -33,21 +33,21 @@ func waitPlatform(seconds int, ready func() bool) bool {
 	return true
 }
 
-func stopRenovateJobs(ctx string, stdout, stderr io.Writer) {
-	jobs := activeRenovateJobs(ctx)
+func (o operation) stopRenovateJobs(ctx string, stdout, stderr io.Writer) {
+	jobs := o.activeRenovateJobs(ctx)
 	if len(jobs) == 0 {
 		_, _ = fmt.Fprintln(stdout, "  ✔ aucun passage de Renovate en cours")
 		return
 	}
-	secs := platformSeconds("RECETTE_ARRET_RENOVATE_SECONDES", 60)
+	secs := o.platformSeconds("RECETTE_ARRET_RENOVATE_SECONDES", 60)
 	names := strings.Join(jobs, " ")
-	platformMilestone(stdout, "renovate-arret", "Le passage de Renovate en cours est arrêté pour démarrer tout de suite")
+	o.platformMilestone(stdout, "renovate-arret", "Le passage de Renovate en cours est arrêté pour démarrer tout de suite")
 	_, _ = fmt.Fprintf(stdout, "  un passage de Renovate est en cours (%s) : arrêt (au plus %d s)…\n", names, secs)
 	args := append([]string{"-n", "mca-system", "delete", "job"}, jobs...)
 	args = append(args, "--ignore-not-found", "--cascade=foreground", "--wait=true", fmt.Sprintf("--timeout=%ds", secs))
-	failed := kubectlExec(ctx, time.Duration(secs+10)*time.Second, args...).Err != nil
+	failed := o.kubectl(ctx, time.Duration(secs+10)*time.Second, args...).Err != nil
 	for _, name := range jobs {
-		res := kubectlExec(ctx, 6*time.Second, "-n", "mca-system", "get", "pods", "-l", "job-name="+name, "-o", "name")
+		res := o.kubectl(ctx, 6*time.Second, "-n", "mca-system", "get", "pods", "-l", "job-name="+name, "-o", "name")
 		if strings.TrimSpace(res.Stdout) != "" {
 			failed = true
 		}
@@ -59,16 +59,16 @@ func stopRenovateJobs(ctx string, stdout, stderr io.Writer) {
 	}
 }
 
-func saveStoppedServices(cfg *FolderConfig, replicas map[string]int, selfHeal map[string]bool, stderr io.Writer) {
+func (o operation) saveStoppedServices(cfg *FolderConfig, replicas map[string]int, selfHeal map[string]bool, stderr io.Writer) {
 	r, _ := json.Marshal(replicas)
 	h, _ := json.Marshal(selfHeal)
 	data, _ := json.Marshal(struct {
 		Data map[string]string `json:"data"`
 	}{map[string]string{"replicas": string(r), "selfheal": string(h)}})
-	if res := kubectlExec(cfg.KubeContext, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge", "-p", string(data)); res.Err != nil {
+	if res := o.kubectl(cfg.KubeContext, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge", "-p", string(data)); res.Err != nil {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ état non mis à jour dans le cluster (replicas, selfheal)")
 	}
-	path := StateFilePath(cfg.PlatformDir)
+	path := o.stateFilePath(cfg.PlatformDir)
 	state := ReadStateFile(path)
 	state["replicas"], state["selfheal"] = replicas, selfHeal
 	if WriteStateFileAtomic(path, state) != nil {
@@ -76,9 +76,9 @@ func saveStoppedServices(cfg *FolderConfig, replicas map[string]int, selfHeal ma
 	}
 }
 
-func stopPlatformService(ctx string, svc serviceSpec, stdout, stderr io.Writer) bool {
+func (o operation) stopPlatformService(ctx string, svc serviceSpec, stdout, stderr io.Writer) bool {
 	kube := func(args ...string) cmdRes {
-		return kubectlExec(ctx, 15*time.Second, append([]string{"-n", svc.Namespace}, args...)...)
+		return o.kubectl(ctx, 15*time.Second, append([]string{"-n", svc.Namespace}, args...)...)
 	}
 	key := svc.Namespace + "/" + svc.Kind + "/" + svc.Name
 	raw := kube("get", svc.Kind, svc.Name, "-o", "json")
@@ -99,8 +99,8 @@ func stopPlatformService(ctx string, svc serviceSpec, stdout, stderr io.Writer) 
 		}
 	}
 	scale()
-	limit := platformSeconds("PLATEFORME_ATTENTE_ARRET_SECONDES", 120)
-	stopped := len(labels) == 0 || waitPlatform(limit, func() bool {
+	limit := o.platformSeconds("PLATEFORME_ATTENTE_ARRET_SECONDES", 120)
+	stopped := len(labels) == 0 || o.waitPlatform(limit, func() bool {
 		count, _ := strconv.Atoi(strings.TrimSpace(kube("get", svc.Kind, svc.Name, "-o", "jsonpath={.spec.replicas}").Stdout))
 		if count > 0 {
 			_, _ = fmt.Fprintf(stdout, "  %s relancé par Argo CD pendant l'arrêt : remis à 0\n", svc.Name)
@@ -115,14 +115,14 @@ func stopPlatformService(ctx string, svc serviceSpec, stdout, stderr io.Writer) 
 	return stopped
 }
 
-func vmMemoryMiB() int64 {
-	processes := runExec(6*time.Second, nil, nil, "pgrep", "-f", "com.apple.Virtualization.VirtualMachine")
+func (o operation) vmMemoryMiB() int64 {
+	processes := o.captureCommand(6*time.Second, nil, nil, "pgrep", "-f", "com.apple.Virtualization.VirtualMachine")
 	var total int64
 	for _, pid := range strings.Fields(processes.Stdout) {
 		if _, err := strconv.Atoi(pid); err != nil {
 			continue
 		}
-		res := runExec(10*time.Second, nil, nil, "top", "-l", "1", "-pid", pid, "-stats", "mem")
+		res := o.captureCommand(10*time.Second, nil, nil, "top", "-l", "1", "-pid", pid, "-stats", "mem")
 		lines := strings.Split(strings.TrimSpace(res.Stdout), "\n")
 		value := strings.TrimSpace(lines[len(lines)-1])
 		n := strings.TrimLeft(value, "0123456789.")
@@ -157,8 +157,8 @@ func freeGBLabel(n *int64) string {
 	return strconv.FormatInt(*n, 10)
 }
 
-func macFreeGB(root string) *int64 {
-	dir := EnvValue(root, "CONTAINER_DATA_DIR", "")
+func (o operation) macFreeGB(root string) *int64 {
+	dir := o.envValue(root, "CONTAINER_DATA_DIR", "")
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -166,7 +166,7 @@ func macFreeGB(root string) *int64 {
 		}
 		dir = filepath.Join(home, "Library", "Application Support", "com.apple.container")
 	}
-	res := runExec(6*time.Second, nil, nil, "df", "-k", dir)
+	res := o.captureCommand(6*time.Second, nil, nil, "df", "-k", dir)
 	lines := strings.Split(res.Stdout, "\n")
 	if res.Err != nil || len(lines) < 2 {
 		return nil

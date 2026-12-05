@@ -2,6 +2,7 @@ package ops
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,21 +28,40 @@ func (w *setupPromptWriter) Write(data []byte) (int, error) {
 	return w.buffer.Write(data)
 }
 func TestSetupAcceptsOperatorKeyOnlyAfterCheckingAuthentication(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"protected", "open", "pipe"} {
 		t.Run(mode, func(t *testing.T) {
-			root := setupMacFixture(t)
-			if err := os.Remove(os.Getenv("OMLX_API_KEY_FILE")); err != nil && !os.IsNotExist(err) {
+			t.Parallel()
+			f := setupMacFixture(t)
+			root := f.root
+			if err := os.Remove(f.env["OMLX_API_KEY_FILE"]); err != nil && !os.IsNotExist(err) {
 				t.Fatal(err)
 			}
-			t.Setenv("CONFIRM_SETUP", "")
-			t.Setenv("SERVICE_MODE", mode)
+			f.env["CONFIRM_SETUP"] = ""
+			f.env["SERVICE_MODE"] = mode
 			if err := os.MkdirAll(filepath.Join(root, "model-base"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(root, "model-base", "settings.json"), []byte("{}"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			teardownTool(t, root, "curl", `case "$*" in *https://*) exit 0;; *"-K -"*) read -r h; case "$h" in *example-mca-token*) echo 200;; *) if [ "$SERVICE_MODE" = open ]; then echo 200; else echo 403; fi;; esac;; *) echo 200;; esac`)
+			f.tools["curl"] = func(call Command) error {
+				args := strings.Join(call.Args, " ")
+				if strings.Contains(args, "https://") {
+					return nil
+				}
+				if !strings.Contains(args, "-K -") || mode == "open" {
+					return commandOutput("200")(call)
+				}
+				data, err := io.ReadAll(call.Stdin)
+				if err != nil {
+					return err
+				}
+				if strings.Contains(string(data), "example-mca-token") {
+					return commandOutput("200")(call)
+				}
+				return commandOutput("403")(call)
+			}
 			master, tty, err := pty.Open()
 			if err != nil {
 				t.Fatal(err)
@@ -52,12 +72,12 @@ func TestSetupAcceptsOperatorKeyOnlyAfterCheckingAuthentication(t *testing.T) {
 			defer abort.Stop()
 			w := &setupPromptWriter{terminal: master}
 			if mode == "pipe" {
-				RunSetup([]string{"--platform", "mac-kiac"}, nil, w, w)
+				f.runSetup([]string{"--platform", "mac-kiac"}, nil, w, w)
 			} else {
-				RunSetup([]string{"--platform", "mac-kiac"}, tty, w, w)
+				f.runSetup([]string{"--platform", "mac-kiac"}, tty, w, w)
 			}
 			printed := w.buffer.String()
-			path := os.Getenv("OMLX_API_KEY_FILE")
+			path := f.env["OMLX_API_KEY_FILE"]
 			st, err := os.Stat(path)
 			if strings.Contains(printed, "example-mca-token") {
 				t.Fatal("clé dans la sortie")

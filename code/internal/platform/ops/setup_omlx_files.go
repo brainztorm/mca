@@ -28,8 +28,8 @@ func readSetupKeyFile(path string) string {
 	return token
 }
 
-func readOMLXSettingsAPIKey(root string) string {
-	raw, err := os.ReadFile(filepath.Join(modelBasePath(root), "settings.json"))
+func (s operation) readOMLXSettingsAPIKey(root string) string {
+	raw, err := os.ReadFile(filepath.Join(s.modelBasePath(root), "settings.json"))
 	if err != nil {
 		return ""
 	}
@@ -95,12 +95,12 @@ func saveSetupPrivateFile(path string, data []byte, replace bool) error {
 	return os.Link(f.Name(), path)
 }
 
-func setupInitialOMLXSettings(cfg *FolderConfig, host string, port int) error {
-	settings := filepath.Join(modelBasePath(cfg.PlatformDir), "settings.json")
+func (s operation) setupInitialOMLXSettings(cfg *FolderConfig, host string, port int) error {
+	settings := filepath.Join(s.modelBasePath(cfg.PlatformDir), "settings.json")
 	if fileNonEmpty(settings) {
 		return nil
 	}
-	path := setupKeyPath(cfg)
+	path := s.setupKeyPath(cfg)
 	if !fileNonEmpty(path) {
 		var seed [32]byte
 		if _, err := rand.Read(seed[:]); err != nil {
@@ -129,8 +129,8 @@ func setupInitialOMLXSettings(cfg *FolderConfig, host string, port int) error {
 	return saveSetupPrivateFile(settings, raw, false)
 }
 
-func addOMLXListenHost(root, old, host string) error {
-	path := filepath.Join(modelBasePath(root), "settings.json")
+func (s operation) addOMLXListenHost(root, old, host string) error {
+	path := filepath.Join(s.modelBasePath(root), "settings.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -160,17 +160,17 @@ func addOMLXListenHost(root, old, host string) error {
 	return saveSetupPrivateFile(path, changed, true)
 }
 
-func copySetupOMLXApp(app, download, version string, out io.Writer) error {
+func (s operation) copySetupOMLXApp(app, download, version string, out io.Writer) error {
 	mount, err := os.MkdirTemp("", "mca-omlx-")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.Remove(mount) }()
 	dmg := filepath.Join(download, "omlx", "oMLX-0.7.2-macos26-27.dmg")
-	if runExec(5*time.Minute, nil, nil, "hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg).Err != nil {
+	if s.captureCommand(5*time.Minute, nil, nil, "hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg).Err != nil {
 		return fmt.Errorf("montage impossible : %s", dmg)
 	}
-	defer func() { _ = runExec(time.Minute, nil, nil, "hdiutil", "detach", mount) }()
+	defer func() { _ = s.captureCommand(time.Minute, nil, nil, "hdiutil", "detach", mount) }()
 	apps := filepath.Dir(app)
 	if err := os.MkdirAll(apps, 0755); err != nil {
 		return err
@@ -180,7 +180,7 @@ func copySetupOMLXApp(app, download, version string, out io.Writer) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(stage) }()
-	if runExec(10*time.Minute, nil, nil, "cp", "-R", filepath.Join(mount, "oMLX.app"), stage).Err != nil {
+	if s.captureCommand(10*time.Minute, nil, nil, "cp", "-R", filepath.Join(mount, "oMLX.app"), stage).Err != nil {
 		return fmt.Errorf("copie de oMLX.app impossible")
 	}
 	var backup string
@@ -233,7 +233,7 @@ func setupModelFiles(root string) (map[string]int64, error) {
 	return files, err
 }
 
-func copySetupModel(source, final string) error {
+func (s operation) copySetupModel(source, final string) error {
 	if _, err := os.Stat(filepath.Join(source, "config.json")); err != nil {
 		return fmt.Errorf("copie téléchargée du modèle absente : %s", source)
 	}
@@ -246,10 +246,10 @@ func copySetupModel(source, final string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(stage) }()
-	if runExec(20*time.Minute, nil, nil, "cp", "-c", "-R", source+"/.", stage+"/").Err != nil {
+	if s.captureCommand(20*time.Minute, nil, nil, "cp", "-c", "-R", source+"/.", stage+"/").Err != nil {
 		if err := os.CopyFS(stage, os.DirFS(source)); err != nil {
 			// A partially successful clone may have written some entries before the error.
-			if runExec(20*time.Minute, nil, nil, "cp", "-R", source+"/.", stage+"/").Err != nil {
+			if s.captureCommand(20*time.Minute, nil, nil, "cp", "-R", source+"/.", stage+"/").Err != nil {
 				return err
 			}
 		}

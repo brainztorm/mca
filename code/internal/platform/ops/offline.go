@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/brainztorm/mca/code/internal/platform/drivers"
@@ -203,8 +202,8 @@ func slugImage(ref string) string {
 	return r.Replace(ref)
 }
 
-func uiRunnerWanted(root string) bool {
-	switch strings.TrimSpace(os.Getenv("BUILD_UI_RUNNER")) {
+func (o operation) uiRunnerWanted(root string) bool {
+	switch strings.TrimSpace(o.getenv("BUILD_UI_RUNNER")) {
 	case "", "1":
 		return true
 	case "0":
@@ -332,13 +331,13 @@ func appendLocalImageLockLines(lockLines []string, locals []resolvedLocal, label
 	return lockLines
 }
 
-func haveContainerImage(ref string) bool {
-	res := runExec(30*time.Second, nil, nil, "container", "image", "inspect", ref)
+func (c commands) haveContainerImage(ref string) bool {
+	res := c.capture(context.Background(), 30*time.Second, nil, nil, "container", "image", "inspect", ref)
 	return res.Err == nil
 }
 
-func containerImageSrcLabel(ref string) string {
-	res := runExec(30*time.Second, nil, nil, "container", "image", "list", "--format", "json")
+func (o operation) containerImageSrcLabel(ref string) string {
+	res := o.captureCommand(30*time.Second, nil, nil, "container", "image", "list", "--format", "json")
 	if res.Err != nil || strings.TrimSpace(res.Stdout) == "" {
 		return ""
 	}
@@ -428,8 +427,8 @@ func prepareBuildContext(root, buildDir, targetArch string, spec localImageSpec)
 	return nil
 }
 
-func offlinePullTimeout() time.Duration {
-	if raw := strings.TrimSpace(os.Getenv("PULL_TIMEOUT")); raw != "" {
+func offlinePullTimeout(value string) time.Duration {
+	if raw := strings.TrimSpace(value); raw != "" {
 		if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
 			return time.Duration(secs) * time.Second
 		}
@@ -495,34 +494,26 @@ func isOfflineTextData(data []byte) bool {
 	return bytes.IndexByte(sample, 0) < 0
 }
 
-func runExecKillGroup(timeout time.Duration, extraEnv []string, name string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	if len(extraEnv) > 0 {
-		cmd.Env = append(os.Environ(), extraEnv...)
-	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error {
-		if cmd.Process == nil {
-			return nil
-		}
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-	cmd.WaitDelay = 500 * time.Millisecond
-	var outBuf, errBuf bytes.Buffer
-	cmd.Stdout = &outBuf
-	cmd.Stderr = &errBuf
-	return cmd.Run()
+func (o operation) pullRemoteImage(ref, targetPlat string, stdout, stderr io.Writer) error {
+	return o.pullImage(offlinePullTimeout(o.getenv("PULL_TIMEOUT")), ref, targetPlat, stdout, stderr)
 }
 
-func pullRemoteImage(ref, targetPlat string, stdout, stderr io.Writer) error {
+func (c commands) pullNativeImage(timeout time.Duration, env []string, ref string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return c.execute(ctx, Command{
+		Name: "container", Args: []string{"image", "pull", "--progress", "plain", ref},
+		ExtraEnv: env, Stdout: io.Discard, Stderr: io.Discard, KillGroup: true,
+	})
+}
+
+func (c commands) pullImage(timeout time.Duration, ref, targetPlat string, stdout, stderr io.Writer) error {
 	isoEnv, cleanupEnv, err := prepareOfflineIsolatedEnv()
 	if err != nil {
 		return err
 	}
 	defer cleanupEnv()
-	if err := runExecKillGroup(offlinePullTimeout(), isoEnv, "container", "image", "pull", "--progress", "plain", ref); err == nil {
+	if err := c.pullNativeImage(timeout, isoEnv, ref); err == nil {
 		return nil
 	}
 	_, _ = fmt.Fprintln(stdout, "  ! pull natif en échec ou figé, repli sur crane")
@@ -532,7 +523,7 @@ func pullRemoteImage(ref, targetPlat string, stdout, stderr io.Writer) error {
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 	ociDir := filepath.Join(tmpDir, "oci")
-	if res := runExec(5*time.Minute, isoEnv, nil, "crane", "pull", "--format", "oci", "--platform", targetPlat, ref, ociDir); res.Err != nil {
+	if res := c.capture(context.Background(), 5*time.Minute, isoEnv, nil, "crane", "pull", "--format", "oci", "--platform", targetPlat, ref, ociDir); res.Err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : crane n'a pas pu récupérer %s.\n", ref)
 		return res.Err
 	}
@@ -572,10 +563,10 @@ func pullRemoteImage(ref, targetPlat string, stdout, stderr io.Writer) error {
 	if err := writeTarFromDir(ociDir, tarPath); err != nil {
 		return err
 	}
-	if res := runExec(2*time.Minute, isoEnv, nil, "container", "image", "load", "--input", tarPath); res.Err != nil {
+	if res := c.capture(context.Background(), 2*time.Minute, isoEnv, nil, "container", "image", "load", "--input", tarPath); res.Err != nil {
 		return res.Err
 	}
-	if !haveContainerImage(ref) {
+	if !c.haveContainerImage(ref) {
 		return fmt.Errorf("%s absente du magasin après import crane", ref)
 	}
 	return nil
@@ -635,6 +626,10 @@ func writeTarFromDir(srcDir, tarPath string) error {
 }
 
 func buildResourcesArchive(root, lockPath, outArchive string, stdout, stderr io.Writer) error {
+	return (commands{}).buildResourcesArchive(root, lockPath, outArchive, stdout, stderr)
+}
+
+func (c commands) buildResourcesArchive(root, lockPath, outArchive string, stdout, stderr io.Writer) error {
 	// Vérifier que demo-app/package-lock.json existe et est valide.
 	pkgLock := filepath.Join(root, "code", "demo-app", "package-lock.json")
 	info, err := os.Stat(pkgLock)
@@ -644,9 +639,10 @@ func buildResourcesArchive(root, lockPath, outArchive string, stdout, stderr io.
 	if info.Size() == 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
-		cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Dir(pkgLock), stdout, stderr
-		if err := cmd.Run(); err != nil {
+		if err := c.execute(ctx, Command{
+			Name: "npm", Args: []string{"install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"},
+			Dir: filepath.Dir(pkgLock), Stdout: stdout, Stderr: stderr,
+		}); err != nil {
 			return fmt.Errorf("régénération du package-lock.json de demo-app : %w", err)
 		}
 	}
@@ -816,6 +812,10 @@ func buildResourcesArchive(root, lockPath, outArchive string, stdout, stderr io.
 
 // RunOfflineImages porte `mca-platform offline-images` et `image_archive.sh` (C-111).
 func RunOfflineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).offlineImages(args, stdin, stdout, stderr)
+}
+
+func (o operation) offlineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	platform, rest, err := parsePlatformFlag(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -859,7 +859,7 @@ func RunOfflineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	}
 	ociPlatform := "linux/" + targetArch
 
-	root := ProjectRoot()
+	root := o.projectRoot()
 	outDir := filepath.Join(root, ".local", "offline-images")
 	buildDir := filepath.Join(root, ".local", "build")
 	manifestPath := filepath.Join(outDir, "images.txt")
@@ -885,7 +885,7 @@ func RunOfflineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) 
 		return 1
 	}
 
-	withUI := uiRunnerWanted(root)
+	withUI := o.uiRunnerWanted(root)
 	specs := offlineLocalSpecs
 	localSpecs := specs(withUI)
 	allLocalSpecs := specs(true)
@@ -893,32 +893,32 @@ func RunOfflineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	// Mode cycle court (--controller-only / --only controller) : exige un cache complet existant.
 	if controllerOnly {
 		if platform == drivers.PlatformMacKiac {
-			if err := checkOfflineRequirements(root, targetArch, allLocalSpecs, true, stdout, stderr); err != nil {
+			if err := o.checkOfflineRequirements(root, targetArch, allLocalSpecs, true, stdout, stderr); err != nil {
 				_, _ = fmt.Fprintln(stderr, err)
 				return 1
 			}
 		}
-		return runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform, localSpecs, withUI, deleteBuilder, stdout, stderr)
+		return o.runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform, localSpecs, withUI, deleteBuilder, stdout, stderr)
 	}
 
 	// Mode complet : vérifie les prérequis moteur puis construit/complète/vérifie le cache.
 	if platform == drivers.PlatformMacKiac {
 		for _, bin := range []string{"container", "kiac", "helm", "crane"} {
-			if _, err := exec.LookPath(bin); err != nil {
+			if _, err := o.lookPath(bin); err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : '%s' n'est pas installé.\n", bin)
 				return 1
 			}
 		}
-		if res := runExec(30*time.Second, nil, nil, "container", "system", "status"); res.Err != nil {
+		if res := o.captureCommand(30*time.Second, nil, nil, "container", "system", "status"); res.Err != nil {
 			_, _ = fmt.Fprintln(stdout, "Services apple/container arrêtés, démarrage...")
-			if sRes := runExec(2*time.Minute, nil, nil, "container", "system", "start"); sRes.Err != nil {
+			if sRes := o.captureCommand(2*time.Minute, nil, nil, "container", "system", "start"); sRes.Err != nil {
 				_, _ = fmt.Fprintln(stderr, "Erreur : apple/container ne démarre pas.")
 				return 1
 			}
 		}
 	} else {
-		if _, err := exec.LookPath("k3s"); err != nil {
-			if _, err2 := exec.LookPath("crane"); err2 != nil {
+		if _, err := o.lookPath("k3s"); err != nil {
+			if _, err2 := o.lookPath("crane"); err2 != nil {
 				_, _ = fmt.Fprintln(stderr, "Erreur : k3s ou crane requis pour préparer le cache Linux.")
 				return 1
 			}
@@ -926,18 +926,18 @@ func RunOfflineImages(args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	}
 
 	// Hook de test explicite uniquement si défini dans l'environnement.
-	if script := strings.TrimSpace(os.Getenv("MCA_SCRIPT1_DELEGATE")); script != "" {
+	if script := strings.TrimSpace(o.getenv("MCA_SCRIPT1_DELEGATE")); script != "" {
 		var sArgs []string
 		if deleteBuilder {
 			sArgs = append(sArgs, "--delete-builder")
 		}
-		return runExecStream(60*time.Minute, nil, stdin, stdout, stderr, script, sArgs...)
+		return o.stream(60*time.Minute, nil, stdin, stdout, stderr, script, sArgs...)
 	}
 
-	return runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform, localSpecs, allLocalSpecs, withUI, deleteBuilder, stdout, stderr)
+	return o.runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform, localSpecs, allLocalSpecs, withUI, deleteBuilder, stdout, stderr)
 }
 
-func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform string, localSpecs, allLocalSpecs []localImageSpec, withUI, deleteBuilder bool, stdout, stderr io.Writer) int {
+func (o operation) runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform string, localSpecs, allLocalSpecs []localImageSpec, withUI, deleteBuilder bool, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintln(stdout, "=========================================================================")
 	_, _ = fmt.Fprintln(stdout, " PREPARATION DU CACHE : KIAC + MCA (Agentic CI/CD)")
 	_, _ = fmt.Fprintln(stdout, "=========================================================================")
@@ -963,7 +963,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 	}
 
 	if platform == drivers.PlatformMacKiac {
-		if err := checkOfflineRequirements(root, targetArch, allLocalSpecs, false, stdout, stderr); err != nil {
+		if err := o.checkOfflineRequirements(root, targetArch, allLocalSpecs, false, stdout, stderr); err != nil {
 			_, _ = fmt.Fprintln(stderr, err)
 			return 1
 		}
@@ -993,7 +993,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 
 	// 1. Construction des images locales (Go autonomes + outils tiers sans script MCA)
 	_, _ = fmt.Fprintln(stdout, "\n=== Construction des images locales ===")
-	_ = runExec(60*time.Second, nil, nil, "container", "builder", "start")
+	_ = o.captureCommand(60*time.Second, nil, nil, "container", "builder", "start")
 
 	rebuilt := map[string]bool{}
 	for _, l := range locals {
@@ -1001,8 +1001,8 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 			_, _ = fmt.Fprintf(stderr, "Erreur : contexte de build %s : %v\n", l.spec.role, err)
 			return 1
 		}
-		current := containerImageSrcLabel(l.ref)
-		if haveContainerImage(l.ref) && current == l.hash {
+		current := o.containerImageSrcLabel(l.ref)
+		if o.haveContainerImage(l.ref) && current == l.hash {
 			_, _ = fmt.Fprintf(stdout, "   [Skip] %s à jour (sources %s)\n", l.ref, l.hash)
 			continue
 		}
@@ -1010,12 +1010,12 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 		if fileNonEmpty(tarPath) {
 			if dig, err := ReadOCIDigests(tarPath, targetArch); err == nil && dig.SrcHashLabel == l.hash {
 				_, _ = fmt.Fprintf(stdout, "   [Import] archive existante %s -> magasin (sources %s)\n", filepath.Base(tarPath), l.hash)
-				_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", l.ref)
-				if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+				_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", l.ref)
+				if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 					_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %s\n", tarPath, lRes.Stderr)
 					return 1
 				}
-				if !haveContainerImage(l.ref) {
+				if !o.haveContainerImage(l.ref) {
 					_, _ = fmt.Fprintf(stderr, "Erreur : %s absente après import.\n", l.ref)
 					return 1
 				}
@@ -1035,11 +1035,11 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 		}
 		bArgs = append(bArgs, l.spec.extraBuildArgs...)
 		bArgs = append(bArgs, "--file", filepath.Join(ctxDir, "Dockerfile"), ctxDir)
-		if bRes := runExec(30*time.Minute, nil, nil, "container", bArgs...); bRes.Err != nil {
+		if bRes := o.captureCommand(30*time.Minute, nil, nil, "container", bArgs...); bRes.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "Erreur : build %s : %s\n", l.ref, bRes.Stderr)
 			return 1
 		}
-		if !haveContainerImage(l.ref) {
+		if !o.haveContainerImage(l.ref) {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s absente après build.\n", l.ref)
 			return 1
 		}
@@ -1070,8 +1070,8 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 			keptLocalTars[tarName] = true
 		}
 
-		if !isLocalSet[img] && !haveContainerImage(img) && !fileNonEmpty(tarPath) {
-			if err := pullRemoteImage(img, ociPlatform, stdout, stderr); err != nil {
+		if !isLocalSet[img] && !o.haveContainerImage(img) && !fileNonEmpty(tarPath) {
+			if err := o.pullRemoteImage(img, ociPlatform, stdout, stderr); err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : %s introuvable après pull.\n", img)
 				return 1
 			}
@@ -1079,7 +1079,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 
 		stale := false
 		if isLocalSet[img] && fileNonEmpty(tarPath) {
-			storeLbl := containerImageSrcLabel(img)
+			storeLbl := o.containerImageSrcLabel(img)
 			dig, err := ReadOCIDigests(tarPath, targetArch)
 			tarLbl := ""
 			if err == nil {
@@ -1092,30 +1092,30 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 		}
 
 		if fileNonEmpty(tarPath) && !rebuilt[img] && !stale {
-			if !haveContainerImage(img) {
+			if !o.haveContainerImage(img) {
 				_, _ = fmt.Fprintf(stdout, "   [Import] archive existante %s -> magasin\n", tarName)
-				if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+				if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 					_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %s\n", tarName, lRes.Stderr)
 					return 1
 				}
-			} else if sRes := runExec(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", img); sRes.Err == nil {
+			} else if sRes := o.captureCommand(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", img); sRes.Err == nil {
 				_, _ = fmt.Fprintf(stdout, "   [Skip] archive %s déjà présente, magasin cohérent\n", tarName)
 			} else {
 				_, _ = fmt.Fprintf(stdout, "   [Normalise] magasin incohérent pour %s -> ré-import de %s\n", img, tarName)
-				_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", img)
-				if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+				_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", img)
+				if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 					_, _ = fmt.Fprintf(stderr, "Erreur : ré-import %s : %s\n", tarName, lRes.Stderr)
 					return 1
 				}
 			}
 		} else {
-			if !haveContainerImage(img) {
+			if !o.haveContainerImage(img) {
 				_, _ = fmt.Fprintf(stderr, "Erreur : %s absente du magasin.\n", img)
 				return 1
 			}
 			tmpTar := tarPath + ".tmp"
 			_ = os.Remove(tmpTar)
-			if sRes := runExec(10*time.Minute, nil, nil, "container", "image", "save", "--platform", ociPlatform, "--output", tmpTar, img); sRes.Err != nil {
+			if sRes := o.captureCommand(10*time.Minute, nil, nil, "container", "image", "save", "--platform", ociPlatform, "--output", tmpTar, img); sRes.Err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : export %s : %s\n", img, sRes.Stderr)
 				return 1
 			}
@@ -1131,14 +1131,14 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 				_, _ = fmt.Fprintf(stderr, "Erreur : renommage %s : %v\n", tarName, err)
 				return 1
 			}
-			_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", img)
-			if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+			_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", img)
+			if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : rétro-import %s : %s\n", tarName, lRes.Stderr)
 				return 1
 			}
 		}
 
-		if !haveContainerImage(img) {
+		if !o.haveContainerImage(img) {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s absente du magasin après import.\n", img)
 			return 1
 		}
@@ -1147,7 +1147,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 			_, _ = fmt.Fprintf(stderr, "Erreur : archive %s invalide : %v\n", tarName, err)
 			return 1
 		}
-		if sRes := runExec(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", img); sRes.Err != nil {
+		if sRes := o.captureCommand(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", img); sRes.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s incomplète, kiac load image échouerait.\n", img)
 			return 1
 		}
@@ -1176,7 +1176,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 	)
 	actualLabels := make(map[string]string, len(locals))
 	lockLines = appendLocalImageLockLines(lockLines, locals, func(ref, _ string) string {
-		lbl := containerImageSrcLabel(ref)
+		lbl := o.containerImageSrcLabel(ref)
 		actualLabels[ref] = lbl
 		return lbl
 	})
@@ -1194,7 +1194,7 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 	// 4. Archive offline-resources.tar.gz
 	_, _ = fmt.Fprintln(stdout, "\n=== Archive des ressources préparées ===")
 	resArchive := filepath.Join(outDir, "offline-resources.tar.gz")
-	if err := buildResourcesArchive(root, lockPath, resArchive, stdout, stderr); err != nil {
+	if err := o.buildResourcesArchive(root, lockPath, resArchive, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
@@ -1227,14 +1227,14 @@ func runOfflineFullCache(root, buildDir, outDir, manifestPath, lockPath, sumsPat
 
 	// 7. Libération du builder
 	_, _ = fmt.Fprintln(stdout, "\n=== Libération du builder ===")
-	releaseContainerBuilder(platform, deleteBuilder, stdout)
+	o.releaseContainerBuilder(platform, deleteBuilder, stdout)
 
-	return reportOfflineSummary(outDir, len(allImages), len(locals), stdout, stderr)
+	return o.reportOfflineSummary(outDir, len(allImages), len(locals), stdout, stderr)
 }
 
-func reportOfflineSummary(outDir string, images, local int, stdout, stderr io.Writer) int {
+func (o operation) reportOfflineSummary(outDir string, images, local int, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintln(stdout, "\n=== CACHE PRÊT ===")
-	if rc := runExecStream(30*time.Second, nil, nil, stdout, stderr, "du", "-sh", outDir); rc != 0 {
+	if rc := o.stream(30*time.Second, nil, nil, stdout, stderr, "du", "-sh", outDir); rc != 0 {
 		return rc
 	}
 	_, _ = fmt.Fprintf(stdout, "Images : %d (dont %d construites localement)\n", images, local)
@@ -1244,7 +1244,7 @@ func reportOfflineSummary(outDir string, images, local int, stdout, stderr io.Wr
 	return 0
 }
 
-func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform string, localSpecs []localImageSpec, withUI, deleteBuilder bool, stdout, stderr io.Writer) int {
+func (o operation) runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, sumsPath, targetArch, ociPlatform, platform string, localSpecs []localImageSpec, withUI, deleteBuilder bool, stdout, stderr io.Writer) int {
 	if !fileNonEmpty(manifestPath) || !fileNonEmpty(lockPath) {
 		_, _ = fmt.Fprintf(stderr, "Erreur : --only exige un cache complet existant (%s, %s) : lancez d'abord le script sans option.\n", manifestPath, lockPath)
 		return 1
@@ -1342,22 +1342,22 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 		_, _ = fmt.Fprintf(stderr, "Erreur : contexte de build controller : %v\n", err)
 		return 1
 	}
-	_ = runExec(60*time.Second, nil, nil, "container", "builder", "start")
+	_ = o.captureCommand(60*time.Second, nil, nil, "container", "builder", "start")
 	ctxDir := filepath.Join(buildDir, "controller")
 
 	rebuilt := false
-	current := containerImageSrcLabel(newCtrlRef)
+	current := o.containerImageSrcLabel(newCtrlRef)
 	switch {
-	case haveContainerImage(newCtrlRef) && current == newHash:
+	case o.haveContainerImage(newCtrlRef) && current == newHash:
 		_, _ = fmt.Fprintf(stdout, "   [Skip] %s à jour (sources %s)\n", newCtrlRef, newHash)
 	case fileNonEmpty(tarPath) && ociTarHasSrcHash(tarPath, targetArch, newHash):
 		_, _ = fmt.Fprintf(stdout, "   [Import] archive existante %s -> magasin (sources %s)\n", filepath.Base(tarPath), newHash)
-		_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
-		if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+		_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
+		if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %s\n", tarPath, lRes.Stderr)
 			return 1
 		}
-		if !haveContainerImage(newCtrlRef) {
+		if !o.haveContainerImage(newCtrlRef) {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s absente après import.\n", newCtrlRef)
 			return 1
 		}
@@ -1367,7 +1367,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 		} else {
 			_, _ = fmt.Fprintf(stdout, "   [Build] %s (sources %s)\n", newCtrlRef, newHash)
 		}
-		if bRes := runExec(30*time.Minute, nil, nil, "container", "build",
+		if bRes := o.captureCommand(30*time.Minute, nil, nil, "container", "build",
 			"--platform", ociPlatform,
 			"--tag", newCtrlRef,
 			"--label", "org.mca.src-hash="+newHash,
@@ -1376,7 +1376,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 			_, _ = fmt.Fprintf(stderr, "Erreur : build contrôleur : %s\n", bRes.Stderr)
 			return 1
 		}
-		if !haveContainerImage(newCtrlRef) {
+		if !o.haveContainerImage(newCtrlRef) {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s absente après build.\n", newCtrlRef)
 			return 1
 		}
@@ -1403,7 +1403,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 
 		stale := false
 		if fileNonEmpty(tarPath) {
-			storeLbl := containerImageSrcLabel(newCtrlRef)
+			storeLbl := o.containerImageSrcLabel(newCtrlRef)
 			dig, dErr := ReadOCIDigests(tarPath, targetArch)
 			tarLbl := ""
 			if dErr == nil {
@@ -1416,30 +1416,30 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 		}
 
 		if fileNonEmpty(tarPath) && !rebuilt && !stale {
-			if !haveContainerImage(newCtrlRef) {
+			if !o.haveContainerImage(newCtrlRef) {
 				_, _ = fmt.Fprintf(stdout, "   [Import] archive existante %s -> magasin\n", tarName)
-				if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+				if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 					_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %s\n", tarName, lRes.Stderr)
 					return 1
 				}
-			} else if sRes := runExec(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", newCtrlRef); sRes.Err == nil {
+			} else if sRes := o.captureCommand(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", newCtrlRef); sRes.Err == nil {
 				_, _ = fmt.Fprintf(stdout, "   [Skip] archive %s déjà présente, magasin cohérent\n", tarName)
 			} else {
 				_, _ = fmt.Fprintf(stdout, "   [Normalise] magasin incohérent pour %s -> ré-import de %s\n", newCtrlRef, tarName)
-				_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
-				if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+				_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
+				if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 					_, _ = fmt.Fprintf(stderr, "Erreur : ré-import %s : %s\n", tarName, lRes.Stderr)
 					return 1
 				}
 			}
 		} else {
-			if !haveContainerImage(newCtrlRef) {
+			if !o.haveContainerImage(newCtrlRef) {
 				_, _ = fmt.Fprintf(stderr, "Erreur : %s absente du magasin.\n", newCtrlRef)
 				return 1
 			}
 			tmpTar := tarPath + ".tmp"
 			_ = os.Remove(tmpTar)
-			if sRes := runExec(10*time.Minute, nil, nil, "container", "image", "save",
+			if sRes := o.captureCommand(10*time.Minute, nil, nil, "container", "image", "save",
 				"--platform", ociPlatform, "--output", tmpTar, newCtrlRef); sRes.Err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : export contrôleur : %s\n", sRes.Stderr)
 				return 1
@@ -1456,14 +1456,14 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 				_, _ = fmt.Fprintf(stderr, "Erreur : renommage archive contrôleur : %v\n", err)
 				return 1
 			}
-			_ = runExec(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
-			if lRes := runExec(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
+			_ = o.captureCommand(30*time.Second, nil, nil, "container", "image", "delete", newCtrlRef)
+			if lRes := o.captureCommand(2*time.Minute, nil, nil, "container", "image", "load", "--input", tarPath); lRes.Err != nil {
 				_, _ = fmt.Fprintf(stderr, "Erreur : rétro-import contrôleur : %s\n", lRes.Stderr)
 				return 1
 			}
 		}
 
-		if !haveContainerImage(newCtrlRef) {
+		if !o.haveContainerImage(newCtrlRef) {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s absente du magasin après import.\n", newCtrlRef)
 			return 1
 		}
@@ -1472,7 +1472,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 			_, _ = fmt.Fprintf(stderr, "Erreur : archive contrôleur invalide : %v\n", err)
 			return 1
 		}
-		if sRes := runExec(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", newCtrlRef); sRes.Err != nil {
+		if sRes := o.captureCommand(60*time.Second, nil, nil, "container", "image", "save", "--output", "/dev/null", newCtrlRef); sRes.Err != nil {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %s incomplète, kiac load image échouerait.\n", newCtrlRef)
 			return 1
 		}
@@ -1492,7 +1492,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 	}
 
 	// Reconstruire versions.lock : en-tête existant (hors lignes IMAGE et lignes contrôleur remplacées) + IMAGE vérifiées.
-	ctrlActualLbl := containerImageSrcLabel(newCtrlRef)
+	ctrlActualLbl := o.containerImageSrcLabel(newCtrlRef)
 	var newLock []string
 	wroteCtrlLocal := false
 	wroteCtrlGoLocal := false
@@ -1560,7 +1560,7 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 	// 3. Reconstruire offline-resources.tar.gz avec le nouveau versions.lock (H225).
 	_, _ = fmt.Fprintln(stdout, "\n=== Archive des ressources préparées ===")
 	resArchive := filepath.Join(outDir, "offline-resources.tar.gz")
-	if err := buildResourcesArchive(root, lockPath, resArchive, stdout, stderr); err != nil {
+	if err := o.buildResourcesArchive(root, lockPath, resArchive, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
@@ -1599,8 +1599,8 @@ func runOfflineControllerOnly(root, buildDir, outDir, manifestPath, lockPath, su
 	_, _ = fmt.Fprintf(stdout, "  ✔ %s généré et vérifié.\n", sumsPath)
 
 	_, _ = fmt.Fprintln(stdout, "\n=== Libération du builder ===")
-	releaseContainerBuilder(platform, deleteBuilder, stdout)
-	return reportOfflineSummary(outDir, len(newManifest), len(localSpecs), stdout, stderr)
+	o.releaseContainerBuilder(platform, deleteBuilder, stdout)
+	return o.reportOfflineSummary(outDir, len(newManifest), len(localSpecs), stdout, stderr)
 }
 
 func regenerateSHA256SUMS(outDir, sumsPath string) error {
@@ -1630,22 +1630,26 @@ func regenerateSHA256SUMS(outDir, sumsPath string) error {
 	return writeFileAtomic(sumsPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 }
 
-func releaseContainerBuilder(platform string, deleteBuilder bool, stdout io.Writer) {
+func (o operation) releaseContainerBuilder(platform string, deleteBuilder bool, stdout io.Writer) {
 	if platform != drivers.PlatformMacKiac {
 		return
 	}
-	if _, err := exec.LookPath("container"); err != nil {
+	if _, err := o.lookPath("container"); err != nil {
 		return
 	}
+	o.releaseBuilder(deleteBuilder, stdout)
+}
+
+func (c commands) releaseBuilder(deleteBuilder bool, stdout io.Writer) {
+	stop := c.capture(context.Background(), 30*time.Second, nil, nil, "container", "builder", "stop")
 	if deleteBuilder {
-		_ = runExec(30*time.Second, nil, nil, "container", "builder", "stop")
-		if res := runExec(30*time.Second, nil, nil, "container", "builder", "delete"); res.Err == nil {
+		if res := c.capture(context.Background(), 30*time.Second, nil, nil, "container", "builder", "delete"); res.Err == nil {
 			_, _ = fmt.Fprintln(stdout, "  ✔ builder supprimé (disque libéré ; il sera recréé à la prochaine construction).")
 		} else {
 			_, _ = fmt.Fprintln(stdout, "  ℹ builder déjà absent.")
 		}
 	} else {
-		if res := runExec(30*time.Second, nil, nil, "container", "builder", "stop"); res.Err == nil {
+		if stop.Err == nil {
 			_, _ = fmt.Fprintln(stdout, "  ✔ builder arrêté (RAM libérée). --delete-builder pour aussi supprimer son cache disque.")
 		} else {
 			_, _ = fmt.Fprintln(stdout, "  ℹ builder déjà arrêté.")

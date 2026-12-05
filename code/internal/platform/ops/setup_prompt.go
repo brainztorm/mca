@@ -16,28 +16,28 @@ import (
 
 const missingSetupKey = "oMLX n'a pas de clé API"
 
-func setupKeyStatus(endpoint, token string) string {
+func (s operation) setupKeyStatus(endpoint, token string) string {
 	// The bearer value is passed on stdin and cannot inject a second curl setting.
 	if token == "" || strings.ContainsAny(token, "\r\n\"\\") {
 		return ""
 	}
 	input := strings.NewReader("header = \"Authorization: Bearer " + token + "\"\n")
-	r := runExec(10*time.Second, nil, input, "curl", "-s", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-", endpoint)
+	r := s.captureCommand(10*time.Second, nil, input, "curl", "-s", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-", endpoint)
 	if r.Err != nil {
 		return ""
 	}
 	return strings.TrimSpace(r.Stdout)
 }
 
-func setupUnknownKeyStatus(endpoint string) string {
+func (s operation) setupUnknownKeyStatus(endpoint string) string {
 	var probe [16]byte
 	if _, err := rand.Read(probe[:]); err != nil {
 		return ""
 	}
-	return setupKeyStatus(endpoint, "mca-test-"+hex.EncodeToString(probe[:]))
+	return s.setupKeyStatus(endpoint, "mca-test-"+hex.EncodeToString(probe[:]))
 }
-func setupRejectsUnknownKey(endpoint string) bool {
-	code := setupUnknownKeyStatus(endpoint)
+func (s operation) setupRejectsUnknownKey(endpoint string) bool {
+	code := s.setupUnknownKeyStatus(endpoint)
 	return code == "401" || code == "403"
 }
 
@@ -74,20 +74,20 @@ func storeOperatorKey(path, token string) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-func promptSetupKey(cfg *FolderConfig, stdin io.Reader, out io.Writer) bool {
+func (s operation) promptSetupKey(cfg *FolderConfig, stdin io.Reader, out io.Writer) bool {
 	file, ok := stdin.(*os.File)
 	if !ok || file == nil || !term.IsTerminal(int(file.Fd())) {
 		return false
 	}
 	port := "8000"
-	u, err := url.Parse(EnvValue(cfg.PlatformDir, "OMLX_BASE_URL", ""))
+	u, err := url.Parse(s.envValue(cfg.PlatformDir, "OMLX_BASE_URL", ""))
 	if err == nil && u.Port() != "" {
 		port = u.Port()
 	}
 	host := "http://127.0.0.1:" + port
 	path := cfg.KeyFile
 	if path == "" {
-		path = EnvValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(os.Getenv("HOME"), ".omlx", "api_key"))
+		path = s.envValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(s.getenv("HOME"), ".omlx", "api_key"))
 	}
 	_, _ = fmt.Fprintf(out, "Créez une clé pour MCA dans %s/admin et collez-la ici. Entrée utilise le presse-papier.\n", host)
 	for attempt := 1; attempt <= 3; attempt++ {
@@ -100,7 +100,7 @@ func promptSetupKey(cfg *FolderConfig, stdin io.Reader, out io.Writer) bool {
 		token := strings.TrimSpace(string(raw))
 		clear(raw)
 		if token == "" {
-			token = setupCommandOutput("pbpaste")
+			token = s.setupCommandOutput("pbpaste")
 		}
 		token = strings.Map(func(r rune) rune {
 			if unicode.IsSpace(r) {
@@ -109,11 +109,11 @@ func promptSetupKey(cfg *FolderConfig, stdin io.Reader, out io.Writer) bool {
 			return r
 		}, token)
 		endpoint := host + "/v1/models"
-		if setupKeyStatus(endpoint, token) != "200" {
+		if s.setupKeyStatus(endpoint, token) != "200" {
 			_, _ = fmt.Fprintf(out, "  Clé absente ou refusée (essai %d sur 3).\n", attempt)
 			continue
 		}
-		if !setupRejectsUnknownKey(endpoint) {
+		if !s.setupRejectsUnknownKey(endpoint) {
 			_, _ = fmt.Fprintf(out, "  oMLX doit refuser une clé inconnue (essai %d sur 3).\n", attempt)
 			continue
 		}
@@ -121,7 +121,7 @@ func promptSetupKey(cfg *FolderConfig, stdin io.Reader, out io.Writer) bool {
 			_, _ = fmt.Fprintf(out, "  Enregistrement de la clé impossible : %v\n", err)
 			return false
 		}
-		_ = runExec(3*time.Second, nil, strings.NewReader(""), "pbcopy")
+		_ = s.captureCommand(3*time.Second, nil, strings.NewReader(""), "pbcopy")
 		_, _ = fmt.Fprintln(out, "  ✔ clé d'oMLX vérifiée et enregistrée")
 		return true
 	}

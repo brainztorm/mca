@@ -2,7 +2,9 @@ package ops
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -45,7 +47,7 @@ type fakeControllerTask struct {
 type stopResetFakePlatform struct {
 	t               *testing.T
 	root            string
-	binDir          string
+	operation       operation
 	stateFile       string
 	kubectlLog      string
 	gitLog          string
@@ -87,10 +89,7 @@ func newStopResetFakePlatform(t *testing.T) *stopResetFakePlatform {
 	if r, err := filepath.EvalSymlinks(rawRoot); err == nil {
 		root = r
 	}
-	binDir := filepath.Join(root, "fake-bin")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+
 	for _, rel := range []string{
 		"config",
 		".local/secrets",
@@ -139,7 +138,6 @@ func newStopResetFakePlatform(t *testing.T) *stopResetFakePlatform {
 	fp := &stopResetFakePlatform{
 		t:            t,
 		root:         root,
-		binDir:       binDir,
 		stateFile:    filepath.Join(root, ".local/state/mca-state.json"),
 		kubectlLog:   filepath.Join(root, "kubectl.log"),
 		gitLog:       filepath.Join(root, "git.log"),
@@ -179,19 +177,13 @@ func newStopResetFakePlatform(t *testing.T) *stopResetFakePlatform {
 		t.Fatal(err)
 	}
 
-	day0Stub := filepath.Join(binDir, "fake-day0.sh")
-	if err := os.WriteFile(day0Stub, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MCA_DAY0_SCRIPT", day0Stub)
-	t.Setenv("MCA_STATE_FILE", fp.stateFile)
-	t.Setenv("RECETTE_ATTENTE_SECONDES", "0")
-	t.Setenv("MCA_JALONS", "1")
-	t.Setenv("PANNE_WAIT_SECONDS", "1")
-	t.Setenv("RECETTE_ARRET_RENOVATE_SECONDES", "2")
-	t.Setenv("RECETTE_ATTENTE_NS_SECONDES", "2")
+	day0Name := filepath.Join(root, "fake-day0")
+	fp.operation = operation{env: map[string]string{
+		"HOME": root, "MCA_PLATFORM_DIR": root, "MCA_DAY0_SCRIPT": day0Name, "MCA_STATE_FILE": fp.stateFile,
+		"RECETTE_ATTENTE_SECONDES": "0", "MCA_JALONS": "1", "PANNE_WAIT_SECONDS": "1",
+		"RECETTE_ARRET_RENOVATE_SECONDES": "2", "RECETTE_ATTENTE_NS_SECONDES": "2",
+	}, commands: commands{runner: commandRunnerFunc(fp.run)}}
 
-	fp.installStubs()
 	return fp
 }
 
@@ -420,20 +412,6 @@ func (fp *stopResetFakePlatform) handleHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if p == "/_fake/kubectl" && r.Method == http.MethodPost {
-		raw, _ := io.ReadAll(r.Body)
-		var args []string
-		if len(raw) > 0 {
-			for _, part := range bytes.Split(bytes.TrimSuffix(raw, []byte{0}), []byte{0}) {
-				args = append(args, string(part))
-			}
-		}
-		code, out := fp.handleKubectlLocked(args)
-		w.Header().Set("X-Exit-Code", strconv.Itoa(code))
-		_, _ = w.Write([]byte(out))
-		return
-	}
-
 	w.WriteHeader(http.StatusNotFound)
 }
 
@@ -558,104 +536,93 @@ func (fp *stopResetFakePlatform) handleKubectlLocked(args []string) (int, string
 	}
 }
 
-func (fp *stopResetFakePlatform) installStubs() {
-	kubectlScript := fmt.Sprintf(`#!/bin/sh
-set -eu
-hdr=$(mktemp %q)
-trap 'rm -f "$hdr"' EXIT
-if [ "$#" -gt 0 ]; then
-  printf '%%s\0' "$@" | curl -sS -X POST -D "$hdr" --data-binary @- %q
-else
-  curl -sS -X POST -D "$hdr" --data-binary "" %q
-fi
-cr=$(printf '\r')
-code=0
-while IFS= read -r line; do
-  line="${line%%"$cr"}"
-  case "$line" in
-    X-Exit-Code:*|x-exit-code:*)
-      code="${line#*:}"
-      code="${code# }"
-      ;;
-  esac
-done < "$hdr"
-exit "$code"
-`, filepath.Join(fp.root, "khdr.XXXXXX"), fp.server.URL+"/_fake/kubectl", fp.server.URL+"/_fake/kubectl")
-	if err := os.WriteFile(filepath.Join(fp.binDir, "kubectl"), []byte(kubectlScript), 0o755); err != nil {
-		fp.t.Fatal(err)
+func (fp *stopResetFakePlatform) run(ctx context.Context, call Command) error {
+	switch call.Name {
+	case "kubectl":
+		fp.mu.Lock()
+		code, out := fp.handleKubectlLocked(call.Args)
+		fp.mu.Unlock()
+		if code != 0 {
+			return commandFailure(code)
+		}
+		return commandOutput(out)(call)
+	case "git":
+		file, err := os.OpenFile(fp.gitLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		if err != nil {
+			return err
+		}
+		_, writeErr := fmt.Fprintln(file, strings.Join(call.Args, " "))
+		if err := errors.Join(writeErr, file.Close()); err != nil {
+			return err
+		}
+		repo, sub, args := parseFakeGit(call.Args)
+		switch sub {
+		case "clone":
+			if len(args) < 2 {
+				return commandFailure(1)
+			}
+			url, dest := args[len(args)-2], args[len(args)-1]
+			if err := os.MkdirAll(filepath.Join(dest, ".git"), 0700); err != nil {
+				return err
+			}
+			for rel, data := range map[string]map[string]string{
+				"demo-app.git":        {"package.json": "{\"name\":\"demo-app\"}\n"},
+				"infra-gitops.git":    {"README.md": "infra\n", ".mca-trailer": "Mca-Commit: 1234567abcdef\n"},
+				"apps-gitops.git":     {"bases/demo-break/kustomization.yaml": "kind: Kustomization\n"},
+				"platform-values.git": {"values.yaml": "secret: ok\n"},
+			} {
+				if strings.HasSuffix(url, rel) {
+					for name, content := range data {
+						writeOfflineTestFile(fp.t, filepath.Join(dest, name), content)
+					}
+				}
+			}
+		case "log":
+			if repo != "" {
+				if data, err := os.ReadFile(filepath.Join(repo, ".mca-trailer")); err == nil {
+					_, err = io.WriteString(call.Stdout, "infra update\n\n"+string(data))
+					return err
+				}
+			}
+		case "diff":
+			return commandFailure(1)
+		}
+	case "ps":
+		return commandOutput("Thu Jan  1 12:00:00 2026")(call)
+	case "curl":
+		for _, arg := range call.Args {
+			if strings.HasPrefix(arg, fp.server.URL+"/") {
+				call.Name = "/usr/bin/curl"
+				return (execRunner{}).Run(ctx, call)
+			}
+		}
+		return commandFailure(1)
+	case "tar":
+		call.Name = "/usr/bin/tar"
+		return (execRunner{}).Run(ctx, call)
+	default:
+		if call.Name != fp.operation.env["MCA_DAY0_SCRIPT"] {
+			return commandFailure(127)
+		}
 	}
+	return nil
+}
 
-	gitScript := fmt.Sprintf(`#!/bin/sh
-set -eu
-log_path=%q
-printf '%%s\n' "$*" >> "$log_path"
-repo_dir=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -C)
-      repo_dir="$2"
-      shift 2
-      ;;
-    -c)
-      shift 2
-      ;;
-    *)
-      break
-      ;;
-  esac
-done
-sub="${1:-}"
-if [ "$#" -gt 0 ]; then
-  shift
-fi
-case "$sub" in
-  clone)
-    url=""
-    dest=""
-    for arg in "$@"; do
-      url="$dest"
-      dest="$arg"
-    done
-    mkdir -p "$dest/.git"
-    case "$url" in
-      *demo-app.git*)
-        printf '{"name":"demo-app"}\n' > "$dest/package.json"
-        ;;
-      *infra-gitops.git*)
-        printf 'infra\n' > "$dest/README.md"
-        printf 'Mca-Commit: 1234567abcdef\n' > "$dest/.mca-trailer"
-        ;;
-      *apps-gitops.git*)
-        mkdir -p "$dest/bases/demo-break"
-        printf 'kind: Kustomization\n' > "$dest/bases/demo-break/kustomization.yaml"
-        ;;
-      *platform-values.git*)
-        printf 'secret: ok\n' > "$dest/values.yaml"
-        ;;
-    esac
-    exit 0
-    ;;
-  log)
-    if [ -n "$repo_dir" ] && [ -f "$repo_dir/.mca-trailer" ]; then
-      printf 'infra update\n\n'
-      cat "$repo_dir/.mca-trailer"
-    fi
-    exit 0
-    ;;
-  diff)
-    exit 1
-    ;;
-esac
-exit 0
-`, fp.gitLog)
-	if err := os.WriteFile(filepath.Join(fp.binDir, "git"), []byte(gitScript), 0o755); err != nil {
-		fp.t.Fatal(err)
+func parseFakeGit(args []string) (repo string, subcommand string, rest []string) {
+	for len(args) > 1 {
+		switch args[0] {
+		case "-C":
+			repo = args[1]
+		case "-c":
+		default:
+			return repo, args[0], args[1:]
+		}
+		args = args[2:]
 	}
-
-	if err := os.WriteFile(filepath.Join(fp.binDir, "ps"), []byte("#!/bin/sh\necho \"Thu Jan  1 12:00:00 2026\"\n"), 0o755); err != nil {
-		fp.t.Fatal(err)
+	if len(args) == 1 {
+		subcommand = args[0]
 	}
-	fp.t.Setenv("PATH", fp.binDir+":"+os.Getenv("PATH"))
+	return repo, subcommand, nil
 }
 
 func (fp *stopResetFakePlatform) folderConfig() *FolderConfig {
@@ -667,6 +634,7 @@ func (fp *stopResetFakePlatform) folderConfig() *FolderConfig {
 }
 
 func TestResetUsesConfiguredHTTPHostForBothClients(t *testing.T) {
+	t.Parallel()
 	fp := newStopResetFakePlatform(t)
 	host := strings.TrimPrefix(fp.server.URL, "http://")
 	cfg := buildDay0ConfigForReset(fp.folderConfig())
@@ -676,6 +644,7 @@ func TestResetUsesConfiguredHTTPHostForBothClients(t *testing.T) {
 }
 
 func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
+	t.Parallel()
 	fp := newStopResetFakePlatform(t)
 
 	fp.mu.Lock()
@@ -724,7 +693,7 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	fp.sonarProjects["old-orphan"] = "2025-01-01T00:00:00+0000"
 
 	// H194 : 51 paquets sous EVIDENCE_OWNER personnalisé + 2 comptes de test (204 et 403)
-	t.Setenv("EVIDENCE_OWNER", "custom-evidence")
+	fp.operation.env["EVIDENCE_OWNER"] = "custom-evidence"
 	for i := 1; i <= 51; i++ {
 		fp.fjPackages["custom-evidence"] = append(fp.fjPackages["custom-evidence"], struct{ Name, Version string }{
 			Name: "mca-evidence-demo", Version: fmt.Sprintf("1.0.%d", i),
@@ -743,7 +712,7 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	}
 
 	var out, errBuf bytes.Buffer
-	rc := runInternalStopReset(fp.folderConfig(), &out, &errBuf)
+	rc := fp.operation.runInternalStopReset(fp.folderConfig(), &out, &errBuf)
 	if rc != 0 {
 		t.Fatalf("rc=%d, attendu 0\nstdout:\n%s\nstderr:\n%s", rc, out.String(), errBuf.String())
 	}
@@ -874,6 +843,7 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 }
 
 func TestStopResetParityH193FinalCheckDetectsResidualControllerTask(t *testing.T) {
+	t.Parallel()
 	fp := newStopResetFakePlatform(t)
 	fp.mu.Lock()
 	fp.controllerTasks = []fakeControllerTask{
@@ -881,7 +851,7 @@ func TestStopResetParityH193FinalCheckDetectsResidualControllerTask(t *testing.T
 	}
 	fp.mu.Unlock()
 	var out, errBuf bytes.Buffer
-	rc := runInternalStopReset(fp.folderConfig(), &out, &errBuf)
+	rc := fp.operation.runInternalStopReset(fp.folderConfig(), &out, &errBuf)
 	if rc == 0 {
 		t.Fatalf("H193 : une tâche résiduelle du contrôleur doit déclencher un NO-GO (rc=0)\nstdout:\n%s", out.String())
 	}
@@ -891,254 +861,153 @@ func TestStopResetParityH193FinalCheckDetectsResidualControllerTask(t *testing.T
 }
 
 func TestStopResetParityH189PublicPreviewsAndCommitFailure(t *testing.T) {
-	binDir := t.TempDir()
-	keepMarker := filepath.Join(binDir, "kept.txt")
-	gitStub := `#!/bin/sh
-set -eu
-repo=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -C)
-      repo="$2"
-      shift 2
-      ;;
-    -c)
-      shift 2
-      ;;
-    *)
-      break
-      ;;
-  esac
-done
-sub="${1:-}"
-if [ "$#" -gt 0 ]; then
-  shift
-fi
-case "$sub" in
-  clone)
-    dest=""
-    for arg in "$@"; do
-      dest="$arg"
-    done
-    mkdir -p "$dest/previews/demo-mcs-public-pr7-r1" "$dest/previews/demo-mcs-public-unrelated"
-    exit 0
-    ;;
-  diff)
-    exit 1
-    ;;
-  commit)
-    kept="False"
-    gone="False"
-    if [ -d "$repo/previews/demo-mcs-public-unrelated" ]; then
-      kept="True"
-    fi
-    if [ ! -e "$repo/previews/demo-mcs-public-pr7-r1" ]; then
-      gone="True"
-    fi
-    printf 'kept=%s gone=%s\n' "$kept" "$gone" > "$H189_CHECK"
-    if [ "${H189_FAIL_COMMIT:-}" = "1" ]; then
-      exit 7
-    fi
-    exit 0
-    ;;
-esac
-exit 0
-`
-	if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(gitStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(binDir, "kubectl"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
-	t.Setenv("H189_CHECK", keepMarker)
-	t.Setenv("H189_FAIL_COMMIT", "1")
-
+	t.Parallel()
+	commitAttempted := false
 	client := &resetHTTPClient{
 		forgejoHost: "forgejo.example:30080", adminUser: "ci-admin", adminPass: "pass", controllerUsr: "controller",
 	}
+	client.runner = commandRunnerFunc(func(_ context.Context, call Command) error {
+		if call.Name != "git" {
+			return commandFailure(1)
+		}
+		repo, sub, args := parseFakeGit(call.Args)
+		switch sub {
+		case "clone":
+			dest := args[len(args)-1]
+			for _, name := range []string{"demo-mcs-public-pr7-r1", "demo-mcs-public-unrelated"} {
+				if err := os.MkdirAll(filepath.Join(dest, "previews", name), 0700); err != nil {
+					return err
+				}
+			}
+		case "diff":
+			return commandFailure(1)
+		case "commit":
+			commitAttempted = true
+			if !isDirFollow(filepath.Join(repo, "previews", "demo-mcs-public-unrelated")) ||
+				pathExists(filepath.Join(repo, "previews", "demo-mcs-public-pr7-r1")) {
+				t.Error("H189 : seules les previews ^demo-mcs-public-pr[0-9]+-r[0-9]+$ doivent être retirées")
+			}
+			return commandFailure(7)
+		}
+		return nil
+	})
 	err := removeProjectFromAppsGitops("fake-ctx", client, "demo-mcs-public")
 	if err == nil {
 		t.Fatalf("H189 : un échec de git commit doit être propagé comme erreur")
 	}
-	checkBytes, rErr := os.ReadFile(keepMarker)
-	if rErr != nil {
-		t.Fatalf("H189 : git commit non atteint : %v", rErr)
-	}
-	if strings.TrimSpace(string(checkBytes)) != "kept=True gone=True" {
-		t.Fatalf("H189 : seules les previews ^demo-mcs-public-pr[0-9]+-r[0-9]+$ doivent être retirées, obtenu : %q", string(checkBytes))
+	if !commitAttempted {
+		t.Fatal("H189 : git commit non atteint")
 	}
 }
 
 func TestPanneOSVWaitUpNoPythonAndStates(t *testing.T) {
-	installKubectlProbeStub := func(t *testing.T, outputs []string) (argsLogPath, countPath string) {
-		t.Helper()
-		dir := t.TempDir()
-		argsLogPath = filepath.Join(dir, "kubectl-args.log")
-		countPath = filepath.Join(dir, "count.txt")
-		seqPath := filepath.Join(dir, "seq.txt")
-		if err := os.WriteFile(seqPath, []byte(strings.Join(outputs, "\n")+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		stub := fmt.Sprintf(`#!/bin/sh
-set -eu
-printf '%%s\n' "$*" >> %q
-n=0
-if [ -f %q ]; then
-  n=$(cat %q)
-fi
-n=$((n + 1))
-printf '%%s' "$n" > %q
-line=$(sed -n "${n}p" %q)
-if [ -z "$line" ]; then
-  line=$(tail -n 1 %q)
-fi
-printf '%%s\n' "$line"
-`, argsLogPath, countPath, countPath, countPath, seqPath, seqPath)
-		if err := os.WriteFile(filepath.Join(dir, "kubectl"), []byte(stub), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
-		return argsLogPath, countPath
-	}
-
-	assertNoPythonArgs := func(t *testing.T, argsLogPath string) {
-		t.Helper()
-		raw, err := os.ReadFile(argsLogPath)
-		if err != nil {
-			t.Fatalf("lecture du journal kubectl impossible : %v", err)
-		}
-		text := string(raw)
-		if strings.Contains(strings.ToLower(text), "python") {
-			t.Fatalf("panneOSVWaitUp ne doit jamais invoquer Python, obtenu :\n%s", text)
-		}
-		for _, want := range []string{"sh -c", "mca-controller pod dns-probe", "getent hosts", "nslookup"} {
-			if !strings.Contains(text, want) {
-				t.Errorf("sonde DNS attendue contenant %q, obtenu :\n%s", want, text)
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		outputs   []string
+		limit     int
+		wantState string
+	}{
+		{name: "up_immediate", outputs: []string{"up"}, limit: 2},
+		{name: "down_then_up", outputs: []string{"down", "up"}, limit: 5},
+		{name: "down_timeout", outputs: []string{"down"}, wantState: "down"},
+		{name: "partiel_timeout", outputs: []string{"partiel"}, wantState: "partiel"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var count int
+			c := commands{runner: commandRunnerFunc(func(_ context.Context, cmd Command) error {
+				name, args := cmd.Name, cmd.Args
+				stdout := cmd.Stdout
+				call := strings.Join(args, " ")
+				if name != "kubectl" || !strings.HasPrefix(call, "--context fake-ctx ") || strings.Contains(strings.ToLower(call), "python") {
+					t.Fatalf("sonde DNS inattendue : %s %s", name, call)
+				}
+				for _, want := range []string{"sh -c", "mca-controller pod dns-probe", "getent hosts", "nslookup"} {
+					if !strings.Contains(call, want) {
+						t.Errorf("sonde DNS attendue contenant %q, obtenu : %s", want, call)
+					}
+				}
+				if count >= len(tc.outputs) {
+					t.Fatal("sonde DNS supplémentaire")
+				}
+				_, err := io.WriteString(stdout, tc.outputs[count])
+				count++
+				return err
+			})}
+			var stderr bytes.Buffer
+			c.waitForOSV("fake-ctx", tc.limit, 0, &stderr)
+			if count != len(tc.outputs) {
+				t.Errorf("appels de sonde DNS : %d, attendu %d", count, len(tc.outputs))
 			}
-		}
+			if tc.wantState == "" {
+				if stderr.Len() != 0 {
+					t.Errorf("avertissement inattendu : %s", &stderr)
+				}
+				return
+			}
+			want := "api.osv.dev et github.com ne sont toujours pas 'up' vus du cluster après 0 s (état : " + tc.wantState + ")"
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("avertissement attendu %q, obtenu : %s", want, &stderr)
+			}
+		})
 	}
-
-	t.Run("up_immediate", func(t *testing.T) {
-		argsLog, countPath := installKubectlProbeStub(t, []string{"up"})
-		t.Setenv("PANNE_WAIT_SECONDS", "2")
-		t.Setenv("RECETTE_ATTENTE_SECONDES", "0")
-		var errBuf bytes.Buffer
-		panneOSVWaitUp("fake-ctx", &errBuf)
-		if errBuf.Len() != 0 {
-			t.Fatalf("aucun avertissement attendu sur up, obtenu : %q", errBuf.String())
-		}
-		countBytes, err := os.ReadFile(countPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.TrimSpace(string(countBytes)) != "1" {
-			t.Fatalf("1 seul appel attendu sur up immédiat, obtenu : %q", string(countBytes))
-		}
-		assertNoPythonArgs(t, argsLog)
-	})
-
-	t.Run("down_then_up", func(t *testing.T) {
-		argsLog, countPath := installKubectlProbeStub(t, []string{"down", "up"})
-		t.Setenv("PANNE_WAIT_SECONDS", "5")
-		t.Setenv("RECETTE_ATTENTE_SECONDES", "0")
-		var errBuf bytes.Buffer
-		panneOSVWaitUp("fake-ctx", &errBuf)
-		if errBuf.Len() != 0 {
-			t.Fatalf("aucun avertissement attendu après rétablissement, obtenu : %q", errBuf.String())
-		}
-		countBytes, err := os.ReadFile(countPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.TrimSpace(string(countBytes)) != "2" {
-			t.Fatalf("2 appels attendus (down puis up), obtenu : %q", string(countBytes))
-		}
-		assertNoPythonArgs(t, argsLog)
-	})
-
-	t.Run("down_timeout", func(t *testing.T) {
-		argsLog, _ := installKubectlProbeStub(t, []string{"down"})
-		t.Setenv("PANNE_WAIT_SECONDS", "0")
-		t.Setenv("RECETTE_ATTENTE_SECONDES", "0")
-		var errBuf bytes.Buffer
-		panneOSVWaitUp("fake-ctx", &errBuf)
-		want := "api.osv.dev et github.com ne sont toujours pas 'up' vus du cluster après 0 s (état : down)"
-		if !strings.Contains(errBuf.String(), want) {
-			t.Fatalf("avertissement délai dépassé down attendu (%q), obtenu : %q", want, errBuf.String())
-		}
-		assertNoPythonArgs(t, argsLog)
-	})
-
-	t.Run("partiel_timeout", func(t *testing.T) {
-		argsLog, _ := installKubectlProbeStub(t, []string{"partiel"})
-		t.Setenv("PANNE_WAIT_SECONDS", "0")
-		t.Setenv("RECETTE_ATTENTE_SECONDES", "0")
-		var errBuf bytes.Buffer
-		panneOSVWaitUp("fake-ctx", &errBuf)
-		want := "api.osv.dev et github.com ne sont toujours pas 'up' vus du cluster après 0 s (état : partiel)"
-		if !strings.Contains(errBuf.String(), want) {
-			t.Fatalf("avertissement délai dépassé partiel attendu (%q), obtenu : %q", want, errBuf.String())
-		}
-		assertNoPythonArgs(t, argsLog)
-	})
 
 	t.Run("probe_script_executes_without_python", func(t *testing.T) {
-		runProbe := func(t *testing.T, tools map[string]string) string {
-			t.Helper()
-			dir := t.TempDir()
-			for name, body := range tools {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Parallel()
+		for _, tc := range []struct {
+			name   string
+			tools  []string
+			accept string
+			want   string
+		}{
+			{"controller_precedes_getent", []string{"mca-controller", "getent"}, "", "up"},
+			{"getent_up", []string{"getent"}, "all", "up"},
+			{"getent_down", []string{"getent"}, "", "down"},
+			{"getent_partiel_osv", []string{"getent"}, "api.osv.dev", "partiel"},
+			{"getent_partiel_gh", []string{"getent"}, "github.com", "partiel"},
+			{"nslookup_up", []string{"nslookup"}, "all", "up"},
+			{"nslookup_down", []string{"nslookup"}, "", "down"},
+			{"nslookup_partiel", []string{"nslookup"}, "github.com", "partiel"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				self, err := os.Executable()
+				if err != nil {
 					t.Fatal(err)
 				}
-			}
-			cmd := exec.Command("/bin/sh", "-c", osvDNSProbeScript)
-			cmd.Env = []string{"PATH=" + dir}
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Fatalf("exécution de osvDNSProbeScript en échec : %v\nsortie : %s", err, string(out))
-			}
-			return strings.TrimSpace(string(out))
-		}
-
-		// Image Go : mca-controller pod dns-probe prioritaire
-		got := runProbe(t, map[string]string{
-			"mca-controller": `if [ "$1" = "pod" ] && [ "$2" = "dns-probe" ]; then echo up; exit 0; fi; exit 2`,
-			"getent":            `exit 9`,
-		})
-		if got != "up" {
-			t.Fatalf("mca-controller pod dns-probe attendu -> up, obtenu : %q", got)
-		}
-
-		// Repli getent hosts (coexistence C-145 sans binaire mca-controller)
-		for _, tc := range []struct {
-			name   string
-			script string
-			want   string
-		}{
-			{"getent_up", `exit 0`, "up"},
-			{"getent_down", `exit 2`, "down"},
-			{"getent_partiel_osv", `if [ "$2" = "api.osv.dev" ]; then exit 0; fi; exit 2`, "partiel"},
-			{"getent_partiel_gh", `if [ "$2" = "github.com" ]; then exit 0; fi; exit 2`, "partiel"},
-		} {
-			if got := runProbe(t, map[string]string{"getent": tc.script}); got != tc.want {
-				t.Errorf("%s : attendu %q, obtenu %q", tc.name, tc.want, got)
-			}
-		}
-
-		// Repli nslookup (sans mca-controller ni getent)
-		for _, tc := range []struct {
-			name   string
-			script string
-			want   string
-		}{
-			{"nslookup_up", `exit 0`, "up"},
-			{"nslookup_down", `exit 1`, "down"},
-			{"nslookup_partiel", `if [ "$1" = "github.com" ]; then exit 0; fi; exit 1`, "partiel"},
-		} {
-			if got := runProbe(t, map[string]string{"nslookup": tc.script}); got != tc.want {
-				t.Errorf("%s : attendu %q, obtenu %q", tc.name, tc.want, got)
-			}
+				dir := t.TempDir()
+				for _, tool := range tc.tools {
+					if err := os.Symlink(self, filepath.Join(dir, tool)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				cmd := exec.Command("/bin/sh", "-c", osvDNSProbeScript)
+				cmd.Env = []string{"PATH=" + dir, "MCA_TEST_OSV_PROBE=1", "MCA_TEST_OSV_ACCEPT=" + tc.accept}
+				out, err := cmd.CombinedOutput()
+				if err != nil || strings.TrimSpace(string(out)) != tc.want {
+					t.Fatalf("sonde DNS : %v, résultat %q, attendu %q", err, out, tc.want)
+				}
+			})
 		}
 	})
+}
+
+func fakeOSVProbeTool(tool string, args []string, accept string) int {
+	switch tool {
+	case "mca-controller":
+		if slices.Equal(args, []string{"pod", "dns-probe"}) {
+			fmt.Println("up")
+			return 0
+		}
+	case "getent":
+		if len(args) == 2 && args[0] == "hosts" && (accept == "all" || args[1] == accept) {
+			return 0
+		}
+	case "nslookup":
+		if len(args) == 1 && (accept == "all" || args[0] == accept) {
+			return 0
+		}
+	}
+	return 1
 }

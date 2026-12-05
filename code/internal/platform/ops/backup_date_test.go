@@ -10,14 +10,12 @@ import (
 )
 
 func TestRestoreDateMatchesUnzip(t *testing.T) {
+	t.Parallel()
 	loc, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := time.Local
-	time.Local = loc
-	t.Cleanup(func() { time.Local = old })
-	t.Setenv("TZ", loc.String())
+
 	for _, extended := range []bool{false, true} {
 		dir := t.TempDir()
 		sql := filepath.Join(dir, "forgejo-db.sql")
@@ -41,11 +39,13 @@ func TestRestoreDateMatchesUnzip(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("zip: %v, %s", err, out)
 		}
-		list, err := exec.Command("unzip", "-l", path).Output()
+		unzip := exec.Command("unzip", "-l", path)
+		unzip.Env = append(os.Environ(), "TZ="+loc.String())
+		list, err := unzip.Output()
 		if err != nil || !strings.Contains(string(list), want[len(want)-5:]+"   forgejo-db.sql") {
 			t.Fatalf("reference date: %v, %s", err, list)
 		}
-		info, err := inspectDumpZip(path)
+		info, err := inspectDumpZipInLocation(path, loc)
 		if err != nil || info.DumpDate != want {
 			t.Fatalf("extended=%t, want %s, got %+v (%v)", extended, want, info, err)
 		}

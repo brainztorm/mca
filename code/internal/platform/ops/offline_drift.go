@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -81,7 +82,7 @@ func (inv *offlineInventory) scan(root, rel string) error {
 	})
 }
 
-func (inv *offlineInventory) renderCharts(root, work string) error {
+func (inv *offlineInventory) renderCharts(c commands, root, work string) error {
 	const sonarValues = `community:
   enabled: true
   buildNumber: "25.1.0.102122"
@@ -118,7 +119,7 @@ postgresql:
 	}
 	env := []string{"HELM_CONFIG_HOME=" + filepath.Dir(cache), "HELM_REPOSITORY_CACHE=" + cache, "HELM_REPOSITORY_CONFIG=" + filepath.Join(filepath.Dir(cache), "repositories.yaml"), "DOCKER_CONFIG=" + registry, "HELM_REGISTRY_CONFIG=" + config}
 	for _, args := range [][]string{{"repo", "add", "argo", "https://argoproj.github.io/argo-helm"}, {"repo", "add", "woodpecker", "https://woodpecker-ci.org/"}, {"repo", "add", "sonarqube", "https://SonarSource.github.io/helm-chart-sonarqube"}, {"repo", "update"}} {
-		if res := runExec(5*time.Minute, env, nil, "helm", args...); res.Err != nil {
+		if res := c.capture(context.Background(), 5*time.Minute, env, nil, "helm", args...); res.Err != nil {
 			return fmt.Errorf("helm %s : %w, %s", strings.Join(args, " "), res.Err, res.Stderr)
 		}
 	}
@@ -130,7 +131,7 @@ postgresql:
 		{"template", "sonarqube", "sonarqube/sonarqube", "--version", offlineSonarQubeChartVersion, "--namespace", "sonarqube", "--values", sonar},
 		{"template", "forgejo", "oci://code.forgejo.org/forgejo-helm/forgejo", "--version", offlineForgejoChartVersion, "--namespace", "forgejo", "--values", filepath.Join(root, "config/forgejo-values.yaml"), "--set", "ingress.enabled=false", "--set", "test.enabled=false", "--set-string", "image.fullOverride=code.forgejo.org/forgejo/forgejo:16.0.2-rootless", "--set", "image.rootless=true"},
 	} {
-		res := runExec(5*time.Minute, env, nil, "helm", args...)
+		res := c.capture(context.Background(), 5*time.Minute, env, nil, "helm", args...)
 		if res.Err != nil {
 			return fmt.Errorf("rendu Helm %s : %w, %s", args[1], res.Err, res.Stderr)
 		}
@@ -147,7 +148,7 @@ postgresql:
 }
 
 // La liste contrôle aussi les images prérequises des ressources UI quand leur construction est désactivée.
-func checkOfflineRequirements(root, targetArch string, specs []localImageSpec, targeted bool, stdout, stderr io.Writer) error {
+func (o operation) checkOfflineRequirements(root, targetArch string, specs []localImageSpec, targeted bool, stdout, stderr io.Writer) error {
 	inv := offlineInventory{required: map[string]bool{}}
 	for _, rel := range []string{"code/cmd", "code/internal", "code/images", "code/gitops", "code/demo-app"} {
 		if err := inv.scan(root, rel); err != nil {
@@ -167,7 +168,7 @@ func checkOfflineRequirements(root, targetArch string, specs []localImageSpec, t
 		return err
 	}
 	defer func() { _ = os.RemoveAll(work) }()
-	if err := inv.renderCharts(root, work); err != nil {
+	if err := inv.renderCharts(o.commands, root, work); err != nil {
 		return err
 	}
 	known := map[string]bool{}
@@ -206,7 +207,7 @@ func checkOfflineRequirements(root, targetArch string, specs []localImageSpec, t
 		_, _ = fmt.Fprintln(stdout, "  ⚠ image exigée mais ABSENTE de la liste :", ref)
 	}
 	_, _ = fmt.Fprintln(stderr, "Ajoutez ces images à la liste du cache, puis relancez.")
-	if strict := os.Getenv("STRICT_DRIFT"); strict == "" || strict == "1" {
+	if strict := o.getenv("STRICT_DRIFT"); strict == "" || strict == "1" {
 		return fmt.Errorf("dérive de la liste des images")
 	}
 	return nil

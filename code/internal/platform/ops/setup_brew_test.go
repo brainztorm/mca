@@ -2,6 +2,7 @@ package ops
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,38 +10,66 @@ import (
 )
 
 func TestSetupInstallsHomebrewBeforeBundle(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"new", "refused", "preinstalled", "old-local"} {
 		t.Run(mode, func(t *testing.T) {
-			root := setupMacFixture(t)
-			for _, name := range []string{"brew", "helm"} {
-				if err := os.Remove(filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
-					t.Fatal(err)
-				}
-			}
-			t.Setenv("CONFIRM_SETUP", "1")
-			t.Setenv("MODE", mode)
-			t.Setenv("MCA_SCRIPT1", filepath.Join(root, "later"))
-			teardownTool(t, root, "later", "exit 1")
+			t.Parallel()
+			f := setupMacFixture(t)
+			root := f.root
+			delete(f.tools, "brew")
+			delete(f.tools, "helm")
+			f.env["CONFIRM_SETUP"] = "1"
+			f.env["MCA_SCRIPT1"] = filepath.Join(root, "later")
+			f.tools[f.env["MCA_SCRIPT1"]] = func(Command) error { return commandFailure(1) }
 			if err := os.MkdirAll(filepath.Join(root, "config"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(root, "config/Brewfile"), []byte("brew \"helm\" # ref 4.0.0\ncask \"tap/kiac\" # min 0.9.0\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			brewBody := `printf 'brew %s\n' "$*" >> "$HOME/trace"
-case "$*" in "list --cask --versions kiac") [ "$MODE" = old-local ] || echo 'kiac 0.8.0';; esac`
-			if mode == "preinstalled" || mode == "old-local" {
-				teardownTool(t, root, "brew", brewBody)
-			} else {
-				teardownTool(t, root, "future-brew", brewBody)
+			var trace strings.Builder
+			brew := func(call Command) error {
+				args := strings.Join(call.Args, " ")
+				trace.WriteString("brew " + args + "\n")
+				if args == "list --cask --versions kiac" && mode != "old-local" {
+					return commandOutput("kiac 0.8.0")(call)
+				}
+				return nil
 			}
-			teardownTool(t, root, "kiac", `[ "$1" != version ] || echo 'kiac 0.8.0'`)
-			teardownTool(t, root, "sudo", `echo "sudo $*" >> "$HOME/trace"; [ "$MODE" != refused ]`)
-			teardownTool(t, root, "curl", `case "$*" in *Homebrew/install/HEAD/install.sh*) echo 'install-script' >> "$HOME/trace"; printf '%s\n' '/bin/mv "$HOME/future-brew" "$HOME/brew"';; *https://*) exit 0;; *) exec "$HOME/omlx-probe" "$@";; esac`)
+			if mode == "preinstalled" || mode == "old-local" {
+				f.tools["brew"] = brew
+			}
+			f.tools["kiac"] = func(call Command) error {
+				if strings.Join(call.Args, " ") == "version" {
+					return commandOutput("kiac 0.8.0")(call)
+				}
+				return nil
+			}
+			f.tools["sudo"] = func(call Command) error {
+				trace.WriteString("sudo " + strings.Join(call.Args, " ") + "\n")
+				if mode == "refused" {
+					return commandFailure(1)
+				}
+				return nil
+			}
+			f.tools["curl"] = func(call Command) error {
+				if strings.Contains(strings.Join(call.Args, " "), "Homebrew/install/HEAD/install.sh") {
+					trace.WriteString("install-script\n")
+					return commandOutput("fixture-install-script")(call)
+				}
+				return f.curl(call)
+			}
+			f.tools["/bin/bash"] = func(call Command) error {
+				raw, err := io.ReadAll(call.Stdin)
+				if err != nil || strings.TrimSpace(string(raw)) != "fixture-install-script" {
+					t.Fatalf("installeur transmis au shell : %q, %v", raw, err)
+				}
+				f.tools["brew"] = brew
+				return nil
+			}
 			var out bytes.Buffer
-			RunSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
-			raw, _ := os.ReadFile(filepath.Join(root, "trace"))
-			trace := string(raw)
+			f.runSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
+			traceText := trace.String()
 			profile, _ := os.ReadFile(filepath.Join(root, ".zprofile"))
 			switch mode {
 			case "new", "preinstalled":
@@ -48,23 +77,23 @@ case "$*" in "list --cask --versions kiac") [ "$MODE" = old-local ] || echo 'kia
 				if err != nil {
 					t.Fatal(err)
 				}
-				bundle := strings.Index(trace, "brew bundle --file "+filepath.Join(resolved, "config/Brewfile")+" --no-upgrade")
-				if bundle < 0 || !strings.Contains(trace, "brew upgrade --cask tap/kiac") || strings.Contains(trace, "brew install container") || strings.Count(string(profile), "brew shellenv zsh") != 1 {
-					t.Errorf("dépendances, moteur existant ou profil : %s ; %s", trace, profile)
+				bundle := strings.Index(traceText, "brew bundle --file "+filepath.Join(resolved, "config/Brewfile")+" --no-upgrade")
+				if bundle < 0 || !strings.Contains(traceText, "brew upgrade --cask tap/kiac") || strings.Contains(traceText, "brew install container") || strings.Count(string(profile), "brew shellenv zsh") != 1 {
+					t.Errorf("dépendances, moteur existant ou profil : %s ; %s", traceText, profile)
 				}
-				if mode == "new" && (!strings.Contains(trace, "sudo -v") || !strings.Contains(trace, "install-script") || strings.Index(trace, "install-script") > bundle) {
+				if mode == "new" && (!strings.Contains(traceText, "sudo -v") || !strings.Contains(traceText, "install-script") || strings.Index(traceText, "install-script") > bundle) {
 					t.Error("installation Homebrew absente ou dans le désordre")
 				}
-				if mode == "preinstalled" && strings.Contains(trace, "sudo") {
+				if mode == "preinstalled" && strings.Contains(traceText, "sudo") {
 					t.Error("Homebrew installé deux fois")
 				}
 			case "old-local":
-				if !strings.Contains(out.String(), "hors Homebrew") || !strings.Contains(out.String(), "brew install --cask tap/kiac") || strings.Contains(trace, "brew upgrade") {
+				if !strings.Contains(out.String(), "hors Homebrew") || !strings.Contains(out.String(), "brew install --cask tap/kiac") || strings.Contains(traceText, "brew upgrade") {
 					t.Errorf("outil ancien non géré : %s", &out)
 				}
 			case "refused":
-				if !strings.Contains(trace, "sudo -v") || strings.Contains(trace, "install-script") || !strings.Contains(out.String(), "mot de passe") {
-					t.Errorf("refus mal traité : %s %s", trace, &out)
+				if !strings.Contains(traceText, "sudo -v") || strings.Contains(traceText, "install-script") || !strings.Contains(out.String(), "mot de passe") {
+					t.Errorf("refus mal traité : %s %s", traceText, &out)
 				}
 			}
 		})
@@ -72,7 +101,9 @@ case "$*" in "list --cask --versions kiac") [ "$MODE" = old-local ] || echo 'kia
 }
 
 func TestInspectSetupToolsRequiresGoAndGolangciLint(t *testing.T) {
-	root := setupMacFixture(t)
+	t.Parallel()
+	f := setupMacFixture(t)
+	root := f.root
 	if err := os.MkdirAll(filepath.Join(root, "config"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -80,16 +111,16 @@ func TestInspectSetupToolsRequiresGoAndGolangciLint(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "config", "Brewfile"), []byte(brewfile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s := inspectSetupTools(root); s.bundle {
+	if s := f.inspectSetupTools(root); s.bundle {
 		t.Fatalf("all MCA tools are present without python/shellcheck, expected bundle=false: %+v", s)
 	}
 	for _, missing := range []string{"go", "golangci-lint"} {
 		t.Run("missing_"+missing, func(t *testing.T) {
-			r := setupMacFixture(t)
-			if err := os.Remove(filepath.Join(r, missing)); err != nil {
-				t.Fatal(err)
-			}
-			if s := inspectSetupTools(r); !s.bundle {
+			t.Parallel()
+			f := setupMacFixture(t)
+			r := f.root
+			delete(f.tools, missing)
+			if s := f.inspectSetupTools(r); !s.bundle {
 				t.Fatalf("expected bundle=true when %s is missing", missing)
 			}
 		})

@@ -15,18 +15,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/brainztorm/mca/code/internal/platform/projects"
 	"github.com/brainztorm/mca/code/internal/platform/day0"
+	"github.com/brainztorm/mca/code/internal/platform/projects"
 )
 
 const (
-	pannesCMName  = "mca-recette-pannes"
+	pannesCMName = "mca-recette-pannes"
 )
 
 var panneNames = []string{"osv", "sonar", "omlx", "renovate", "prod"}
 
-func readCMData(ctxName, name string) (map[string]string, bool) {
-	res := kubectlExec(ctxName, 6*time.Second, "-n", "mca-system", "get", "configmap", name, "-o", "json")
+func (c commands) readCMData(ctxName, name string) (map[string]string, bool) {
+	res := c.kubectl(ctxName, 6*time.Second, "-n", "mca-system", "get", "configmap", name, "-o", "json")
 	if res.Err != nil || strings.TrimSpace(res.Stdout) == "" {
 		return nil, false
 	}
@@ -39,8 +39,8 @@ func readCMData(ctxName, name string) (map[string]string, bool) {
 	return cm.Data, true
 }
 
-func controllerHealthzFull(ctxName string) (paused bool, ok bool) {
-	res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
+func (c commands) controllerHealthzFull(ctxName string) (paused bool, ok bool) {
+	res := c.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
 		"-c", "controller", "--", "sh", "-c", "wget -q -O - http://127.0.0.1:8000/healthz")
 	if res.Err != nil {
 		return false, false
@@ -62,9 +62,9 @@ func controllerHealthzFull(ctxName string) (paused bool, ok bool) {
 	return body.Paused, true
 }
 
-func controllerStateRaw(ctxName string) (string, error) {
+func (c commands) controllerStateRaw(ctxName string) (string, error) {
 	script := `wget -q -O - --header "Authorization: Bearer $MCA_API_TOKEN" http://127.0.0.1:8000/api/state`
-	res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
+	res := c.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
 		"-c", "controller", "--", "sh", "-c", script)
 	if res.Err != nil {
 		return "", res.Err
@@ -72,8 +72,8 @@ func controllerStateRaw(ctxName string) (string, error) {
 	return strings.TrimSpace(res.Stdout), nil
 }
 
-func controllerActivePromotions(ctxName string) int {
-	raw, err := controllerStateRaw(ctxName)
+func (c commands) controllerActivePromotions(ctxName string) int {
+	raw, err := c.controllerStateRaw(ctxName)
 	if err != nil || raw == "" {
 		return 0
 	}
@@ -101,23 +101,23 @@ func escapeJSONPointerToken(s string) string {
 	return strings.ReplaceAll(s, "/", "~1")
 }
 
-func renovateStaySuspendedReason(ctxName string) string {
-	if pannes, ok := readCMData(ctxName, pannesCMName); ok && strings.TrimSpace(pannes["renovate"]) != "" {
+func (o operation) renovateStaySuspendedReason(ctxName string) string {
+	if pannes, ok := o.readCMData(ctxName, pannesCMName); ok && strings.TrimSpace(pannes["renovate"]) != "" {
 		return "la panne simulée « renovate » est active (mca-platform reset fault renovate off)"
 	}
-	stateName := readPlatformStateName(ctxName)
+	stateName := o.readPlatformStateName(ctxName)
 	if stateName != "production" && stateName != "test" {
 		return "plateforme en pause (mca-platform platform production, ou lancez un test)"
 	}
 	return ""
 }
 
-func renovateResume(ctxName string, stdout, stderr io.Writer) {
-	if reason := renovateStaySuspendedReason(ctxName); reason != "" {
+func (o operation) renovateResume(ctxName string, stdout, stderr io.Writer) {
+	if reason := o.renovateStaySuspendedReason(ctxName); reason != "" {
 		_, _ = fmt.Fprintf(stdout, "  ✔ Renovate laissé suspendu : %s\n", reason)
 		return
 	}
-	res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":false}}`)
+	res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":false}}`)
 	if res.Err == nil {
 		_, _ = fmt.Fprintln(stdout, "  ✔ Renovate réactivé")
 		return
@@ -125,8 +125,8 @@ func renovateResume(ctxName string, stdout, stderr io.Writer) {
 	_, _ = fmt.Fprintf(stderr, "  ⚠ Renovate n'a pas pu être réactivé : kubectl --context %s -n mca-system patch cronjob renovate -p '{\"spec\":{\"suspend\":false}}'\n", ctxName)
 }
 
-func liftGovernanceDerogation(ctxName, reason string, stderr io.Writer) {
-	state := readStateCM(ctxName)
+func (o operation) liftGovernanceDerogation(ctxName, reason string, stderr io.Writer) {
+	state := o.readStateCM(ctxName)
 	if state == nil {
 		return
 	}
@@ -160,11 +160,11 @@ func liftGovernanceDerogation(ctxName, reason string, stderr io.Writer) {
 				Derogations string `json:"governance_derogations"`
 			}{Derogations: strings.Join(remaining, ",")},
 		})
-		_ = kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge", "-p", string(patch))
+		_ = o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge", "-p", string(patch))
 		return
 	}
 	selfHeal := strings.TrimSpace(state["governance_selfheal"]) != "false"
-	appName := strings.TrimSpace(os.Getenv("GOVERNANCE_APP_GOUVERNANCE"))
+	appName := strings.TrimSpace(o.getenv("GOVERNANCE_APP_GOUVERNANCE"))
 	if appName == "" {
 		appName = "mca-services"
 	}
@@ -195,14 +195,15 @@ func liftGovernanceDerogation(ctxName, reason string, stderr io.Writer) {
 			},
 		},
 	})
-	if res := kubectlExec(ctxName, 10*time.Second, "-n", "argocd", "patch", "application", appName, "--type", "merge", "-p", string(appPatch)); res.Err != nil {
+	if res := o.kubectl(ctxName, 10*time.Second, "-n", "argocd", "patch", "application", appName, "--type", "merge", "-p", string(appPatch)); res.Err != nil {
 		_, _ = fmt.Fprintf(stderr, "  ⚠ réparation automatique de %s non rétablie : kubectl -n argocd patch application %s --type merge -p '{\"spec\":{\"syncPolicy\":{\"automated\":{\"selfHeal\":true}}}}'\n", appName, appName)
 	}
-	_ = kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge",
+	_ = o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM, "--type", "merge",
 		"-p", `{"data":{"governance_derogations":null,"governance_selfheal":null}}`)
 }
 
 type resetHTTPClient struct {
+	operation
 	forgejoHost        string
 	woodpeckerURL      string
 	sonarHost          string
@@ -215,8 +216,8 @@ type resetHTTPClient struct {
 	wpToken            string
 }
 
-func loadResetSecret(root, key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+func (o operation) loadResetSecret(root, key, fallback string) string {
+	if v := strings.TrimSpace(o.getenv(key)); v != "" {
 		return v
 	}
 	for _, rel := range []string{
@@ -244,32 +245,33 @@ func loadResetSecret(root, key, fallback string) string {
 	return fallback
 }
 
-func newResetHTTPClient(cfg *FolderConfig) (*resetHTTPClient, error) {
+func (o operation) newResetHTTPClient(cfg *FolderConfig) (*resetHTTPClient, error) {
 	root := cfg.PlatformDir
-	wpTokFile := EnvValue(root, "WOODPECKER_TOKEN_FILE", filepath.Join(root, ".local", "secrets", "woodpecker-token.txt"))
-	wpTok := strings.TrimSpace(os.Getenv("WOODPECKER_TOKEN"))
+	wpTokFile := o.envValue(root, "WOODPECKER_TOKEN_FILE", filepath.Join(root, ".local", "secrets", "woodpecker-token.txt"))
+	wpTok := strings.TrimSpace(o.getenv("WOODPECKER_TOKEN"))
 	if wpTok == "" {
 		if raw, err := os.ReadFile(wpTokFile); err == nil {
 			wpTok = strings.TrimSpace(string(raw))
 		}
 	}
 	return &resetHTTPClient{
-		forgejoHost:        EnvValue(root, "FORGEJO_HOST", "forgejo.mca.local"),
-		woodpeckerURL:      "http://" + EnvValue(root, "WOODPECKER_HOST", "woodpecker.mca.local"),
-		sonarHost:          EnvValue(root, "SONARQUBE_HOST", "sonarqube.mca.local"),
-		adminUser:          EnvValue(root, "ADMIN_USER", "ci-admin"),
-		adminEmail:         EnvValue(root, "ADMIN_EMAIL", "ci-admin@example.local"),
-		adminPass:          loadResetSecret(root, "FORGEJO_ADMIN_PASSWORD", "ChangeMe123!"),
-		sonarPass:          loadResetSecret(root, "SONAR_ADMIN_PASSWORD", "SonarChangeMe123!"),
-		controllerUsr:      EnvValue(root, "CONTROLLER_USER", "mca-controller"),
-		platformValuesRepo: EnvValue(root, "PLATFORM_VALUES_REPO", "platform-values"),
+		operation:          o,
+		forgejoHost:        o.envValue(root, "FORGEJO_HOST", "forgejo.mca.local"),
+		woodpeckerURL:      "http://" + o.envValue(root, "WOODPECKER_HOST", "woodpecker.mca.local"),
+		sonarHost:          o.envValue(root, "SONARQUBE_HOST", "sonarqube.mca.local"),
+		adminUser:          o.envValue(root, "ADMIN_USER", "ci-admin"),
+		adminEmail:         o.envValue(root, "ADMIN_EMAIL", "ci-admin@example.local"),
+		adminPass:          o.loadResetSecret(root, "FORGEJO_ADMIN_PASSWORD", "ChangeMe123!"),
+		sonarPass:          o.loadResetSecret(root, "SONAR_ADMIN_PASSWORD", "SonarChangeMe123!"),
+		controllerUsr:      o.envValue(root, "CONTROLLER_USER", "mca-controller"),
+		platformValuesRepo: o.envValue(root, "PLATFORM_VALUES_REPO", "platform-values"),
 		wpToken:            wpTok,
 	}, nil
 }
 
-func curlSplitHTTP(args ...string) (int, string) {
+func (o operation) curlSplitHTTP(args ...string) (int, string) {
 	full := append([]string{"-s", "-m", "30", "-w", "\n%{http_code}"}, args...)
-	res := runExec(35*time.Second, nil, nil, "curl", full...)
+	res := o.captureCommand(35*time.Second, nil, nil, "curl", full...)
 	out := res.Stdout
 	idx := strings.LastIndex(out, "\n")
 	if idx < 0 {
@@ -281,15 +283,15 @@ func curlSplitHTTP(args ...string) (int, string) {
 }
 
 func (c *resetHTTPClient) wpReq(method, path string) (int, string) {
-	return curlSplitHTTP("-X", method, "-H", "Authorization: Bearer "+c.wpToken, c.woodpeckerURL+"/api"+path)
+	return c.curlSplitHTTP("-X", method, "-H", "Authorization: Bearer "+c.wpToken, c.woodpeckerURL+"/api"+path)
 }
 
 func (c *resetHTTPClient) fjReq(method, path string) (int, string) {
-	return curlSplitHTTP("-X", method, "-u", c.adminUser+":"+c.adminPass, "http://"+c.forgejoHost+"/api/v1"+path)
+	return c.curlSplitHTTP("-X", method, "-u", c.adminUser+":"+c.adminPass, "http://"+c.forgejoHost+"/api/v1"+path)
 }
 
 func (c *resetHTTPClient) fjReqJSON(method, path, body string) (int, string) {
-	return curlSplitHTTP("-X", method, "-u", c.adminUser+":"+c.adminPass,
+	return c.curlSplitHTTP("-X", method, "-u", c.adminUser+":"+c.adminPass,
 		"-H", "Content-Type: application/json", "-d", body, "http://"+c.forgejoHost+"/api/v1"+path)
 }
 
@@ -298,7 +300,7 @@ func (c *resetHTTPClient) sonarSearch(q string) (int, []sonarProjectItem) {
 	if q != "" {
 		u += "&q=" + q
 	}
-	code, body := curlSplitHTTP("-u", "admin:"+c.sonarPass, u)
+	code, body := c.curlSplitHTTP("-u", "admin:"+c.sonarPass, u)
 	if code != 200 {
 		return code, nil
 	}
@@ -317,7 +319,7 @@ type sonarProjectItem struct {
 }
 
 func (c *resetHTTPClient) sonarDelete(key string) int {
-	code, _ := curlSplitHTTP("-X", "POST", "-u", "admin:"+c.sonarPass,
+	code, _ := c.curlSplitHTTP("-X", "POST", "-u", "admin:"+c.sonarPass,
 		"--data-urlencode", "project="+key,
 		"http://"+c.sonarHost+"/api/projects/delete")
 	return code
@@ -349,12 +351,12 @@ func removeProjectFromAppsGitops(ctxName string, c *resetHTTPClient, proj string
 	return removeProjectFromAppsGitopsStrict(ctxName, c, proj, io.Discard)
 }
 
-func panneForget(ctxName, key string) {
+func (o operation) panneForget(ctxName, key string) {
 	patchBytes, _ := json.Marshal([]struct {
 		Op   string `json:"op"`
 		Path string `json:"path"`
 	}{{Op: "remove", Path: "/data/" + escapeJSONPointerToken(key)}})
-	_ = kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", pannesCMName, "--type", "json", "-p", string(patchBytes))
+	_ = o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", pannesCMName, "--type", "json", "-p", string(patchBytes))
 }
 
 const osvDNSProbeScript = `if command -v mca-controller >/dev/null 2>&1; then
@@ -380,12 +382,14 @@ else
   echo partiel
 fi`
 
-func panneOSVWaitUp(ctxName string, stderr io.Writer) {
-	limit := platformSeconds("PANNE_WAIT_SECONDS", 120)
-	step := recetteSleepDuration(3)
+func (o operation) panneOSVWaitUp(ctxName string, stderr io.Writer) {
+	(commands{}).waitForOSV(ctxName, o.platformSeconds("PANNE_WAIT_SECONDS", 120), o.recetteSleepDuration(3), stderr)
+}
+
+func (c commands) waitForOSV(ctxName string, limit int, step time.Duration, stderr io.Writer) {
 	deadline := time.Now().Add(time.Duration(limit) * time.Second)
 	for i := 0; ; i++ {
-		res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
+		res := c.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
 			"-c", "controller", "--", "sh", "-c", osvDNSProbeScript)
 		state := "inconnu"
 		if res.Err == nil && strings.TrimSpace(res.Stdout) != "" {
@@ -435,8 +439,8 @@ func panneLibelle(name, state, saved string) string {
 	}
 }
 
-func faultStatus(ctxName string, stdout io.Writer) {
-	data, _ := readCMData(ctxName, pannesCMName)
+func (o operation) faultStatus(ctxName string, stdout io.Writer) {
+	data, _ := o.readCMData(ctxName, pannesCMName)
 	_, _ = fmt.Fprintln(stdout, "--- Pannes simulées : certains scénarios coupent volontairement un composant, le temps du test, puis le rétablissent")
 	anyActive := 0
 	for _, name := range panneNames {
@@ -456,8 +460,8 @@ func faultStatus(ctxName string, stdout io.Writer) {
 }
 
 // faultOffAll répare chaque panne simulée enregistrée dans mca-recette-pannes avant d'effacer sa clé (H185).
-func faultOffAll(ctxName string, stdout, stderr io.Writer) error {
-	data, ok := readCMData(ctxName, pannesCMName)
+func (o operation) faultOffAll(ctxName string, stdout, stderr io.Writer) error {
+	data, ok := o.readCMData(ctxName, pannesCMName)
 	if ok {
 		for _, name := range panneNames {
 			saved := strings.TrimSpace(data[name])
@@ -466,61 +470,61 @@ func faultOffAll(ctxName string, stdout, stderr io.Writer) error {
 			}
 			switch name {
 			case "osv":
-				_ = kubectlExec(ctxName, 10*time.Second, "-n", "kube-system", "patch", "configmap", "coredns-custom",
+				_ = o.kubectl(ctxName, 10*time.Second, "-n", "kube-system", "patch", "configmap", "coredns-custom",
 					"--type", "json", "-p", `[{"op":"remove","path":"/data/mca-recette-osv.server"}]`)
-				panneForget(ctxName, "osv")
-				panneOSVWaitUp(ctxName, stderr)
+				o.panneForget(ctxName, "osv")
+				o.panneOSVWaitUp(ctxName, stderr)
 				_, _ = fmt.Fprintln(stdout, "  ✔ panne osv levée : api.osv.dev et github.com se résolvent de nouveau (vérifié)")
 			case "sonar":
 				sh := strings.TrimSpace(strings.TrimPrefix(saved, "selfHeal="))
 				if sh != "false" {
 					sh = "true"
 				}
-				if res := kubectlExec(ctxName, 15*time.Second, "-n", "sonarqube", "scale", "statefulset", "sonarqube-sonarqube", "--replicas=1"); res.Err != nil {
+				if res := o.kubectl(ctxName, 15*time.Second, "-n", "sonarqube", "scale", "statefulset", "sonarqube-sonarqube", "--replicas=1"); res.Err != nil {
 					return fmt.Errorf("réparation panne sonar (scale) impossible : %w", res.Err)
 				}
-				if res := kubectlExec(ctxName, 15*time.Second, "-n", "argocd", "patch", "application", "sonarqube-app", "--type", "merge",
+				if res := o.kubectl(ctxName, 15*time.Second, "-n", "argocd", "patch", "application", "sonarqube-app", "--type", "merge",
 					"-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":{"selfHeal":%s}}}}`, sh)); res.Err != nil {
 					return fmt.Errorf("réparation panne sonar (selfHeal) impossible : %w", res.Err)
 				}
-				panneForget(ctxName, "sonar")
+				o.panneForget(ctxName, "sonar")
 				_, _ = fmt.Fprintf(stdout, "  ✔ panne sonar levée : SonarQube redémarre (1 à 3 min), selfHeal=%s rétabli\n", sh)
 			case "omlx":
 				patch := fmt.Sprintf(`{"spec":%s}`, saved)
-				if res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-workers", "patch", "networkpolicy", "workers-common-egress",
+				if res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-workers", "patch", "networkpolicy", "workers-common-egress",
 					"--type", "merge", "-p", patch); res.Err != nil {
 					return fmt.Errorf("réparation panne omlx (NetworkPolicy) impossible : %w", res.Err)
 				}
-				liftGovernanceDerogation(ctxName, "panne-omlx", stderr)
-				panneForget(ctxName, "omlx")
+				o.liftGovernanceDerogation(ctxName, "panne-omlx", stderr)
+				o.panneForget(ctxName, "omlx")
 				_, _ = fmt.Fprintln(stdout, "  ✔ panne omlx levée : politique réseau d'origine rétablie")
 			case "renovate":
-				panneForget(ctxName, "renovate")
-				if reason := renovateStaySuspendedReason(ctxName); reason != "" {
+				o.panneForget(ctxName, "renovate")
+				if reason := o.renovateStaySuspendedReason(ctxName); reason != "" {
 					_, _ = fmt.Fprintf(stdout, "  ✔ panne renovate levée : CronJob laissé suspendu (%s)\n", reason)
 				} else {
-					if res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
+					if res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate",
 						"-p", `{"spec":{"suspend":false}}`); res.Err != nil {
 						return fmt.Errorf("réparation panne renovate impossible : %w", res.Err)
 					}
 					_, _ = fmt.Fprintln(stdout, "  ✔ panne renovate levée : CronJob actif")
 				}
 			case "prod":
-				if res := kubectlExec(ctxName, 15*time.Second, "-n", saved+"-prod", "delete", "quota", "mca-recette-prod", "--ignore-not-found"); res.Err != nil {
+				if res := o.kubectl(ctxName, 15*time.Second, "-n", saved+"-prod", "delete", "quota", "mca-recette-prod", "--ignore-not-found"); res.Err != nil {
 					return fmt.Errorf("réparation panne prod sur %s-prod impossible : %w", saved, res.Err)
 				}
-				panneForget(ctxName, "prod")
+				o.panneForget(ctxName, "prod")
 				_, _ = fmt.Fprintf(stdout, "  ✔ panne prod levée sur %s-prod (quota retiré ; reprise du projet : mca-platform day0 --resume-project %s \"…\")\n", saved, saved)
 			}
 		}
 	}
-	faultStatus(ctxName, stdout)
+	o.faultStatus(ctxName, stdout)
 	return nil
 }
 
 // stopRenovateJobsKeepingPreflight arrête les Jobs Renovate actifs sans tuer renovate-preflight (parité `renovate_arreter_passage`, H195).
-func stopRenovateJobsKeepingPreflight(ctxName string, stdout, stderr io.Writer) {
-	all := activeRenovateJobs(ctxName)
+func (o operation) stopRenovateJobsKeepingPreflight(ctxName string, stdout, stderr io.Writer) {
+	all := o.activeRenovateJobs(ctxName)
 	var passages []string
 	preflightActive := false
 	for _, j := range all {
@@ -537,15 +541,15 @@ func stopRenovateJobsKeepingPreflight(ctxName string, stdout, stderr io.Writer) 
 		_, _ = fmt.Fprintln(stdout, "  ✔ aucun passage de Renovate en cours")
 		return
 	}
-	secs := platformSeconds("RECETTE_ARRET_RENOVATE_SECONDES", 60)
+	secs := o.platformSeconds("RECETTE_ARRET_RENOVATE_SECONDES", 60)
 	names := strings.Join(passages, " ")
-	platformMilestone(stdout, "renovate-arret", "Le passage de Renovate en cours est arrêté pour démarrer tout de suite")
+	o.platformMilestone(stdout, "renovate-arret", "Le passage de Renovate en cours est arrêté pour démarrer tout de suite")
 	_, _ = fmt.Fprintf(stdout, "  un passage de Renovate est en cours (%s) : arrêt (au plus %d s)…\n", names, secs)
 	args := append([]string{"-n", "mca-system", "delete", "job"}, passages...)
 	args = append(args, "--ignore-not-found", "--cascade=foreground", "--wait=true", fmt.Sprintf("--timeout=%ds", secs))
-	failed := kubectlExec(ctxName, time.Duration(secs+10)*time.Second, args...).Err != nil
+	failed := o.kubectl(ctxName, time.Duration(secs+10)*time.Second, args...).Err != nil
 	for _, name := range passages {
-		res := kubectlExec(ctxName, 6*time.Second, "-n", "mca-system", "get", "pods", "-l", "job-name="+name, "-o", "name")
+		res := o.kubectl(ctxName, 6*time.Second, "-n", "mca-system", "get", "pods", "-l", "job-name="+name, "-o", "name")
 		if strings.TrimSpace(res.Stdout) != "" {
 			failed = true
 		}
@@ -558,6 +562,7 @@ func stopRenovateJobsKeepingPreflight(ctxName string, stdout, stderr io.Writer) 
 }
 
 type renovatePauseGuard struct {
+	operation
 	ctxName string
 	stdout  io.Writer
 	stderr  io.Writer
@@ -567,8 +572,8 @@ type renovatePauseGuard struct {
 	stopCh  chan struct{}
 }
 
-func newRenovatePauseGuard(ctxName string, stdout, stderr io.Writer) *renovatePauseGuard {
-	return &renovatePauseGuard{ctxName: ctxName, stdout: stdout, stderr: stderr}
+func (o operation) newRenovatePauseGuard(ctxName string, stdout, stderr io.Writer) *renovatePauseGuard {
+	return &renovatePauseGuard{operation: o, ctxName: ctxName, stdout: stdout, stderr: stderr}
 }
 
 func (g *renovatePauseGuard) isNested() bool {
@@ -586,7 +591,7 @@ func (g *renovatePauseGuard) pause() error {
 	}
 	g.mu.Unlock()
 
-	if res := kubectlExec(g.ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`); res.Err != nil {
+	if res := g.kubectl(g.ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`); res.Err != nil {
 		g.mu.Lock()
 		g.level--
 		g.mu.Unlock()
@@ -608,9 +613,9 @@ func (g *renovatePauseGuard) pause() error {
 	}()
 	g.mu.Unlock()
 
-	platformMilestone(g.stdout, "renovate-pause", "Le robot des mises à jour (Renovate) est mis en pause")
+	g.platformMilestone(g.stdout, "renovate-pause", "Le robot des mises à jour (Renovate) est mis en pause")
 	_, _ = fmt.Fprintln(g.stdout, "  ✔ Renovate suspendu le temps du travail (réactivé à la fin, même en cas d'erreur)")
-	stopRenovateJobsKeepingPreflight(g.ctxName, g.stdout, g.stderr)
+	g.stopRenovateJobsKeepingPreflight(g.ctxName, g.stdout, g.stderr)
 	return nil
 }
 
@@ -638,7 +643,7 @@ func (g *renovatePauseGuard) resume() {
 	}
 	g.stopSignalsLocked()
 	g.mu.Unlock()
-	renovateResume(g.ctxName, g.stdout, g.stderr)
+	g.renovateResume(g.ctxName, g.stdout, g.stderr)
 }
 
 func (g *renovatePauseGuard) resumeOnExit() {
@@ -650,10 +655,10 @@ func (g *renovatePauseGuard) resumeOnExit() {
 	g.level = 0
 	g.stopSignalsLocked()
 	g.mu.Unlock()
-	renovateResume(g.ctxName, g.stdout, g.stderr)
+	g.renovateResume(g.ctxName, g.stdout, g.stderr)
 }
 
-func recordResetDurationAndClearTestCoupe(ctxName, stateFile string, dur int64) {
+func (o operation) recordResetDurationAndClearTestCoupe(ctxName, stateFile string, dur int64) {
 	rawMap := map[string]json.RawMessage{}
 	if data, err := os.ReadFile(stateFile); err == nil {
 		_ = json.Unmarshal(data, &rawMap)
@@ -670,34 +675,39 @@ func recordResetDurationAndClearTestCoupe(ctxName, stateFile string, dur int64) 
 			}
 		}
 	}
-	if cm := readStateCM(ctxName); strings.TrimSpace(cm["test_coupe"]) != "" {
-		_ = kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM,
+	if cm := o.readStateCM(ctxName); strings.TrimSpace(cm["test_coupe"]) != "" {
+		_ = o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", DefaultStateCM,
 			"--type", "merge", "-p", `{"data":{"test_coupe":null}}`)
 	}
 }
 
 func runInternalStopResetTransaction(cfg *FolderConfig, sansTrim bool, stdout, stderr io.Writer) int {
-	if _, rc := OwnerCheck(cfg, "start", stderr); rc != 0 {
+	return (operation{}).runInternalStopResetTransaction(cfg, sansTrim, stdout, stderr)
+}
+
+func (o operation) runInternalStopResetTransaction(cfg *FolderConfig, sansTrim bool, stdout, stderr io.Writer) int {
+	if _, rc := o.ownerCheck(cfg, "start", stderr); rc != 0 {
 		return rc
 	}
-	return runInternalStopResetBody(cfg, sansTrim, stdout, stderr)
+	return o.runInternalStopResetBody(cfg, sansTrim, stdout, stderr)
 }
 
 // runInternalStopReset exécute la remise à zéro interne appelée par `platform stop` (en test) et `platform stop-and-reset`.
-func runInternalStopReset(cfg *FolderConfig, stdout, stderr io.Writer) int {
-	return runInternalStopResetTransaction(cfg, true, stdout, stderr)
+
+func (o operation) runInternalStopReset(cfg *FolderConfig, stdout, stderr io.Writer) int {
+	return o.runInternalStopResetTransaction(cfg, true, stdout, stderr)
 }
 
 // runInternalStopResetBody exécute le corps complet de la remise à zéro de la recette (parité `remise_a_zero_body`, H185-H196).
-func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr io.Writer) int {
+func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr io.Writer) int {
 	startWall := time.Now()
 	ctxName := cfg.KubeContext
 	root := cfg.PlatformDir
 	projectsFile := filepath.Join(root, "config", "projects.yaml")
 	recetteDir := filepath.Join(root, "code", "mca", "acceptance")
-	stateFile := StateFilePath(root)
+	stateFile := o.stateFilePath(root)
 
-	client, err := newResetHTTPClient(cfg)
+	client, err := o.newResetHTTPClient(cfg)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : initialisation client HTTP impossible : %v\n", err)
 		return 1
@@ -723,7 +733,7 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 	}
 
 	// 3. Levée des retenues et pause Renovate coordonnée (H195).
-	pauseGuard := newRenovatePauseGuard(ctxName, stdout, stderr)
+	pauseGuard := o.newRenovatePauseGuard(ctxName, stdout, stderr)
 	defer pauseGuard.resumeOnExit()
 	if err := pauseGuard.pause(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -736,7 +746,7 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 	var toRemove []string
 	for _, n := range recetteProjects {
 		recetteSet[n] = true
-		traces := projectTracesReset(ctxName, projectsFile, client, n)
+		traces := o.projectTracesReset(ctxName, projectsFile, client, n)
 		if len(traces) > 0 {
 			_, _ = fmt.Fprintf(stdout, "  %s : en place (%s) → retrait\n", n, strings.Join(traces, ", "))
 			toRemove = append(toRemove, n)
@@ -745,28 +755,28 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 		}
 	}
 	for _, proj := range toRemove {
-		if err := removeProjectInReset(cfg, client, proj, stdout, stderr); err != nil {
+		if err := o.removeProjectInReset(cfg, client, proj, stdout, stderr); err != nil {
 			_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 			return 1
 		}
 	}
 
 	// 5. Remise à neuf de demo-app (H190).
-	if err := demoAppANeuf(cfg, client, pauseGuard, stdout, stderr); err != nil {
+	if err := o.demoAppANeuf(cfg, client, pauseGuard, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
 
 	// 6. Autres dépôts de la plateforme (infra-gitops, apps-gitops, valeurs) si historique (H191).
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : historiques vierges (Forgejo, Woodpecker, SonarQube)")
-	platformMilestone(stdout, "depots-neufs", "Les dépôts de la plateforme (infra, GitOps, valeurs) sont recréés à neuf s'ils gardent l'historique d'une campagne")
-	if err := depotsANeufSiHistorique(cfg, client, pauseGuard, []string{"infra-gitops", "apps-gitops", client.platformValuesRepo}, stdout, stderr); err != nil {
+	o.platformMilestone(stdout, "depots-neufs", "Les dépôts de la plateforme (infra, GitOps, valeurs) sont recréés à neuf s'ils gardent l'historique d'une campagne")
+	if err := o.depotsANeufSiHistorique(cfg, client, pauseGuard, []string{"infra-gitops", "apps-gitops", client.platformValuesRepo}, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
 
 	// 7. Suppression des analyses SonarQube antérieures à T0 (H192).
-	platformMilestone(stdout, "sonar-vierge", "SonarQube est vidé des analyses des campagnes précédentes")
+	o.platformMilestone(stdout, "sonar-vierge", "SonarQube est vidé des analyses des campagnes précédentes")
 	protectedSonar := buildProtectedSonarSetYAML(root, recetteSet)
 	if err := client.sonarSupprimerAvant(t0Platform, protectedSonar, stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -774,13 +784,13 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 	}
 
 	// 8. Contrôle final cumulatif GO / NO-GO (H193).
-	if err := recetteVerifierVierge(cfg, client, t0Platform, protectedSonar, stdout, stderr); err != nil {
+	if err := o.recetteVerifierVierge(cfg, client, t0Platform, protectedSonar, stdout, stderr); err != nil {
 		return 1
 	}
 
 	// 9. Preuves et comptes de test (H194).
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : preuves et comptes de test")
-	platformMilestone(stdout, "traces", "Les traces des tests précédents sont effacées (preuves, comptes de test)")
+	o.platformMilestone(stdout, "traces", "Les traces des tests précédents sont effacées (preuves, comptes de test)")
 	client.preuvesSupprimer(stdout, stderr)
 	if err := client.comptesDeTestSupprimer(stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -789,9 +799,9 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 
 	// 10. Levée finale des pannes simulées, délais normaux et reprise Renovate (H185, H195).
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : pannes simulées")
-	platformMilestone(stdout, "pannes-delais", "Les pannes simulées et les délais accélérés sont annulés")
+	o.platformMilestone(stdout, "pannes-delais", "Les pannes simulées et les délais accélérés sont annulés")
 	_, _ = fmt.Fprintln(stdout, "  (les scénarios PANNE-1 à 3, SEC-9 et CD-3 coupent volontairement un composant ; une coupure oubliée fausserait les tests suivants)")
-	if err := faultOffAll(ctxName, stdout, stderr); err != nil {
+	if err := o.faultOffAll(ctxName, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
@@ -799,14 +809,14 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 
 	// 11. Trim des nœuds sauf si MCA_SANS_TRIM=1 (H196).
 	if !sansTrim {
-		platformMilestone(stdout, "trim", "La place libérée dans les machines virtuelles est rendue au Mac")
-		if rc := day0.RunTrimNodes(context.Background(), buildDay0ConfigForReset(cfg), &day0.ExecRunner{}, stdout, stderr); rc != 0 {
+		o.platformMilestone(stdout, "trim", "La place libérée dans les machines virtuelles est rendue au Mac")
+		if rc := day0.RunTrimNodes(context.Background(), o.buildDay0ConfigForReset(cfg), day0CommandRunner{o.commands}, stdout, stderr); rc != 0 {
 			_, _ = fmt.Fprintln(stderr, "  ⚠ espace des VM non rendu au Mac ; à relancer : mca-platform day0 --trim-nodes")
 		}
 	}
 
 	// 12. Durée mesurée, effacement de test_coupe et bilan final Quick Start (H196).
-	recordResetDurationAndClearTestCoupe(ctxName, stateFile, int64(time.Since(startWall).Seconds()))
+	o.recordResetDurationAndClearTestCoupe(ctxName, stateFile, int64(time.Since(startWall).Seconds()))
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : terminée")
 	removedSuffix := ""
 	if len(toRemove) > 0 {
@@ -814,14 +824,14 @@ func runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, stdout, stderr i
 	}
 	_, _ = fmt.Fprintf(stdout, "  ✔ aucun projet de démonstration%s, demo-app à neuf, historiques vierges dans Forgejo, Woodpecker et SonarQube, aucune preuve ni compte de test, aucune panne simulée, délais normaux\n", removedSuffix)
 	_, _ = fmt.Fprintln(stdout, "  L'installation, les images et la production de demo-app (même image) n'ont pas été touchées.")
-	platformMilestone(stdout, "fin", "Remise à zéro terminée")
+	o.platformMilestone(stdout, "fin", "Remise à zéro terminée")
 	return 0
 }
 
-func waitControllerHealthy(ctxName string) bool {
+func (o operation) waitControllerHealthy(ctxName string) bool {
 	deadline := time.Now().Add(120 * time.Second)
 	for {
-		if _, ok := controllerHealthzFull(ctxName); ok {
+		if _, ok := o.controllerHealthzFull(ctxName); ok {
 			return true
 		}
 		if !time.Now().Before(deadline) {

@@ -6,30 +6,53 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/brainztorm/mca/code/internal/platform/drivers"
 )
 
-func teardownFixture(t *testing.T) string {
-	t.Helper()
-	root := t.TempDir()
-	for _, name := range []string{"HOME", "PATH", "MCA_PLATFORM_DIR", "MCA_BREW_PREFIX", "MCA_APPLICATIONS_DIR"} {
-		t.Setenv(name, root)
-	}
-	for name, file := range map[string]string{"KUBECONFIG": "kubeconfig", "OMLX_API_KEY_FILE": "key", "MCA_MAC_HOSTS_FILE": "hosts", "MCA_CONTAINER_UNINSTALL": "uninstall-container", "MCA_STATE_FILE": "state.json"} {
-		t.Setenv(name, filepath.Join(root, file))
-	}
-	t.Setenv("CLUSTER_NAME", "test")
-	t.Setenv("KUBE_CONTEXT", "test-context")
-	return root
+type teardownTestDriver struct {
+	drivers.Driver
+	mode string
 }
 
-func teardownTool(t *testing.T, root, name, body string) {
-	t.Helper()
-	if err := os.WriteFile(filepath.Join(root, name), []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
-		t.Fatal(err)
+func (d teardownTestDriver) Name() string { return drivers.PlatformMacKiac }
+func (d teardownTestDriver) ClusterExists() (bool, error) {
+	if d.mode == "silent" {
+		return false, commandFailure(1)
 	}
+	return d.mode == "present", nil
+}
+func (d teardownTestDriver) AllNodes() ([]string, error) {
+	if d.mode == "without-kiac" {
+		return []string{"kiac-test-control-plane", "kiac-test-worker-12"}, nil
+	}
+	return nil, nil
+}
+
+func newTeardownFixture(t *testing.T, mode string) *operationFixture {
+	t.Helper()
+	f := newOperationFixture(t)
+	f.env["CLUSTER_NAME"] = "test"
+	f.env["OMLX_API_KEY_FILE"] = filepath.Join(f.root, "key")
+	f.env["MCA_CONTAINER_UNINSTALL"] = filepath.Join(f.root, "uninstall-container")
+	f.env["MCA_DAY0_SCRIPT"] = filepath.Join(f.root, "day0")
+	f.driver = func(string, *FolderConfig) (drivers.Driver, error) {
+		return teardownTestDriver{mode: mode}, nil
+	}
+	f.tools[f.env["MCA_DAY0_SCRIPT"]] = func(call Command) error {
+		if strings.Join(call.Args, " ") != "--destroy" {
+			t.Fatalf("commande inattendue : %q", call.Args)
+		}
+		return nil
+	}
+	return f
 }
 
 func TestTeardownDryRunListsClusterAndContexts(t *testing.T) {
+	driverMode := os.Getenv("MCA_TEST_DRIVER_MODE")
+	if driverMode == "" {
+		t.Parallel()
+	}
 	for _, tc := range []struct{ mode, want string }{
 		{"stopped", "moteur container est arrêté"},
 		{"without-kiac", "kiac-test-control-plane, kiac-test-worker-12"},
@@ -37,22 +60,38 @@ func TestTeardownDryRunListsClusterAndContexts(t *testing.T) {
 		{"silent", "kiac ne répond pas"},
 		{"present", "(kiac) et toutes ses données"},
 	} {
+		if driverMode == "teardown-inventory" && tc.mode != "without-kiac" {
+			continue
+		}
 		t.Run(tc.mode, func(t *testing.T) {
-			root := teardownFixture(t)
-			t.Setenv("MODE", tc.mode)
+			t.Parallel()
+			if tc.mode == "without-kiac" && driverMode == "" {
+				runMacDriverTest(t, "^TestTeardownDryRunListsClusterAndContexts$/^without-kiac$", "teardown-inventory", "container")
+				return
+			}
+			f := newTeardownFixture(t, tc.mode)
+			if driverMode == "teardown-inventory" {
+				f.driver = nil
+			}
 			if tc.mode != "without-container" {
-				teardownTool(t, root, "container", `case "$*" in
-"system status") [ "$MODE" != stopped ];;
-"list -a -q") printf '%s\n' kiac-test-control-plane kiac-test-worker-12 kiac-test-backup;;
-*) exit 1;;
-esac`)
+				f.tools["container"] = func(call Command) error {
+					if strings.Join(call.Args, " ") != "system status" || tc.mode == "stopped" {
+						return commandFailure(1)
+					}
+					return nil
+				}
 			}
 			if tc.mode == "present" || tc.mode == "silent" {
-				teardownTool(t, root, "kiac", `[ "$1 $2" = "get clusters" ] && [ "$MODE" = present ] && echo test`)
+				f.tools["kiac"] = commandOutput("")
 			}
-			teardownTool(t, root, "kubectl", `case "$*" in "config get-contexts -o name") printf '%s\n' test-context test-context-old kiac-test;; esac`)
+			f.tools["kubectl"] = func(call Command) error {
+				if strings.Join(call.Args, " ") == "config get-contexts -o name" {
+					return commandOutput("test-context\ntest-context-old\nkiac-test")(call)
+				}
+				return nil
+			}
 			var out bytes.Buffer
-			if rc := RunTeardown([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out); rc != 0 {
+			if rc := f.teardown([]string{"--platform", "mac-kiac", "--check"}, nil, &out, &out); rc != 0 {
 				t.Fatal(rc, &out)
 			}
 			for _, term := range []string{tc.want, "contextes kubectl : test-context, kiac-test"} {
@@ -70,12 +109,23 @@ esac`)
 }
 
 func TestTeardownShowsDiskUsageAfterPurgingImages(t *testing.T) {
-	root := teardownFixture(t)
-	t.Setenv("CONFIRM_DESTROY", "test")
-	teardownTool(t, root, "kubectl", "exit 0")
-	teardownTool(t, root, "day0", `[ "$1" = --destroy ]`)
-	t.Setenv("MCA_DAY0_SCRIPT", filepath.Join(root, "day0"))
-	teardownTool(t, root, "container", `case "$*" in "image delete sample:1") echo done > "$HOME/deleted";; "system df") [ -f "$HOME/deleted" ] && echo 'fixture 24GB';; esac`)
+	t.Parallel()
+	f := newTeardownFixture(t, "confirmed")
+	root := f.root
+	f.env["CONFIRM_DESTROY"] = "test"
+	f.tools["kubectl"] = commandOutput("")
+	deleted := false
+	f.tools["container"] = func(call Command) error {
+		switch strings.Join(call.Args, " ") {
+		case "image delete sample:1":
+			deleted = true
+		case "system df":
+			if deleted {
+				return commandOutput("fixture 24GB")(call)
+			}
+		}
+		return nil
+	}
 	dir := filepath.Join(root, ".local", "offline-images")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -84,7 +134,7 @@ func TestTeardownShowsDiskUsageAfterPurgingImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if rc := RunTeardown([]string{"--platform", "mac-kiac", "--purge-images"}, nil, &out, &out); rc != 0 {
+	if rc := f.teardown([]string{"--platform", "mac-kiac", "--purge-images"}, nil, &out, &out); rc != 0 {
 		t.Fatal(rc, &out)
 	}
 	if !strings.Contains(out.String(), "fixture 24GB") {

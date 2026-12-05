@@ -11,10 +11,11 @@ import (
 )
 
 func TestOfflineSummaryExplainsRemainingNetworkAndDisk(t *testing.T) {
-	root := teardownFixture(t)
-	t.Setenv("BUILD_UI_RUNNER", "0")
-	bins := filepath.Join(root, "kit")
-	t.Setenv("MCA_GO_DIR", bins)
+	t.Parallel()
+	f := newOperationFixture(t)
+	root := f.root
+	f.env["BUILD_UI_RUNNER"] = "0"
+	bins := filepath.Join(root, ".local", "bin", "mca-go")
 	write := func(file, data string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
@@ -70,18 +71,10 @@ func TestOfflineSummaryExplainsRemainingNetworkAndDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(filepath.Join(root, "inventory.json"), string(raw))
-	teardownTool(t, root, "container", `case "$*" in
-"image list --format json") /bin/cat "$HOME/inventory.json";;
-"image save --platform "*" --output "*) /bin/cp "${6%.tmp}" "$6";;
-esac`)
-	for _, name := range []string{"kiac", "crane"} {
-		teardownTool(t, root, name, "exit 0")
-	}
-	teardownTool(t, root, "helm", `[ "$1" != template ] || echo 'image: alpine:3.19.1'`)
-	teardownTool(t, root, "du", `printf '43M\t%s\n' "$2"`)
+	offlineTestTools(t, f, "alpine:3.19.1", "43M")
 	for _, args := range [][]string{{"--platform", "mac-kiac"}, {"--platform", "mac-kiac", "--only", "controller"}} {
 		var out bytes.Buffer
-		if rc := RunOfflineImages(args, nil, &out, &out); rc != 0 {
+		if rc := f.offlineImages(args, nil, &out, &out); rc != 0 {
 			t.Fatal(rc, &out)
 		}
 		_, summary, ok := strings.Cut(out.String(), "=== CACHE PRÊT ===")

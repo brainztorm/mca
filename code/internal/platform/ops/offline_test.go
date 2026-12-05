@@ -6,8 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,7 +58,7 @@ type testOCIIndex struct {
 	Manifests     []testOCIDesc `json:"manifests"`
 }
 
-func writeMinimalOCITarForTest(t *testing.T, tarPath, targetArch, srcHash string) string {
+func minimalOCIFilesForTest(t *testing.T, targetArch, srcHash string) (map[string][]byte, string) {
 	t.Helper()
 	cfgDoc := testOCIConfig{
 		Architecture: targetArch,
@@ -107,6 +110,16 @@ func writeMinimalOCITarForTest(t *testing.T, tarPath, targetArch, srcHash string
 		t.Fatal(err)
 	}
 
+	return map[string][]byte{
+		"index.json":             idxBytes,
+		"blobs/sha256/" + cfgHex: cfgBytes,
+		"blobs/sha256/" + manHex: manBytes,
+	}, manDigest
+}
+
+func writeMinimalOCITarForTest(t *testing.T, tarPath, targetArch, srcHash string) string {
+	t.Helper()
+	files, manDigest := minimalOCIFilesForTest(t, targetArch, srcHash)
 	f, err := os.Create(tarPath)
 	if err != nil {
 		t.Fatal(err)
@@ -126,9 +139,9 @@ func writeMinimalOCITarForTest(t *testing.T, tarPath, targetArch, srcHash string
 			t.Fatal(err)
 		}
 	}
-	writeEntry("index.json", idxBytes)
-	writeEntry("blobs/sha256/"+cfgHex, cfgBytes)
-	writeEntry("blobs/sha256/"+manHex, manBytes)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		writeEntry(name, files[name])
+	}
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +152,7 @@ func writeMinimalOCITarForTest(t *testing.T, tarPath, targetArch, srcHash string
 }
 
 func TestOfflineLocalSpecsNoPythonDockerfilesOrScripts(t *testing.T) {
+	t.Parallel()
 	emptyRoot := t.TempDir()
 	specs := offlineLocalSpecs(true)
 	wantRoles := map[string]string{
@@ -200,10 +214,27 @@ func TestOfflineLocalSpecsNoPythonDockerfilesOrScripts(t *testing.T) {
 	}
 }
 
+// The shared OCI reader resolves external kits from the process environment.
+func runOfflineKitTest(t *testing.T, goDir string) bool {
+	t.Helper()
+	if os.Getenv("MCA_TEST_OFFLINE_KIT_CASE") == t.Name() {
+		return true
+	}
+	t.Parallel()
+	cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$")
+	cmd.Env = append(os.Environ(), "MCA_TEST_OFFLINE_KIT_CASE="+t.Name(), "MCA_GO_DIR="+goDir, "MCA_CONTRACT_GO_DIR=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("kit Go : %v\n%s", err, out)
+	}
+	return false
+}
+
 func TestOfflinePrepareContextAndLockFromPurgedCopy(t *testing.T) {
+	if !runOfflineKitTest(t, "") {
+		return
+	}
 	realRoot := repoRootForOpsTest(t)
 	purgedRoot := t.TempDir()
-	t.Setenv("MCA_GO_DIR", "")
 
 	// Copier uniquement les Dockerfiles autonomes + fichiers tiers non-scripts (zéro .py/.sh/.rb).
 	specs := offlineLocalSpecs(true)
@@ -371,6 +402,7 @@ func TestOfflinePrepareContextAndLockFromPurgedCopy(t *testing.T) {
 }
 
 func TestVerifyOfflineCacheBackwardsCompatibleWithLegacyPythonCache(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	srcRel := "code/images/Dockerfile.controller"
 	srcFull := filepath.Join(root, filepath.FromSlash(srcRel))
@@ -425,8 +457,13 @@ func TestVerifyOfflineCacheBackwardsCompatibleWithLegacyPythonCache(t *testing.T
 func TestOfflineResolveWithExternalGoDirAndFallbackDockerfile(t *testing.T) {
 	// Simule une copie purgée sans code/cmd/ et avec MCA_GO_DIR externe.
 	root := t.TempDir()
-	extGoDir := t.TempDir()
-	t.Setenv("MCA_GO_DIR", extGoDir)
+	extGoDir := os.Getenv("MCA_GO_DIR")
+	if os.Getenv("MCA_TEST_OFFLINE_KIT_CASE") != t.Name() {
+		extGoDir = t.TempDir()
+	}
+	if !runOfflineKitTest(t, extGoDir) {
+		return
+	}
 
 	binDir := filepath.Join(extGoDir, "linux-arm64")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {

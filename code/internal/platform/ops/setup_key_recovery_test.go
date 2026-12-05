@@ -2,6 +2,7 @@ package ops
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,14 +14,6 @@ import (
 	"strings"
 	"testing"
 )
-
-func setupKeyRecoveryTool(t *testing.T, dir, name, body string) {
-	t.Helper()
-	p := filepath.Join(dir, name)
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func setupKeyRecoveryFile(t *testing.T, root, rel, data string) string {
 	t.Helper()
@@ -35,6 +28,7 @@ func setupKeyRecoveryFile(t *testing.T, root, rel, data string) string {
 }
 
 func TestSetupRecoversOrRejectsRefusedOMLXKey(t *testing.T) {
+	t.Parallel()
 	backupPattern := regexp.MustCompile(`^mca\.key\.avant-mca\.[0-9]{8}-[0-9]{6}$`)
 
 	type testCase struct {
@@ -81,26 +75,30 @@ func TestSetupRecoversOrRejectsRefusedOMLXKey(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			binDir := filepath.Join(root, "bin")
-			if err := os.MkdirAll(binDir, 0700); err != nil {
+			t.Parallel()
+			f := setupMacFixture(t)
+			root := f.root
+			if err := os.Remove(filepath.Join(root, ".local", "state", "omlx-preflight-ok")); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("HOME", root)
-			t.Setenv("TMPDIR", root)
-			t.Setenv("PATH", binDir+":/usr/bin:/bin")
-			t.Setenv("MCA_PROJECT_ROOT", root)
-			t.Setenv("MCA_STATE_FILE", filepath.Join(root, ".local", "state", "etat.json"))
-			t.Setenv("MCA_MAC_HOSTS_FILE", filepath.Join(root, "hosts"))
-			t.Setenv("MCA_SETUP_DISQUE", root)
-			t.Setenv("MCA_SETUP_RAPPORT", filepath.Join(root, ".local", "state", "setup-report.txt"))
-			t.Setenv("MCA_SETUP_ATTENTE_OMLX", "1")
-			t.Setenv("MCA_SETUP_PAUSE_RECHARGE", "0")
-			t.Setenv("CLUSTER_NAME", "mca-cluster")
-			t.Setenv("CONFIRM_SETUP", "1")
-			t.Setenv("MCA_APPLICATIONS_DIR", filepath.Join(root, "applications"))
-			t.Setenv("MCA_DOWNLOADS_LIST", filepath.Join(root, "downloads.txt"))
-			t.Setenv("MCA_DOWNLOADS_DIR", filepath.Join(root, "downloads"))
+			container := f.tools["container"]
+			f.tools["container"] = func(call Command) error {
+				if strings.Join(call.Args, " ") == "network inspect default" {
+					return commandOutput(`[{"status":{"ipv4Gateway":"192.168.64.1"}}]`)(call)
+				}
+				return container(call)
+			}
+			f.env["MCA_STATE_FILE"] = filepath.Join(root, ".local", "state", "etat.json")
+			f.env["MCA_MAC_HOSTS_FILE"] = filepath.Join(root, "hosts")
+			f.env["MCA_SETUP_DISQUE"] = root
+			f.env["MCA_SETUP_RAPPORT"] = filepath.Join(root, ".local", "state", "setup-report.txt")
+			f.env["MCA_SETUP_ATTENTE_OMLX"] = "1"
+			f.env["MCA_SETUP_PAUSE_RECHARGE"] = "0"
+			f.env["CLUSTER_NAME"] = "mca-cluster"
+			f.env["CONFIRM_SETUP"] = "1"
+			f.env["MCA_APPLICATIONS_DIR"] = filepath.Join(root, "applications")
+			f.env["MCA_DOWNLOADS_LIST"] = filepath.Join(root, "downloads.txt")
+			f.env["MCA_DOWNLOADS_DIR"] = filepath.Join(root, "downloads")
 
 			setupKeyRecoveryFile(t, root, "config/mca.env", "CLUSTER_NAME=mca-cluster\nOMLX_CODE_MODEL=Qwen3.5-9B-MLX-4bit\nOMLX_UI_MODEL=Qwen3.5-9B-MLX-4bit\n")
 			setupKeyRecoveryFile(t, root, "config/Brewfile", "")
@@ -136,9 +134,9 @@ func TestSetupRecoversOrRejectsRefusedOMLXKey(t *testing.T) {
 
 			omlxDir := filepath.Join(root, "omlx-fixture")
 			keyPath := filepath.Join(omlxDir, "mca.key")
-			t.Setenv("OMLX_BASE_URL", "http://192.168.64.1:"+u.Port()+"/v1")
-			t.Setenv("OMLX_BASE_PATH", omlxDir)
-			t.Setenv("OMLX_API_KEY_FILE", keyPath)
+			f.env["OMLX_BASE_URL"] = "http://192.168.64.1:" + u.Port() + "/v1"
+			f.env["OMLX_BASE_PATH"] = omlxDir
+			f.env["OMLX_API_KEY_FILE"] = keyPath
 
 			setupKeyRecoveryFile(t, root, "omlx-fixture/mca.key", tc.mcaKey)
 			setupKeyRecoveryFile(t, root, "omlx-fixture/settings.json", fmt.Sprintf(
@@ -147,53 +145,25 @@ func TestSetupRecoversOrRejectsRefusedOMLXKey(t *testing.T) {
 			))
 			setupKeyRecoveryFile(t, root, "applications/oMLX.app/Contents/Info.plist", "fixture")
 
-			laterPath := filepath.Join(root, "later")
-			setupKeyRecoveryTool(t, root, "later", `: > "$HOME/cache-ran"; exit 1`)
-			t.Setenv("MCA_SCRIPT1", laterPath)
-			statusPath := filepath.Join(root, "status")
-			setupKeyRecoveryTool(t, root, "status", `echo '{"etat":"aucun-cluster"}'`)
-			t.Setenv("MCA_PLATEFORME_SCRIPT", statusPath)
-
-			for name, body := range map[string]string{
-				"uname":          `echo arm64`,
-				"df":             `printf 'disk size used avail\ndisk 5 1 200000000\n'`,
-				"id":             `echo 'staff admin'`,
-				"sw_vers":        `echo 26.0`,
-				"xcode-select":   `echo /Library/Developer/CommandLineTools`,
-				"plutil":         `echo 0.7.2`,
-				"brew":           `exit 0`,
-				"helm":           `exit 0`,
-				"go":             `echo 'go version go1.27.3 darwin/arm64'`,
-				"golangci-lint":  `echo 'golangci-lint has version 2.15.0'`,
-				"crane":          `exit 0`,
-				"mca-console": `exit 0`,
-				"kiac":           `exit 0`,
-				"kubectl":        `exit 0`,
-				"container": `case "$*" in
-"system status") echo "paths.appRoot $HOME" ;;
-"system property list") printf "[build]\nrosetta = false\n" ;;
-"network inspect default") echo '[{"status":{"ipv4Gateway":"192.168.64.1"}}]' ;;
-esac`,
-				"curl": `case "$*" in *https://*) exit 0;; *) exec /usr/bin/curl "$@";; esac`,
-			} {
-				setupKeyRecoveryTool(t, binDir, name, body)
+			f.env["MCA_SCRIPT1"] = filepath.Join(root, "later")
+			f.tools[f.env["MCA_SCRIPT1"]] = func(Command) error {
+				setupKeyRecoveryFile(t, root, "cache-ran", "")
+				return commandFailure(1)
 			}
-
-			origWD, err := os.Getwd()
-			if err != nil {
-				t.Fatal(err)
+			f.tools["plutil"] = commandOutput("0.7.2")
+			f.tools["curl"] = func(call Command) error {
+				if strings.Contains(strings.Join(call.Args, " "), "https://") {
+					return nil
+				}
+				call.Name = "/usr/bin/curl"
+				return (execRunner{}).Run(context.Background(), call)
 			}
-			if err := os.Chdir(root); err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = os.Chdir(origWD) }()
-
 			args := []string{"--platform", "mac-kiac"}
 			if tc.checkOnly {
 				args = append(args, "--check")
 			}
 			var stdout, stderr bytes.Buffer
-			rc := RunSetup(args, strings.NewReader(""), &stdout, &stderr)
+			rc := f.runSetup(args, strings.NewReader(""), &stdout, &stderr)
 			combined := stdout.String() + "\n" + stderr.String()
 			reportBytes, _ := os.ReadFile(filepath.Join(root, ".local", "state", "setup-report.txt"))
 			allLogs := combined + "\n" + string(reportBytes)

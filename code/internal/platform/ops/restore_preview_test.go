@@ -3,6 +3,7 @@ package ops
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,45 +12,49 @@ import (
 )
 
 func TestRestorePreviewsProductionBeforeConfirmation(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("MCA_PLATEFORME_ASSUREE", "1")
-	t.Setenv("GITOPS_REPO", "team/deploy")
-	t.Setenv("CLUSTER_NAME", "mca-fixture")
-	bin := t.TempDir()
-	kube := `#!/bin/sh
-case "$*" in
-  *"get configmap"*) exit 0 ;;
-  *"get pods"*) echo forgejo-test ;;
-  *"ls-tree"*) echo widget ;;
-  *"git "*"show "*) echo "sha256:111111111111 count: 2" ;;
-esac
-`
-	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(kube), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	source := t.TempDir()
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = source
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %s, %v", args, out, err)
-		}
-	}
-	git("init", "-q")
-	app := filepath.Join(source, "production", "widget")
-	if err := os.MkdirAll(app, 0700); err != nil {
-		t.Fatal(err)
-	}
-	manifest := filepath.Join(app, "kustomization.yaml")
+	t.Parallel()
 	for _, tc := range []struct{ name, old, want string }{
 		{"changed", "sha256:222222222222 count: 1", "widget : en production aujourd'hui sha256:111111111111, 2 réplica(s) → après restauration sha256:222222222222, 1 réplica(s)"},
 		{"unchanged", "sha256:111111111111 count: 2", "production : aucune application ne change de version"},
 		{"missing", "", "dépôt de déploiement team/deploy absent de la sauvegarde"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newOperationFixture(t)
+			root := f.root
+			f.env["MCA_PLATEFORME_ASSUREE"] = "1"
+			f.env["GITOPS_REPO"] = "team/deploy"
+			f.env["CLUSTER_NAME"] = "mca-fixture"
+			f.tools["kubectl"] = func(call Command) error {
+				args := strings.Join(call.Args, " ")
+				switch {
+				case strings.Contains(args, "get pods"):
+					return commandOutput("forgejo-test")(call)
+				case strings.Contains(args, "ls-tree"):
+					return commandOutput("widget")(call)
+				case strings.Contains(args, "git ") && strings.Contains(args, "show "):
+					return commandOutput("sha256:111111111111 count: 2")(call)
+				}
+				return nil
+			}
+			f.tools["git"] = func(call Command) error {
+				return (execRunner{}).Run(context.Background(), call)
+			}
+			source := t.TempDir()
+			git := func(args ...string) {
+				t.Helper()
+				cmd := exec.Command("git", args...)
+				cmd.Dir = source
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %s, %v", args, out, err)
+				}
+			}
+			git("init", "-q")
+			app := filepath.Join(source, "production", "widget")
+			if err := os.MkdirAll(app, 0700); err != nil {
+				t.Fatal(err)
+			}
+			manifest := filepath.Join(app, "kustomization.yaml")
 			var data bytes.Buffer
 			w := zip.NewWriter(&data)
 			if _, err := w.Create("forgejo-db.sql"); err != nil {
@@ -75,7 +80,7 @@ esac
 				t.Fatal(err)
 			}
 			var out, stderr bytes.Buffer
-			if rc := RunRestore([]string{path}, nil, &out, &stderr); rc != 1 || !strings.Contains(stderr.String(), "confirmation requise") {
+			if rc := f.restore([]string{path}, nil, &out, &stderr); rc != 1 || !strings.Contains(stderr.String(), "confirmation requise") {
 				t.Fatalf("expected confirmation refusal, got %d: %s", rc, stderr.String())
 			}
 			for _, want := range []string{tc.want, "quelques minutes"} {

@@ -9,19 +9,19 @@ import (
 	"github.com/brainztorm/mca/code/internal/platform/hostsfile"
 )
 
-func folderHostNames(cfg *FolderConfig) []string {
+func (o operation) folderHostNames(cfg *FolderConfig) []string {
 	return []string{
-		EnvValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local"),
-		EnvValue(cfg.PlatformDir, "WOODPECKER_HOST", "woodpecker.mca.local"),
-		EnvValue(cfg.PlatformDir, "SONARQUBE_HOST", "sonarqube.mca.local"),
-		EnvValue(cfg.PlatformDir, "ARGOCD_HOST", "argocd.mca.local"),
+		o.envValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local"),
+		o.envValue(cfg.PlatformDir, "WOODPECKER_HOST", "woodpecker.mca.local"),
+		o.envValue(cfg.PlatformDir, "SONARQUBE_HOST", "sonarqube.mca.local"),
+		o.envValue(cfg.PlatformDir, "ARGOCD_HOST", "argocd.mca.local"),
 	}
 }
 
 // removeDestroyHosts vérifie le contenu final, y compris après un refus du mot de passe.
 func removeDestroyHosts(cfg *FolderConfig, stdin io.Reader, stdout, stderr io.Writer) {
 	path, _ := resolveHostsFile(cfg)
-	hosts := folderHostNames(cfg)
+	hosts := (operation{}).folderHostNames(cfg)
 	data, err := os.ReadFile(path)
 	if err == nil && CountManagedHostLines(string(data), hosts) > 0 {
 		content := RenderHostsContent(string(data), "", hosts)

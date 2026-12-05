@@ -6,13 +6,16 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/brainztorm/mca/code/internal/platform/day0"
@@ -28,11 +31,50 @@ func writeOfflineTestFile(t *testing.T, path, content string) {
 	}
 }
 
-func writeOfflineTestTool(t *testing.T, dir, name, body string) {
+func offlineTestTools(t *testing.T, f *operationFixture, image, disk string) {
 	t.Helper()
-	p := filepath.Join(dir, name)
-	if err := os.WriteFile(p, []byte("#!/bin/sh\nset -eu\n"+body+"\n"), 0o755); err != nil {
-		t.Fatal(err)
+	root := f.root
+	f.tools["container"] = func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		log, err := os.OpenFile(filepath.Join(root, "container.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		if err != nil {
+			return err
+		}
+		_, writeErr := fmt.Fprintln(log, args)
+		if err := errors.Join(writeErr, log.Close()); err != nil {
+			return err
+		}
+		switch {
+		case args == "image list --format json":
+			raw, err := os.ReadFile(filepath.Join(root, "inventory.json"))
+			if err != nil {
+				return err
+			}
+			return commandOutput(string(raw))(call)
+		case strings.HasPrefix(args, "image save --output /dev/null "):
+			if pathExists(filepath.Join(root, "fail-save-devnull")) {
+				return commandFailure(1)
+			}
+		case strings.HasPrefix(args, "image save --platform ") && len(call.Args) > 5 && call.Args[4] == "--output":
+			dest := call.Args[5]
+			source := strings.TrimSuffix(dest, ".tmp")
+			if !pathExists(source) {
+				source = filepath.Join(root, "fallback-ctrl.tar")
+			}
+			return copySingleFileMode(source, dest, 0600)
+		}
+		return nil
+	}
+	f.tools["kiac"] = commandOutput("")
+	f.tools["crane"] = commandOutput("")
+	f.tools["helm"] = func(call Command) error {
+		if len(call.Args) > 0 && call.Args[0] == "template" {
+			return commandOutput("image: " + image)(call)
+		}
+		return nil
+	}
+	f.tools["du"] = func(call Command) error {
+		return commandOutput(disk + "\t" + call.Args[len(call.Args)-1])(call)
 	}
 }
 
@@ -56,7 +98,7 @@ func validDemoPkgLockJSON(t *testing.T) string {
 
 type offlineParityFixture struct {
 	root   string
-	binDir string
+	ops    *operationFixture
 	outDir string
 	locals map[string]*resolvedLocal
 }
@@ -68,27 +110,17 @@ func setupOfflineParityFixture(t *testing.T, labelOverride map[string]string, om
 
 func setupOfflineParityFixtureWithKit(t *testing.T, labelOverride map[string]string, omitLabelRole, externalKit string) *offlineParityFixture {
 	t.Helper()
-	root := t.TempDir()
-	binDir := filepath.Join(root, "fakebin")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	kitDir := filepath.Join(root, "kit")
+	f := newOperationFixture(t)
+	root := f.root
+	kitDir := filepath.Join(root, ".local", "bin", "mca-go")
 	outDir := filepath.Join(root, ".local", "offline-images")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("MCA_PLATFORM_DIR", root)
 	if externalKit != "" {
 		kitDir = externalKit
-		t.Setenv("MCA_GO_DIR", "")
-		t.Setenv("MCA_CONTRACT_GO_DIR", kitDir)
-	} else {
-		t.Setenv("MCA_GO_DIR", kitDir)
 	}
-	t.Setenv("BUILD_UI_RUNNER", "0")
-	t.Setenv("HOME", root)
-	t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
+	f.env["BUILD_UI_RUNNER"] = "0"
 
 	for _, rel := range []string{
 		"config/projects.yaml",
@@ -142,31 +174,11 @@ func setupOfflineParityFixtureWithKit(t *testing.T, labelOverride map[string]str
 	}
 	writeOfflineTestFile(t, filepath.Join(root, "inventory.json"), string(rawStore))
 
-	writeOfflineTestTool(t, binDir, "container", `echo "$*" >> "$HOME/container.log"
-case "$*" in
-  "image list --format json") /bin/cat "$HOME/inventory.json" ;;
-  "image save --output /dev/null "*)
-    if [ -f "$HOME/fail-save-devnull" ]; then exit 1; fi
-    exit 0 ;;
-  "image save --platform "*" --output "*)
-    out="$6"
-    src="${out%.tmp}"
-    if [ -f "$src" ]; then
-      /bin/cp "$src" "$out"
-    else
-      /bin/cp "$HOME/fallback-ctrl.tar" "$out"
-    fi ;;
-  *) exit 0 ;;
-esac`)
-	for _, tool := range []string{"kiac", "crane"} {
-		writeOfflineTestTool(t, binDir, tool, "exit 0")
-	}
-	writeOfflineTestTool(t, binDir, "helm", `[ "$1" != template ] || echo 'image: docker.io/library/alpine:3.19.1'`)
-	writeOfflineTestTool(t, binDir, "du", `printf '42M\t%s\n' "$2"`)
+	offlineTestTools(t, f, "docker.io/library/alpine:3.19.1", "42M")
 
 	return &offlineParityFixture{
 		root:   root,
-		binDir: binDir,
+		ops:    f,
 		outDir: outDir,
 		locals: locals,
 	}
@@ -188,10 +200,20 @@ func (r *offlineCacheReloadRunner) RunStdin(_ context.Context, _ io.Reader, name
 }
 
 func TestOfflineCacheWithExternalKitCanReloadController(t *testing.T) {
-	kitDir := t.TempDir()
+	kitDir := os.Getenv("MCA_TEST_EXTERNAL_OFFLINE_KIT")
+	if kitDir == "" {
+		t.Parallel()
+		kitDir = t.TempDir()
+		cmd := exec.Command(os.Args[0], "-test.run=^TestOfflineCacheWithExternalKitCanReloadController$")
+		cmd.Env = append(os.Environ(), "MCA_GO_DIR=", "MCA_CONTRACT_GO_DIR="+kitDir, "MCA_TEST_EXTERNAL_OFFLINE_KIT="+kitDir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("kit externe : %v\n%s", err, out)
+		}
+		return
+	}
 	fx := setupOfflineParityFixtureWithKit(t, nil, "", kitDir)
 	var out, errOut bytes.Buffer
-	if rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errOut); rc != 0 {
+	if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errOut); rc != 0 {
 		t.Fatalf("préparation du cache rc=%d : %s", rc, &errOut)
 	}
 
@@ -256,70 +278,91 @@ func TestOfflineCacheWithExternalKitCanReloadController(t *testing.T) {
 	check(CacheStale, "Relancez la préparation du cache hors ligne")
 }
 
+func assertOfflinePullEnv(t *testing.T, env []string) {
+	t.Helper()
+	var dockerConfig, helmConfig, registryConfig string
+	for _, entry := range env {
+		key, value, _ := strings.Cut(entry, "=")
+		switch key {
+		case "DOCKER_CONFIG":
+			dockerConfig = value
+		case "HELM_CONFIG_HOME":
+			helmConfig = value
+		case "HELM_REGISTRY_CONFIG":
+			registryConfig = value
+		}
+	}
+	if dockerConfig == "" || helmConfig == "" || registryConfig != filepath.Join(dockerConfig, "config.json") {
+		t.Fatalf("environnement isolé incomplet : %q", env)
+	}
+	auth, err := os.ReadFile(registryConfig)
+	if err != nil || string(auth) != `{"auths":{}}` {
+		t.Fatalf("config.json anonyme absent : %q, %v", auth, err)
+	}
+}
+
 func TestOfflineParityH219H226(t *testing.T) {
+	t.Parallel()
 	t.Run("H219_isolated_env_and_pull_timeout", func(t *testing.T) {
-		root := t.TempDir()
-		binDir := filepath.Join(root, "bin")
-		if err := os.MkdirAll(binDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
-		t.Setenv("DOCKER_CONFIG", "/nonexistent/host/docker")
-		t.Setenv("HELM_CONFIG_HOME", "/nonexistent/host/helm")
-		t.Setenv("PULL_TIMEOUT", "1")
+		t.Parallel()
+		const ref = "docker.io/library/alpine:3.19.1"
+		synctest.Test(t, func(t *testing.T) {
+			var calls []string
+			c := commands{runner: commandRunnerFunc(func(ctx context.Context, cmd Command) error {
+				name, args := cmd.Name, cmd.Args
+				env := cmd.ExtraEnv
+				call := name + " " + strings.Join(args, " ")
+				calls = append(calls, call)
+				switch {
+				case call == "container image pull --progress plain "+ref:
+					assertOfflinePullEnv(t, env)
+					deadline, ok := ctx.Deadline()
+					if !ok || time.Until(deadline) != time.Second {
+						t.Fatalf("PULL_TIMEOUT=1 : échéance %v, présente : %t", deadline, ok)
+					}
+					<-ctx.Done()
+					return ctx.Err()
+				case strings.HasPrefix(call, "crane pull --format oci --platform linux/arm64 "+ref+" "):
+					assertOfflinePullEnv(t, env)
+					files, _ := minimalOCIFilesForTest(t, "arm64", "abc")
+					for path, data := range files {
+						writeOfflineTestFile(t, filepath.Join(args[len(args)-1], path), string(data))
+					}
+				case strings.HasPrefix(call, "container image load --input "):
+					assertOfflinePullEnv(t, env)
+					if !pathExists(args[len(args)-1]) {
+						t.Fatal("archive OCI absente")
+					}
+				case call == "container image inspect "+ref:
+				default:
+					t.Fatalf("commande inattendue : %s", call)
+				}
+				return nil
+			})}
+			var out, stderr bytes.Buffer
+			if err := c.pullImage(offlinePullTimeout("1"), ref, "linux/arm64", &out, &stderr); err != nil {
+				t.Fatalf("pullRemoteImage : %v (out=%s err=%s)", err, &out, &stderr)
+			}
+			if len(calls) != 4 {
+				t.Errorf("attendu : pull natif, repli crane, import et inspection ; obtenu : %q", calls)
+			}
+		})
 
-		envLog := filepath.Join(root, "env.log")
-		sampleTar := filepath.Join(root, "sample.tar")
-		writeMinimalOCITarForTest(t, sampleTar, "arm64", "abc")
-
-		writeOfflineTestTool(t, binDir, "container", fmt.Sprintf(`case "$1 $2 $3" in
-  "image pull --progress")
-    printf 'CONTAINER_DOCKER_CONFIG=%%s\nCONTAINER_HELM_CONFIG=%%s\nCONTAINER_REG_CFG=%%s\n' "${DOCKER_CONFIG:-}" "${HELM_CONFIG_HOME:-}" "${HELM_REGISTRY_CONFIG:-}" >> %q
-    if [ -f "${DOCKER_CONFIG:-}/config.json" ]; then
-      printf 'CONTAINER_AUTH_JSON=%%s\n' "$(/bin/cat "${DOCKER_CONFIG}/config.json")" >> %q
-    fi
-    /bin/sleep 10
-    exit 0 ;;
-  "image load --input")
-    exit 0 ;;
-  "image inspect "*)
-    exit 0 ;;
-esac
-exit 0`, envLog, envLog))
-
-		writeOfflineTestTool(t, binDir, "crane", fmt.Sprintf(`printf 'CRANE_DOCKER_CONFIG=%%s\nCRANE_HELM_CONFIG=%%s\n' "${DOCKER_CONFIG:-}" "${HELM_CONFIG_HOME:-}" >> %q
-dest="$7"
-/bin/mkdir -p "$dest"
-/usr/bin/tar -C "$dest" -xf %q
-exit 0`, envLog, sampleTar))
-
+		// Exécuter un vrai processus bloqué couvre aussi l'annulation du groupe.
 		start := time.Now()
-		var out, errBuf bytes.Buffer
-		err := pullRemoteImage("docker.io/library/alpine:3.19.1", "linux/arm64", &out, &errBuf)
-		elapsed := time.Since(start)
-		if err != nil {
-			t.Fatalf("pullRemoteImage a échoué : %v (out=%s err=%s)", err, out.String(), errBuf.String())
-		}
-		if elapsed > 6*time.Second {
-			t.Fatalf("PULL_TIMEOUT=1 non respecté : durée %v", elapsed)
-		}
-		rawLog, err := os.ReadFile(envLog)
-		if err != nil {
-			t.Fatal(err)
-		}
-		logText := string(rawLog)
-		if strings.Contains(logText, "/nonexistent/host/docker") || strings.Contains(logText, "/nonexistent/host/helm") {
-			t.Fatalf("environnement hôte hérité au lieu d'isolé :\n%s", logText)
-		}
-		if !strings.Contains(logText, `CONTAINER_AUTH_JSON={"auths":{}}`) {
-			t.Fatalf("config.json anonyme absent :\n%s", logText)
-		}
-		if !strings.Contains(logText, "CRANE_DOCKER_CONFIG=") || !strings.Contains(logText, "CRANE_HELM_CONFIG=") {
-			t.Fatalf("variables isolées absentes sur crane :\n%s", logText)
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		err := (execRunner{}).Run(ctx, Command{
+			Name: "/bin/sh", Args: []string{"-c", "/bin/sleep 10 & wait"},
+			Stdout: io.Discard, Stderr: io.Discard, KillGroup: true,
+		})
+		if commandExitCode(ctx, err) != 124 || time.Since(start) > 6*time.Second {
+			t.Fatalf("processus bloqué : %v, durée %v", err, time.Since(start))
 		}
 	})
 
 	t.Run("H220_rebuild_previous_hash_and_ignored_ui", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, map[string]string{"controller": "deadbeef00000001"}, "")
 		// Supprimer le tar du contrôleur pour forcer la reconstruction (et fournir un tar de repli).
 		ctrlRef := fx.locals["controller"].ref
@@ -330,7 +373,7 @@ exit 0`, envLog, sampleTar))
 		}
 
 		var out, errBuf bytes.Buffer
-		rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
+		rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
 		if rc != 0 {
 			t.Fatalf("rc=%d out=%s err=%s", rc, out.String(), errBuf.String())
 		}
@@ -344,12 +387,13 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H221_unreadable_src_label_not_faked_and_warns", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, nil, "ci-tools")
 		ciRef := fx.locals["ci-tools"].ref
 		ciHash := fx.locals["ci-tools"].hash
 
 		var out, errBuf bytes.Buffer
-		rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
+		rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
 		if rc != 0 {
 			t.Fatalf("rc=%d out=%s err=%s", rc, out.String(), errBuf.String())
 		}
@@ -371,6 +415,7 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H222_atomic_manifest_publish", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, nil, "")
 		manifestPath := filepath.Join(fx.outDir, "images.txt")
 		writeOfflineTestFile(t, manifestPath, "sentinel\n")
@@ -384,7 +429,7 @@ exit 0`, envLog, sampleTar))
 		}
 
 		var out, errBuf bytes.Buffer
-		rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
+		rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf)
 		if rc != 0 {
 			t.Fatalf("rc=%d out=%s err=%s", rc, out.String(), errBuf.String())
 		}
@@ -402,9 +447,10 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H223_controller_only_skip_and_final_save_check", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, nil, "")
 		var out, errBuf bytes.Buffer
-		if rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
+		if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
 			t.Fatalf("préparation complète rc=%d err=%s", rc, errBuf.String())
 		}
 
@@ -412,7 +458,7 @@ exit 0`, envLog, sampleTar))
 		_ = os.Remove(filepath.Join(fx.root, "container.log"))
 		out.Reset()
 		errBuf.Reset()
-		if rc := RunOfflineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf); rc != 0 {
+		if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf); rc != 0 {
 			t.Fatalf("--only controller à jour rc=%d out=%s err=%s", rc, out.String(), errBuf.String())
 		}
 		cLog, _ := os.ReadFile(filepath.Join(fx.root, "container.log"))
@@ -427,7 +473,7 @@ exit 0`, envLog, sampleTar))
 		writeOfflineTestFile(t, filepath.Join(fx.root, "fail-save-devnull"), "1")
 		out.Reset()
 		errBuf.Reset()
-		rc := RunOfflineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf)
+		rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf)
 		if rc == 0 {
 			t.Fatalf("--only controller aurait dû échouer quand save --output /dev/null échoue (out=%s)", out.String())
 		}
@@ -437,9 +483,10 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H224_controller_only_requires_all_other_images", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, nil, "")
 		var out, errBuf bytes.Buffer
-		if rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
+		if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
 			t.Fatalf("préparation complète rc=%d err=%s", rc, errBuf.String())
 		}
 
@@ -461,7 +508,7 @@ exit 0`, envLog, sampleTar))
 
 		out.Reset()
 		errBuf.Reset()
-		rc := RunOfflineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf)
+		rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf)
 		if rc == 0 {
 			t.Fatalf("--only controller aurait dû refuser un manifeste incomplet (manquant %s)", missingImg)
 		}
@@ -471,9 +518,10 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H225_controller_only_rebuilds_resources_purges_obsolete_and_verifies_sums", func(t *testing.T) {
+		t.Parallel()
 		fx := setupOfflineParityFixture(t, nil, "")
 		var out, errBuf bytes.Buffer
-		if rc := RunOfflineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
+		if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac"}, nil, &out, &errBuf); rc != 0 {
 			t.Fatalf("préparation complète rc=%d err=%s", rc, errBuf.String())
 		}
 
@@ -493,7 +541,7 @@ exit 0`, envLog, sampleTar))
 
 		out.Reset()
 		errBuf.Reset()
-		if rc := RunOfflineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf); rc != 0 {
+		if rc := fx.ops.offlineImages([]string{"--platform", "mac-kiac", "--only", "controller"}, nil, &out, &errBuf); rc != 0 {
 			t.Fatalf("--only controller v2 rc=%d out=%s err=%s", rc, out.String(), errBuf.String())
 		}
 
@@ -541,6 +589,7 @@ exit 0`, envLog, sampleTar))
 	})
 
 	t.Run("H226_resources_archive_empty_dir_symlink_missing_tree_all_secrets", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeOfflineTestFile(t, filepath.Join(root, "config", "projects.yaml"), "projects: []\n")
 		writeOfflineTestFile(t, filepath.Join(root, "code", "demo-app", "package-lock.json"), validDemoPkgLockJSON(t))
@@ -630,4 +679,3 @@ exit 0`, envLog, sampleTar))
 		}
 	})
 }
-

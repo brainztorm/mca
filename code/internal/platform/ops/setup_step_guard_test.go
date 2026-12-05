@@ -9,15 +9,18 @@ import (
 )
 
 func TestSetupStopsWhenBundleReportsSuccessWithoutInstallingTools(t *testing.T) {
-	root := setupMacFixture(t)
-	if err := os.Remove(filepath.Join(root, "helm")); err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
+	t.Parallel()
+	f := setupMacFixture(t)
+	root := f.root
+	delete(f.tools, "helm")
+	f.env["CONFIRM_SETUP"] = "1"
+	f.env["MCA_SCRIPT1"] = filepath.Join(root, "next")
+	f.tools[f.env["MCA_SCRIPT1"]] = func(Command) error {
+		t.Error("cache démarré malgré la dépendance absente")
+		return commandFailure(1)
 	}
-	t.Setenv("CONFIRM_SETUP", "1")
-	t.Setenv("MCA_SCRIPT1", filepath.Join(root, "next"))
-	teardownTool(t, root, "next", ": > \"$HOME/cache-ran\"; exit 1")
 	var out bytes.Buffer
-	rc := RunSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
+	rc := f.runSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
 	if rc != 1 || !strings.Contains(out.String(), "ROUGE") || !strings.Contains(out.String(), "manque après") {
 		t.Errorf("dépendance non installée : %s", &out)
 	}

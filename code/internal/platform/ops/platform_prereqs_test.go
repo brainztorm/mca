@@ -3,33 +3,31 @@ package ops
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestPlatformActionRestartsInterruptedServices(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("PATH", root)
-	t.Setenv("HOME", root)
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("KUBE_CONTEXT", "fixture-context")
-	state := filepath.Join(root, "state.json")
-	t.Setenv("MCA_STATE_FILE", state)
-	if err := os.WriteFile(state, []byte(`{"duree_demarrage_s":72}`), 0600); err != nil {
+	t.Parallel()
+	f := newPlatformFixture(t, false)
+	if err := os.WriteFile(f.env["MCA_STATE_FILE"], []byte(`{"duree_demarrage_s":72}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	statusStub(t, root, "kubectl", `case "$*" in
-*"config get-contexts"*) echo fixture-context;;
-*"get configmap mca-installation --ignore-not-found"*) exit 0;;
-
-*"/readyz") exit 0;;
-*"get configmap mca-plateforme-etat -o json") echo '{"data":{"replicas":"{}"}}';;
-*) exit 1;;
-esac`)
+	f.tools["kubectl"] = func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		switch {
+		case strings.Contains(args, "config get-contexts"):
+			return commandOutput("fixture-context")(call)
+		case strings.Contains(args, "get configmap mca-installation --ignore-not-found"), strings.HasSuffix(args, "/readyz"):
+			return nil
+		case strings.Contains(args, "get configmap mca-plateforme-etat -o json"):
+			return commandOutput(`{"data":{"replicas":"{}"}}`)(call)
+		}
+		return commandFailure(1)
+	}
 	for _, action := range []string{"pause", "production", "ensure-started"} {
 		var out bytes.Buffer
-		rc := RunPlatform([]string{"--platform", "mac-kiac", action}, nil, &out, &out)
+		rc := f.platform([]string{"--platform", "mac-kiac", action}, nil, &out, &out)
 		if rc != 1 || !strings.Contains(out.String(), "environ 2 min (dernière fois : 1 min 12 s)") || !strings.Contains(out.String(), "n'a pas été lancée") {
 			t.Errorf("%s, rc=%d : %s", action, rc, &out)
 		}
@@ -37,23 +35,23 @@ esac`)
 }
 
 func TestPlatformActionRequiresControllerCredential(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("PATH", root)
-	t.Setenv("HOME", root)
-	t.Setenv("MCA_PLATFORM_DIR", root)
-	t.Setenv("KUBE_CONTEXT", "fixture-context")
-	t.Setenv("MCA_STATE_FILE", filepath.Join(root, "state.json"))
-	statusStub(t, root, "kubectl", `case "$*" in
-*"config get-contexts"*) echo fixture-context;;
-*"get configmap mca-installation --ignore-not-found"*) exit 0;;
-
-*"/readyz") exit 0;;
-*"get nodes --no-headers") echo "node Ready";;
-*) exit 1;;
-esac`)
+	t.Parallel()
+	f := newPlatformFixture(t, true)
+	f.tools["kubectl"] = func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		switch {
+		case strings.Contains(args, "config get-contexts"):
+			return commandOutput("fixture-context")(call)
+		case strings.Contains(args, "get configmap mca-installation --ignore-not-found"), strings.HasSuffix(args, "/readyz"):
+			return nil
+		case strings.HasSuffix(args, "get nodes --no-headers"):
+			return commandOutput("node Ready")(call)
+		}
+		return commandFailure(1)
+	}
 	for _, action := range []string{"pause", "production"} {
 		var out bytes.Buffer
-		rc := RunPlatform([]string{"--platform", "mac-kiac", action}, nil, &out, &out)
+		rc := f.platform([]string{"--platform", "mac-kiac", action}, nil, &out, &out)
 		if rc != 1 || !strings.Contains(out.String(), "jeton du contrôleur introuvable") || !strings.Contains(out.String(), "relancez --finalize") {
 			t.Errorf("%s, rc=%d : %s", action, rc, &out)
 		}

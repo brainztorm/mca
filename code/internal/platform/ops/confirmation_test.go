@@ -10,6 +10,7 @@ import (
 )
 
 func TestConfirmationRequiresTerminal(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "answer")
 	if err := os.WriteFile(path, []byte("RESTAURER\n"), 0600); err != nil {
 		t.Fatal(err)

@@ -8,15 +8,15 @@ import (
 	"time"
 )
 
-func resumeProductionRenovate(cfg *FolderConfig, stdout, stderr io.Writer) {
+func (o operation) resumeProductionRenovate(cfg *FolderConfig, stdout, stderr io.Writer) {
 	kube := func(args ...string) cmdRes {
-		return kubectlExec(cfg.KubeContext, 15*time.Second, append([]string{"-n", "mca-system"}, args...)...)
+		return o.kubectl(cfg.KubeContext, 15*time.Second, append([]string{"-n", "mca-system"}, args...)...)
 	}
 	fault := kube("get", "configmap", pannesCMName, "-o", "jsonpath={.data.renovate}", "--ignore-not-found")
 	if strings.TrimSpace(fault.Stdout) != "" {
 		_, _ = fmt.Fprintln(stdout, "  ✔ Renovate laissé suspendu : la panne simulée « renovate » est active (mca-platform reset fault renovate off)")
 	} else {
-		if state := readPlatformStateName(cfg.KubeContext); state != "production" {
+		if state := o.readPlatformStateName(cfg.KubeContext); state != "production" {
 			_, _ = fmt.Fprintln(stdout, "  ✔ Renovate laissé suspendu : plateforme en pause (mca-platform platform production)")
 		} else if kube("patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":false}}`).Err == nil {
 			_, _ = fmt.Fprintln(stdout, "  ✔ Renovate réactivé")
@@ -27,7 +27,7 @@ func resumeProductionRenovate(cfg *FolderConfig, stdout, stderr io.Writer) {
 	if strings.TrimSpace(kube("get", "cronjob", "renovate", "-o", "jsonpath={.spec.suspend}").Stdout) == "true" {
 		return
 	}
-	if jobs := activeRenovateJobs(cfg.KubeContext); len(jobs) > 0 {
+	if jobs := o.activeRenovateJobs(cfg.KubeContext); len(jobs) > 0 {
 		_, _ = fmt.Fprintf(stdout, "  ✔ un passage de Renovate est déjà en cours (%s) : il tient lieu de premier passage\n", strings.Join(jobs, " "))
 		return
 	}
@@ -35,11 +35,11 @@ func resumeProductionRenovate(cfg *FolderConfig, stdout, stderr io.Writer) {
 	if kube("create", "job", "--from=cronjob/renovate", name).Err != nil {
 		_, _ = fmt.Fprintf(stderr, "  ⚠ passage de Renovate non lancé (%s)\n", name)
 	}
-	_, _ = fmt.Fprintf(stdout, "  ✔ un passage de Renovate est lancé tout de suite (%s) ; ensuite, un passage tous les %s min\n", name, EnvValue(cfg.PlatformDir, "RENOVATE_INTERVAL_MINUTES", "15"))
+	_, _ = fmt.Fprintf(stdout, "  ✔ un passage de Renovate est lancé tout de suite (%s) ; ensuite, un passage tous les %s min\n", name, o.envValue(cfg.PlatformDir, "RENOVATE_INTERVAL_MINUTES", "15"))
 }
 
-func reportOldVulnerabilityDB(ctxName string, stdout io.Writer) {
-	raw, err := controllerStateRaw(ctxName)
+func (o operation) reportOldVulnerabilityDB(ctxName string, stdout io.Writer) {
+	raw, err := o.controllerStateRaw(ctxName)
 	var state struct {
 		Renovate struct {
 			DB struct {

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brainztorm/mca/code/internal/platform/projects"
 	"github.com/brainztorm/mca/code/internal/platform/day0"
+	"github.com/brainztorm/mca/code/internal/platform/projects"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -63,8 +63,8 @@ func parseISOTimestamp(raw string) (int64, bool) {
 	return 0, false
 }
 
-func recetteSleepDuration(defaultSec int) time.Duration {
-	if raw := strings.TrimSpace(os.Getenv("RECETTE_ATTENTE_SECONDES")); raw != "" {
+func (o operation) recetteSleepDuration(defaultSec int) time.Duration {
+	if raw := strings.TrimSpace(o.getenv("RECETTE_ATTENTE_SECONDES")); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
 			return time.Duration(n) * time.Second
 		}
@@ -130,7 +130,7 @@ func (c *resetHTTPClient) gitAuthHeader(user, pass string) string {
 }
 
 func (c *resetHTTPClient) gitControllerCreds(ctxName string) (string, string) {
-	tokRes := kubectlExec(ctxName, 8*time.Second, "-n", "mca-system", "get", "secret", "mca-forgejo-token",
+	tokRes := c.kubectl(ctxName, 8*time.Second, "-n", "mca-system", "get", "secret", "mca-forgejo-token",
 		"-o", "jsonpath={.data.token}")
 	if tokRes.Err == nil && strings.TrimSpace(tokRes.Stdout) != "" {
 		if dec, err := base64.StdEncoding.DecodeString(strings.TrimSpace(tokRes.Stdout)); err == nil && len(dec) > 0 {
@@ -141,7 +141,7 @@ func (c *resetHTTPClient) gitControllerCreds(ctxName string) (string, string) {
 }
 
 func (c *resetHTTPClient) sonarUp() bool {
-	code, body := curlSplitHTTP("http://" + c.sonarHost + "/api/system/status")
+	code, body := c.curlSplitHTTP("http://" + c.sonarHost + "/api/system/status")
 	return code == 200 && strings.Contains(body, `"status":"UP"`)
 }
 
@@ -149,13 +149,13 @@ func (c *resetHTTPClient) sonarWait(stdout io.Writer) error {
 	if c.sonarUp() {
 		return nil
 	}
-	limit := platformSeconds("RECETTE_SONAR_ATTENTE_SECONDES", 300)
+	limit := c.platformSeconds("RECETTE_SONAR_ATTENTE_SECONDES", 300)
 	if limit <= 0 {
 		limit = 300
 	}
 	_, _ = fmt.Fprintf(stdout, "  SonarQube ne répond pas encore (il redémarre en 1 à 3 min après une panne simulée) : attente de %d s au plus\n", limit)
 	deadline := time.Now().Add(time.Duration(limit) * time.Second)
-	step := recetteSleepDuration(1)
+	step := c.recetteSleepDuration(1)
 	if step <= 0 {
 		step = 10 * time.Millisecond
 	}
@@ -223,8 +223,8 @@ func (c *resetHTTPClient) wpEnregistrementRetirer(repoFull string, stdout io.Wri
 	}
 }
 
-func publicWorkersJobs(ctxName string) ([]string, error) {
-	res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-workers", "get", "jobs",
+func (o operation) publicWorkersJobs(ctxName string) ([]string, error) {
+	res := o.kubectl(ctxName, 10*time.Second, "-n", "mca-workers", "get", "jobs",
 		"-l", "app.kubernetes.io/part-of=mca,mca.io/worker-kind in (repair,ui)",
 		"-o", `jsonpath={range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.mca\.io/worker-kind}{"\n"}{end}`)
 	if res.Err != nil {
@@ -248,7 +248,7 @@ func publicWorkersJobs(ctxName string) ([]string, error) {
 }
 
 // projectTracesReset relève toutes les traces d'un projet (parité `recette_traces`, H186/H188/H193).
-func projectTracesReset(ctxName, projectsFile string, c *resetHTTPClient, name string) []string {
+func (o operation) projectTracesReset(ctxName, projectsFile string, c *resetHTTPClient, name string) []string {
 	var traces []string
 	if has, err := projects.ContractHas(name, projectsFile); err == nil && has {
 		traces = append(traces, "contrat dans config/projects.yaml")
@@ -260,13 +260,13 @@ func projectTracesReset(ctxName, projectsFile string, c *resetHTTPClient, name s
 	if code, _ := c.fjReq("GET", fmt.Sprintf("/repos/%s/apps-gitops/contents/bases/%s", c.adminUser, name)); code == 200 {
 		traces = append(traces, "base GitOps")
 	}
-	if valData, ok := readCMData(ctxName, "mca-validated-projects"); ok {
+	if valData, ok := o.readCMData(ctxName, "mca-validated-projects"); ok {
 		var vals []string
 		if json.Unmarshal([]byte(valData["projects"]), &vals) == nil && slices.Contains(vals, name) {
 			traces = append(traces, "projet validé")
 		}
 	}
-	if res := kubectlExec(ctxName, 6*time.Second, "get", "ns", name+"-prod"); res.Err == nil {
+	if res := o.kubectl(ctxName, 6*time.Second, "get", "ns", name+"-prod"); res.Err == nil {
 		traces = append(traces, fmt.Sprintf("namespace %s-prod", name))
 	}
 	if c.wpToken != "" {
@@ -292,7 +292,7 @@ func projectTracesReset(ctxName, projectsFile string, c *resetHTTPClient, name s
 	} else {
 		traces = append(traces, "SonarQube non vérifiable (liste des projets impossible)")
 	}
-	if rawState, err := controllerStateRaw(ctxName); err == nil && rawState != "" {
+	if rawState, err := o.controllerStateRaw(ctxName); err == nil && rawState != "" {
 		var parsed struct {
 			Tasks map[string]struct {
 				Repo    string `json:"repo"`
@@ -316,7 +316,7 @@ func projectTracesReset(ctxName, projectsFile string, c *resetHTTPClient, name s
 		traces = append(traces, "état du contrôleur illisible")
 	}
 	if name == "demo-mcs-public" {
-		if jobs, err := publicWorkersJobs(ctxName); err == nil {
+		if jobs, err := o.publicWorkersJobs(ctxName); err == nil {
 			for _, j := range jobs {
 				traces = append(traces, "Job de démonstration "+j)
 			}
@@ -339,7 +339,7 @@ func removeProjectFromAppsGitopsStrict(ctxName string, c *resetHTTPClient, proj 
 	remote := url.URL{Scheme: "http", Host: c.forgejoHost, Path: "/" + c.adminUser + "/apps-gitops.git"}
 	repoURL := remote.String()
 	authHeader := c.gitAuthHeader(user, pass)
-	if res := runExec(30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", repoURL, repoDir); res.Err != nil {
+	if res := c.capture(context.Background(), 30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", repoURL, repoDir); res.Err != nil {
 		return fmt.Errorf("git clone apps-gitops : code de sortie %d", res.ExitCode)
 	}
 	changed := false
@@ -371,31 +371,31 @@ func removeProjectFromAppsGitopsStrict(ctxName string, c *resetHTTPClient, proj 
 		_, _ = fmt.Fprintln(stdout, "  ✔ apps-gitops : rien à changer")
 		return nil
 	}
-	if res := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.name", user); res.Err != nil {
+	if res := c.capture(context.Background(), 10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.name", user); res.Err != nil {
 		return fmt.Errorf("git config user.name apps-gitops : code de sortie %d", res.ExitCode)
 	}
-	if res := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.email", user+"@example.local"); res.Err != nil {
+	if res := c.capture(context.Background(), 10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.email", user+"@example.local"); res.Err != nil {
 		return fmt.Errorf("git config user.email apps-gitops : code de sortie %d", res.ExitCode)
 	}
-	if res := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "add", "-A"); res.Err != nil {
+	if res := c.capture(context.Background(), 10*time.Second, nil, nil, "git", "-C", repoDir, "add", "-A"); res.Err != nil {
 		return fmt.Errorf("git add apps-gitops : code de sortie %d", res.ExitCode)
 	}
-	if diffRes := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "diff", "--cached", "--quiet"); diffRes.Err == nil {
+	if diffRes := c.capture(context.Background(), 10*time.Second, nil, nil, "git", "-C", repoDir, "diff", "--cached", "--quiet"); diffRes.Err == nil {
 		_, _ = fmt.Fprintln(stdout, "  ✔ apps-gitops : rien à changer")
 		return nil
 	}
 	msg := fmt.Sprintf("recette(%s): retrait de la base, de la production et des préproductions", proj)
-	if res := runExec(15*time.Second, nil, nil, "git", "-C", repoDir, "commit", "-q", "-m", msg); res.Err != nil {
+	if res := c.capture(context.Background(), 15*time.Second, nil, nil, "git", "-C", repoDir, "commit", "-q", "-m", msg); res.Err != nil {
 		return fmt.Errorf("git commit apps-gitops : code de sortie %d", res.ExitCode)
 	}
-	if res := runExec(30*time.Second, nil, nil, "git", "-C", repoDir, "-c", authHeader, "push", "-q", repoURL, "main"); res.Err != nil {
+	if res := c.capture(context.Background(), 30*time.Second, nil, nil, "git", "-C", repoDir, "-c", authHeader, "push", "-q", repoURL, "main"); res.Err != nil {
 		return fmt.Errorf("git push apps-gitops : code de sortie %d", res.ExitCode)
 	}
 	_, _ = fmt.Fprintf(stdout, "  ✔ apps-gitops : %s\n", msg)
 	return nil
 }
 
-func controllerForgetProjectWithBody(ctxName, proj, reason string) (string, error) {
+func (o operation) controllerForgetProjectWithBody(ctxName, proj, reason string) (string, error) {
 	payload, err := json.Marshal(struct {
 		Project string `json:"project"`
 		Reason  string `json:"reason"`
@@ -405,7 +405,7 @@ func controllerForgetProjectWithBody(ctxName, proj, reason string) (string, erro
 	}
 	script := `wget -q -O - --header "Authorization: Bearer $MCA_API_TOKEN" --header 'Content-Type: application/json' --post-data ` +
 		shSingleQuote(string(payload)) + ` http://127.0.0.1:8000/api/admin/forget-project`
-	res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
+	res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "exec", "deploy/mca-controller",
 		"-c", "controller", "--", "sh", "-c", script)
 	return strings.TrimSpace(res.Stdout), res.Err
 }
@@ -432,15 +432,19 @@ func projectsHaveAnyUI(projectsFile string) bool {
 }
 
 func buildDay0ConfigForReset(cfg *FolderConfig) *day0.Config {
-	envMap := day0.CurrentEnvMap()
+	return (operation{}).buildDay0ConfigForReset(cfg)
+}
+
+func (o operation) buildDay0ConfigForReset(cfg *FolderConfig) *day0.Config {
+	envMap := o.environment()
 	envMap["CLUSTER_NAME"] = cfg.ClusterName
 	envMap["KUBE_CONTEXT"] = cfg.KubeContext
 	opts := &day0.Options{RootDir: cfg.PlatformDir}
 	if loaded, err := day0.LoadConfig(opts, envMap); err == nil {
 		// Les appels délégués au Day-0 doivent viser les mêmes services que le client de remise à zéro.
-		loaded.ForgejoHost = EnvValue(cfg.PlatformDir, "FORGEJO_HOST", loaded.ForgejoHost)
-		loaded.WoodpeckerHost = EnvValue(cfg.PlatformDir, "WOODPECKER_HOST", loaded.WoodpeckerHost)
-		loaded.SonarQubeHost = EnvValue(cfg.PlatformDir, "SONARQUBE_HOST", loaded.SonarQubeHost)
+		loaded.ForgejoHost = o.envValue(cfg.PlatformDir, "FORGEJO_HOST", loaded.ForgejoHost)
+		loaded.WoodpeckerHost = o.envValue(cfg.PlatformDir, "WOODPECKER_HOST", loaded.WoodpeckerHost)
+		loaded.SonarQubeHost = o.envValue(cfg.PlatformDir, "SONARQUBE_HOST", loaded.SonarQubeHost)
 		loaded.KubeContext = cfg.KubeContext
 		loaded.KubeCacheDir = DefaultKubeCacheDir
 		return loaded
@@ -450,20 +454,20 @@ func buildDay0ConfigForReset(cfg *FolderConfig) *day0.Config {
 		ClusterName:        cfg.ClusterName,
 		KubeContext:        cfg.KubeContext,
 		KubeCacheDir:       DefaultKubeCacheDir,
-		AdminUser:          EnvValue(cfg.PlatformDir, "ADMIN_USER", "ci-admin"),
-		AdminEmail:         EnvValue(cfg.PlatformDir, "ADMIN_EMAIL", "ci-admin@example.local"),
-		AdminPass:          loadResetSecret(cfg.PlatformDir, "FORGEJO_ADMIN_PASSWORD", "ChangeMe123!"),
-		ControllerUser:     EnvValue(cfg.PlatformDir, "CONTROLLER_USER", "mca-controller"),
-		ForgejoHost:        EnvValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local"),
-		WoodpeckerHost:     EnvValue(cfg.PlatformDir, "WOODPECKER_HOST", "woodpecker.mca.local"),
-		PlatformValuesRepo: EnvValue(cfg.PlatformDir, "PLATFORM_VALUES_REPO", "platform-values"),
-		InfraCheckContext:  EnvValue(cfg.PlatformDir, "INFRA_CHECK_CONTEXT", "ci/woodpecker/pr/lint"),
+		AdminUser:          o.envValue(cfg.PlatformDir, "ADMIN_USER", "ci-admin"),
+		AdminEmail:         o.envValue(cfg.PlatformDir, "ADMIN_EMAIL", "ci-admin@example.local"),
+		AdminPass:          o.loadResetSecret(cfg.PlatformDir, "FORGEJO_ADMIN_PASSWORD", "ChangeMe123!"),
+		ControllerUser:     o.envValue(cfg.PlatformDir, "CONTROLLER_USER", "mca-controller"),
+		ForgejoHost:        o.envValue(cfg.PlatformDir, "FORGEJO_HOST", "forgejo.mca.local"),
+		WoodpeckerHost:     o.envValue(cfg.PlatformDir, "WOODPECKER_HOST", "woodpecker.mca.local"),
+		PlatformValuesRepo: o.envValue(cfg.PlatformDir, "PLATFORM_VALUES_REPO", "platform-values"),
+		InfraCheckContext:  o.envValue(cfg.PlatformDir, "INFRA_CHECK_CONTEXT", "ci/woodpecker/pr/lint"),
 		ProjectsConfigFile: filepath.Join(cfg.PlatformDir, "config", "projects.yaml"),
 		Env:                envMap,
 	}
 }
 
-func applyRenovateConfigFromProjects(ctxName, clusterName, projectsFile string) error {
+func (o operation) applyRenovateConfigFromProjects(ctxName, clusterName, projectsFile string) error {
 	projects, err := day0.LoadProjectsMinimal(projectsFile)
 	if err != nil {
 		return err
@@ -473,7 +477,7 @@ func applyRenovateConfigFromProjects(ctxName, clusterName, projectsFile string) 
 		KubeContext:  ctxName,
 		KubeCacheDir: DefaultKubeCacheDir,
 	}
-	rendered, err := day0.RenderRenovateConfig(context.Background(), day0Cfg, &day0.ExecRunner{}, projects)
+	rendered, err := day0.RenderRenovateConfig(context.Background(), day0Cfg, day0CommandRunner{o.commands}, projects)
 	if err != nil {
 		return err
 	}
@@ -494,7 +498,7 @@ func applyRenovateConfigFromProjects(ctxName, clusterName, projectsFile string) 
 		}{Name: "renovate-config", Namespace: "mca-system"},
 		Data: map[string]string{"config.json": rendered},
 	})
-	if res := runExec(15*time.Second, nil, strings.NewReader(string(cmObj)),
+	if res := o.captureCommand(15*time.Second, nil, strings.NewReader(string(cmObj)),
 		"kubectl", "--context", ctxName, "--cache-dir", DefaultKubeCacheDir, "apply", "-f", "-"); res.Err != nil {
 		return fmt.Errorf("mise à jour de renovate-config impossible : %w", res.Err)
 	}
@@ -502,13 +506,13 @@ func applyRenovateConfigFromProjects(ctxName, clusterName, projectsFile string) 
 }
 
 // removeProjectInReset retire intégralement un projet de recette dans le cluster (H187, H188, H189).
-func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, stdout, stderr io.Writer) error {
+func (o operation) removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, stdout, stderr io.Writer) error {
 	ctxName := cfg.KubeContext
 	projectsFile := filepath.Join(cfg.PlatformDir, "config", "projects.yaml")
 	repoFull := c.adminUser + "/" + proj
 
 	_, _ = fmt.Fprintf(stdout, "\n==> Retrait du projet %s\n", proj)
-	platformMilestone(stdout, "retrait-projet", fmt.Sprintf("L'ancienne application de démonstration %s est retirée (dépôt, PR, pipelines, analyses, production)", proj))
+	o.platformMilestone(stdout, "retrait-projet", fmt.Sprintf("L'ancienne application de démonstration %s est retirée (dépôt, PR, pipelines, analyses, production)", proj))
 
 	if _, err := c.wpEnregistrementRetirer(repoFull, stdout); err != nil {
 		return err
@@ -530,7 +534,7 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 		return err
 	}
 
-	if valData, ok := readCMData(ctxName, "mca-validated-projects"); ok {
+	if valData, ok := o.readCMData(ctxName, "mca-validated-projects"); ok {
 		var vals []string
 		if json.Unmarshal([]byte(valData["projects"]), &vals) == nil && slices.Contains(vals, proj) {
 			filtered := make([]string, 0, len(vals))
@@ -543,7 +547,7 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 			patch, _ := json.Marshal(struct {
 				Data map[string]string `json:"data"`
 			}{Data: map[string]string{"projects": string(rawVals)}})
-			if res := kubectlExec(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", "mca-validated-projects",
+			if res := o.kubectl(ctxName, 10*time.Second, "-n", "mca-system", "patch", "configmap", "mca-validated-projects",
 				"--type", "merge", "-p", string(patch)); res.Err != nil {
 				return fmt.Errorf("retrait de %s des projets validés impossible : %w", proj, res.Err)
 			}
@@ -556,7 +560,7 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 		return err
 	}
 
-	forgetRaw, forgetErr := controllerForgetProjectWithBody(ctxName, proj, "retrait du projet de recette")
+	forgetRaw, forgetErr := o.controllerForgetProjectWithBody(ctxName, proj, "retrait du projet de recette")
 	var forgetResp struct {
 		Forgotten *struct {
 			Tasks int `json:"tasks"`
@@ -581,24 +585,24 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 
 	if changed {
 		if proj != "demo-mcs-public" {
-			if err := applyRenovateConfigFromProjects(ctxName, cfg.ClusterName, projectsFile); err != nil {
+			if err := o.applyRenovateConfigFromProjects(ctxName, cfg.ClusterName, projectsFile); err != nil {
 				return err
 			}
 		}
 		if proj == "demo-mcs-ui" && !projectsHaveAnyUI(projectsFile) {
-			_ = kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "set", "env", "deployment/mca-controller", "MCA_IMAGE_UI_RUNNER-")
+			_ = o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "set", "env", "deployment/mca-controller", "MCA_IMAGE_UI_RUNNER-")
 		}
-		day0Cfg := buildDay0ConfigForReset(cfg)
-		if err := day0.ApplyLocalContractBestEffort(context.Background(), day0Cfg, &day0.ExecRunner{}, projectsFile, false, stdout, stderr); err != nil {
+		day0Cfg := o.buildDay0ConfigForReset(cfg)
+		if err := day0.ApplyLocalContractBestEffort(context.Background(), day0Cfg, day0CommandRunner{o.commands}, projectsFile, false, stdout, stderr); err != nil {
 			return err
 		}
-		if res := kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "rollout", "restart", "deployment/mca-controller"); res.Err != nil {
+		if res := o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "rollout", "restart", "deployment/mca-controller"); res.Err != nil {
 			return fmt.Errorf("redémarrage du contrôleur impossible : %w", res.Err)
 		}
-		if res := kubectlExec(ctxName, 310*time.Second, "-n", "mca-system", "rollout", "status", "deployment/mca-controller", "--timeout=300s"); res.Err != nil {
+		if res := o.kubectl(ctxName, 310*time.Second, "-n", "mca-system", "rollout", "status", "deployment/mca-controller", "--timeout=300s"); res.Err != nil {
 			return errors.New("le contrôleur ne redevient pas prêt")
 		}
-		if !waitControllerHealthy(ctxName) {
+		if !o.waitControllerHealthy(ctxName) {
 			return errors.New("délai dépassé en attendant : healthz du contrôleur")
 		}
 		if proj == "demo-mcs-public" {
@@ -609,17 +613,17 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 	}
 
 	// Attente de la disparition du namespace <proj>-prod par Argo CD (jamais de delete ns direct, H188).
-	nsLimit := platformSeconds("RECETTE_ATTENTE_NS_SECONDES", 300)
-	if res := kubectlExec(ctxName, 6*time.Second, "get", "ns", proj+"-prod"); res.Err == nil {
+	nsLimit := o.platformSeconds("RECETTE_ATTENTE_NS_SECONDES", 300)
+	if res := o.kubectl(ctxName, 6*time.Second, "get", "ns", proj+"-prod"); res.Err == nil {
 		deadline := time.Now().Add(time.Duration(nsLimit) * time.Second)
-		step := recetteSleepDuration(5)
+		step := o.recetteSleepDuration(5)
 		if step <= 0 {
 			step = 50 * time.Millisecond
 		}
 		gone := false
 		for time.Now().Before(deadline) {
 			time.Sleep(step)
-			if gRes := kubectlExec(ctxName, 6*time.Second, "get", "ns", proj+"-prod"); gRes.Err != nil {
+			if gRes := o.kubectl(ctxName, 6*time.Second, "get", "ns", proj+"-prod"); gRes.Err != nil {
 				gone = true
 				break
 			}
@@ -629,7 +633,7 @@ func removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, st
 		}
 	}
 
-	traces := projectTracesReset(ctxName, projectsFile, c, proj)
+	traces := o.projectTracesReset(ctxName, projectsFile, c, proj)
 	if proj == "demo-mcs-public" && (forgetErr != nil || forgetResp.Forgotten == nil) {
 		traces = append(traces, "oubli du projet par le contrôleur non confirmé")
 	}
@@ -658,7 +662,7 @@ func (c *resetHTTPClient) attendreBrancheMain(name string, attempts int) bool {
 	if attempts <= 0 {
 		attempts = 15
 	}
-	step := recetteSleepDuration(1)
+	step := c.recetteSleepDuration(1)
 	for i := 1; i <= attempts; i++ {
 		if code, _ := c.fjReq("GET", fmt.Sprintf("/repos/%s/%s/branches/main", c.adminUser, name)); code == 200 {
 			return true
@@ -671,11 +675,11 @@ func (c *resetHTTPClient) attendreBrancheMain(name string, attempts int) bool {
 }
 
 // demoAppANeuf recrée demo-app avec le même code de main, un seul commit, sans historique et réenregistré (H190).
-func demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, stdout, stderr io.Writer) error {
+func (o operation) demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, stdout, stderr io.Writer) error {
 	ctxName := cfg.KubeContext
 	repoFull := c.adminUser + "/demo-app"
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à neuf de demo-app (code de main conservé, historique de test effacé)")
-	platformMilestone(stdout, "demo-app-neuf", "demo-app est recréée à neuf (même code, aucun historique)")
+	o.platformMilestone(stdout, "demo-app-neuf", "demo-app est recréée à neuf (même code, aucun historique)")
 
 	tmpDir, err := os.MkdirTemp("", "mca-demo-app-neuf-*")
 	if err != nil {
@@ -685,7 +689,7 @@ func demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePau
 	repoDir := filepath.Join(tmpDir, "repo")
 	remoteURL := fmt.Sprintf("http://%s/%s.git", c.forgejoHost, repoFull)
 	authHeader := c.gitAuthHeader(c.adminUser, c.adminPass)
-	if res := runExec(30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", remoteURL, repoDir); res.Err != nil {
+	if res := o.captureCommand(30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", remoteURL, repoDir); res.Err != nil {
 		return errors.New("copie de demo-app impossible : rien n'a été supprimé")
 	}
 	_ = os.RemoveAll(filepath.Join(repoDir, ".git"))
@@ -713,7 +717,7 @@ func demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePau
 		return err
 	}
 
-	if _, err := controllerForgetProjectWithBody(ctxName, "demo-app", "remise à zéro de la recette"); err == nil {
+	if _, err := o.controllerForgetProjectWithBody(ctxName, "demo-app", "remise à zéro de la recette"); err == nil {
 		_, _ = fmt.Fprintln(stdout, "  ✔ contrôleur : tâches et dettes de demo-app oubliées")
 	} else {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ contrôleur : demo-app non oublié")
@@ -735,7 +739,7 @@ func demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePau
 		return fmt.Errorf("création du dépôt demo-app refusée (HTTP %d)", crCode)
 	}
 
-	if err := gitInitCommitPush(repoDir, c.adminUser, c.adminEmail,
+	if err := o.gitInitCommitPush(repoDir, c.adminUser, c.adminEmail,
 		[]string{"feat: demo-app, état de départ de la recette (code de main conservé, historique de test effacé)"},
 		authHeader, remoteURL); err != nil {
 		return errors.New("poussée de demo-app impossible : relancez mca-platform day0 --add-project demo-app après avoir poussé le code")
@@ -746,28 +750,28 @@ func demoAppANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePau
 		return errors.New("branche main de demo-app toujours invisible dans Forgejo : relancez mca-platform day0 --add-project demo-app")
 	}
 
-	if err := reregisterDemoApp(cfg, stderr); err != nil {
+	if err := o.reregisterDemoApp(cfg, stderr); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(stdout, "  ✔ demo-app réenregistré dans la chaîne (protections, Woodpecker, surveillance Renovate)")
 
 	if pauseGuard.isNested() {
-		_ = kubectlExec(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`)
+		_ = o.kubectl(ctxName, 15*time.Second, "-n", "mca-system", "patch", "cronjob", "renovate", "-p", `{"spec":{"suspend":true}}`)
 	}
 	return nil
 }
 
-func gitInitCommitPush(repoDir, user, email string, messages []string, authHeader, remoteURL string) error {
-	if res := runExec(15*time.Second, nil, nil, "git", "-C", repoDir, "init", "-q", "-b", "main"); res.Err != nil {
+func (o operation) gitInitCommitPush(repoDir, user, email string, messages []string, authHeader, remoteURL string) error {
+	if res := o.captureCommand(15*time.Second, nil, nil, "git", "-C", repoDir, "init", "-q", "-b", "main"); res.Err != nil {
 		return res.Err
 	}
-	if res := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.name", user); res.Err != nil {
+	if res := o.captureCommand(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.name", user); res.Err != nil {
 		return res.Err
 	}
-	if res := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.email", email); res.Err != nil {
+	if res := o.captureCommand(10*time.Second, nil, nil, "git", "-C", repoDir, "config", "user.email", email); res.Err != nil {
 		return res.Err
 	}
-	if res := runExec(15*time.Second, nil, nil, "git", "-C", repoDir, "add", "-A"); res.Err != nil {
+	if res := o.captureCommand(15*time.Second, nil, nil, "git", "-C", repoDir, "add", "-A"); res.Err != nil {
 		return res.Err
 	}
 	commitArgs := []string{"-C", repoDir, "commit", "-q"}
@@ -776,19 +780,19 @@ func gitInitCommitPush(repoDir, user, email string, messages []string, authHeade
 			commitArgs = append(commitArgs, "-m", m)
 		}
 	}
-	if res := runExec(15*time.Second, nil, nil, "git", commitArgs...); res.Err != nil {
+	if res := o.captureCommand(15*time.Second, nil, nil, "git", commitArgs...); res.Err != nil {
 		return res.Err
 	}
-	if res := runExec(30*time.Second, nil, nil, "git", "-C", repoDir, "-c", authHeader, "push", "-q", "-u", remoteURL, "main"); res.Err != nil {
+	if res := o.captureCommand(30*time.Second, nil, nil, "git", "-C", repoDir, "-c", authHeader, "push", "-q", "-u", remoteURL, "main"); res.Err != nil {
 		return res.Err
 	}
 	return nil
 }
 
-func reregisterDemoApp(cfg *FolderConfig, stderr io.Writer) error {
+func (o operation) reregisterDemoApp(cfg *FolderConfig, stderr io.Writer) error {
 	var logBuf strings.Builder
-	if day0Script := strings.TrimSpace(os.Getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
-		rc := runExecStream(15*time.Minute, []string{
+	if day0Script := strings.TrimSpace(o.getenv("MCA_DAY0_SCRIPT")); day0Script != "" {
+		rc := o.stream(15*time.Minute, []string{
 			"CLUSTER_NAME=" + cfg.ClusterName,
 			"KUBE_CONTEXT=" + cfg.KubeContext,
 			"MCA_CONTRAT_LOCAL=1",
@@ -799,12 +803,12 @@ func reregisterDemoApp(cfg *FolderConfig, stderr io.Writer) error {
 		}
 		return nil
 	}
-	envMap := day0.CurrentEnvMap()
+	envMap := o.environment()
 	envMap["CLUSTER_NAME"] = cfg.ClusterName
 	envMap["KUBE_CONTEXT"] = cfg.KubeContext
 	envMap["MCA_CONTRAT_LOCAL"] = "1"
 	envMap["MCA_CONTRACT_BEST_EFFORT"] = "1"
-	rc := day0.RunDay0Context(context.Background(), []string{"--root", cfg.PlatformDir, "--add-project", "demo-app"}, envMap, &day0.ExecRunner{}, nil, &logBuf, &logBuf)
+	rc := day0.RunDay0Context(context.Background(), []string{"--root", cfg.PlatformDir, "--add-project", "demo-app"}, envMap, day0CommandRunner{o.commands}, nil, &logBuf, &logBuf)
 	if rc != 0 {
 		writeTail(&logBuf, stderr, 20)
 		return errors.New("réenregistrement de demo-app en échec (journal ci-dessus)")
@@ -998,7 +1002,7 @@ func activiteTraces(root string, c *resetHTTPClient, t0 int64) []string {
 }
 
 // depotANeuf recrée un dépôt de plateforme à neuf en gardant contenu, visibilité, description et trailer Mca-Commit (H191).
-func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, name string, stdout io.Writer) (wpActive bool, hasArgoRoot bool, err error) {
+func (o operation) depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, name string, stdout io.Writer) (wpActive bool, hasArgoRoot bool, err error) {
 	if err := depotAutorise(cfg.PlatformDir, c.platformValuesRepo, name); err != nil {
 		return false, false, err
 	}
@@ -1025,11 +1029,11 @@ func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePause
 	repoDir := filepath.Join(tmpDir, "repo")
 	remoteURL := fmt.Sprintf("http://%s/%s.git", c.forgejoHost, repoFull)
 	authHeader := c.gitAuthHeader(c.adminUser, c.adminPass)
-	if res := runExec(30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", "--branch", "main", remoteURL, repoDir); res.Err != nil {
+	if res := o.captureCommand(30*time.Second, nil, nil, "git", "-c", authHeader, "clone", "-q", "--branch", "main", remoteURL, repoDir); res.Err != nil {
 		return false, false, fmt.Errorf("copie de %s impossible : rien n'est supprimé", repoFull)
 	}
 	trailer := ""
-	if logRes := runExec(10*time.Second, nil, nil, "git", "-C", repoDir, "log", "-1", "--format=%B"); logRes.Err == nil {
+	if logRes := o.captureCommand(10*time.Second, nil, nil, "git", "-C", repoDir, "log", "-1", "--format=%B"); logRes.Err == nil {
 		for _, line := range strings.Split(logRes.Stdout, "\n") {
 			trimmed := strings.TrimSpace(line)
 			if mcaCommitRe.MatchString(trimmed) {
@@ -1052,7 +1056,7 @@ func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePause
 	sauvePath := sauveFile.Name()
 	_ = sauveFile.Chmod(0o600)
 	_ = sauveFile.Close()
-	if res := runExec(30*time.Second, nil, nil, "tar", "-C", repoDir, "-czf", sauvePath, "."); res.Err != nil {
+	if res := o.captureCommand(30*time.Second, nil, nil, "tar", "-C", repoDir, "-czf", sauvePath, "."); res.Err != nil {
 		_ = os.Remove(sauvePath)
 		return false, false, fmt.Errorf("copie de secours de %s impossible : rien n'est supprimé", repoFull)
 	}
@@ -1065,7 +1069,7 @@ func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePause
 	defer pauseGuard.resume()
 
 	if name == "infra-gitops" {
-		if res := kubectlExec(cfg.KubeContext, 8*time.Second, "-n", "argocd", "get", "application", "mca-root"); res.Err == nil {
+		if res := o.kubectl(cfg.KubeContext, 8*time.Second, "-n", "argocd", "get", "application", "mca-root"); res.Err == nil {
 			hasArgoRoot = true
 		}
 	}
@@ -1102,7 +1106,7 @@ func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePause
 	if trailer != "" {
 		msgs = append(msgs, trailer)
 	}
-	if err := gitInitCommitPush(repoDir, c.adminUser, c.adminEmail, msgs, authHeader, remoteURL); err != nil {
+	if err := o.gitInitCommitPush(repoDir, c.adminUser, c.adminEmail, msgs, authHeader, remoteURL); err != nil {
 		return false, false, fmt.Errorf("poussée de %s impossible : son contenu est dans %s (lisible par vous seul ; à supprimer après usage)", repoFull, sauvePath)
 	}
 	_ = os.Remove(sauvePath)
@@ -1114,9 +1118,9 @@ func depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePause
 }
 
 // depotANeufRemettre rétablit protections, accès, Woodpecker et racine Argo CD (H191).
-func depotANeufRemettre(cfg *FolderConfig, c *resetHTTPClient, name string, wpActive, hasArgoRoot bool, stdout, stderr io.Writer) error {
-	day0Cfg := buildDay0ConfigForReset(cfg)
-	r := &day0.ExecRunner{}
+func (o operation) depotANeufRemettre(cfg *FolderConfig, c *resetHTTPClient, name string, wpActive, hasArgoRoot bool, stdout, stderr io.Writer) error {
+	day0Cfg := o.buildDay0ConfigForReset(cfg)
+	r := day0CommandRunner{o.commands}
 	ctx := context.Background()
 	repoFull := c.adminUser + "/" + name
 
@@ -1129,7 +1133,7 @@ func depotANeufRemettre(cfg *FolderConfig, c *resetHTTPClient, name string, wpAc
 		if err := day0.ProtectAppsGitOpsRepo(ctx, day0Cfg, r); err != nil {
 			return err
 		}
-		if res := kubectlExec(cfg.KubeContext, 8*time.Second, "-n", "argocd", "get", "secret", "repo-apps-gitops"); res.Err == nil {
+		if res := o.kubectl(cfg.KubeContext, 8*time.Second, "-n", "argocd", "get", "secret", "repo-apps-gitops"); res.Err == nil {
 			_, _ = fmt.Fprintln(stdout, "  ✔ secret Argo CD repo-apps-gitops inchangé (même adresse, même compte)")
 		} else {
 			_, _ = fmt.Fprintln(stderr, "  ⚠ secret Argo CD repo-apps-gitops absent : mca-platform day0 --finalize le recrée")
@@ -1146,7 +1150,7 @@ func depotANeufRemettre(cfg *FolderConfig, c *resetHTTPClient, name string, wpAc
 	}
 	if name == "infra-gitops" {
 		if hasArgoRoot {
-			timeout := platformSeconds("RECETTE_GOUVERNANCE_ATTENTE_SECONDES", 900)
+			timeout := o.platformSeconds("RECETTE_GOUVERNANCE_ATTENTE_SECONDES", 900)
 			if err := day0.ApplyRootApplicationAndWaitInfra(ctx, day0Cfg, r, timeout); err != nil {
 				return err
 			}
@@ -1159,7 +1163,7 @@ func depotANeufRemettre(cfg *FolderConfig, c *resetHTTPClient, name string, wpAc
 }
 
 // depotsANeufSiHistorique inspecte et recrée infra-gitops, apps-gitops et PLATFORM_VALUES_REPO si besoin (H191).
-func depotsANeufSiHistorique(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, names []string, stdout, stderr io.Writer) error {
+func (o operation) depotsANeufSiHistorique(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, names []string, stdout, stderr io.Writer) error {
 	t0Future := time.Now().Unix() + 86400
 	act := activiteTraces(cfg.PlatformDir, c, t0Future)
 	for _, n := range names {
@@ -1186,11 +1190,11 @@ func depotsANeufSiHistorique(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *
 			short = append(short, strings.TrimPrefix(tr, prefix))
 		}
 		_, _ = fmt.Fprintf(stdout, "  %s : historique (%s) → recréé à neuf\n", n, strings.Join(short, ", "))
-		wpActive, hasRoot, err := depotANeuf(cfg, c, pauseGuard, n, stdout)
+		wpActive, hasRoot, err := o.depotANeuf(cfg, c, pauseGuard, n, stdout)
 		if err != nil {
 			return err
 		}
-		if err := depotANeufRemettre(cfg, c, n, wpActive, hasRoot, stdout, stderr); err != nil {
+		if err := o.depotANeufRemettre(cfg, c, n, wpActive, hasRoot, stdout, stderr); err != nil {
 			return err
 		}
 	}
@@ -1241,8 +1245,8 @@ func (c *resetHTTPClient) sonarSupprimerAvant(t0 int64, prot map[string]bool, st
 	return nil
 }
 
-func tachesAvant(ctxName, root string, c *resetHTTPClient, t0 int64) []string {
-	raw, err := controllerStateRaw(ctxName)
+func (o operation) tachesAvant(ctxName, root string, c *resetHTTPClient, t0 int64) []string {
+	raw, err := o.controllerStateRaw(ctxName)
 	if err != nil || raw == "" {
 		return []string{"état du contrôleur illisible"}
 	}
@@ -1271,18 +1275,18 @@ func tachesAvant(ctxName, root string, c *resetHTTPClient, t0 int64) []string {
 }
 
 // recetteVerifierVierge cumule toutes les traces d'une campagne précédente avant verdict GO / NO-GO (H193).
-func recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, t0 int64, prot map[string]bool, stdout, stderr io.Writer) error {
+func (o operation) recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, t0 int64, prot map[string]bool, stdout, stderr io.Writer) error {
 	root := cfg.PlatformDir
 	projectsFile := filepath.Join(root, "config", "projects.yaml")
 	recetteDir := filepath.Join(root, "code", "mca", "acceptance")
 	_, _ = fmt.Fprintf(stdout, "\n==> Vérification : aucune trace d'une campagne précédente (avant %s)\n", time.Unix(t0, 0).Format("15:04:05"))
-	platformMilestone(stdout, "verif-vierge", "Vérification finale : aucune trace des campagnes précédentes dans Forgejo, Woodpecker et SonarQube")
+	o.platformMilestone(stdout, "verif-vierge", "Vérification finale : aucune trace des campagnes précédentes dans Forgejo, Woodpecker et SonarQube")
 
 	closed := recetteClosedRepos(root, c.platformValuesRepo)
 	var traces []string
 	for _, n := range closed {
 		if projects.RecetteKnown(recetteDir, n) {
-			for _, tr := range projectTracesReset(cfg.KubeContext, projectsFile, c, n) {
+			for _, tr := range o.projectTracesReset(cfg.KubeContext, projectsFile, c, n) {
 				traces = append(traces, fmt.Sprintf("%s/%s : %s", c.adminUser, n, tr))
 			}
 		} else {
@@ -1297,7 +1301,7 @@ func recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, t0 int64, prot
 	} else {
 		traces = append(traces, "SonarQube non vérifiable (liste des projets impossible)")
 	}
-	traces = append(traces, tachesAvant(cfg.KubeContext, root, c, t0)...)
+	traces = append(traces, o.tachesAvant(cfg.KubeContext, root, c, t0)...)
 
 	if len(traces) > 0 {
 		for _, tr := range traces {
@@ -1313,7 +1317,7 @@ func recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, t0 int64, prot
 
 // preuvesSupprimer supprime de façon paginée tous les paquets `mca-evidence-*` de EVIDENCE_OWNER (H194).
 func (c *resetHTTPClient) preuvesSupprimer(stdout, stderr io.Writer) {
-	owner := strings.TrimSpace(os.Getenv("EVIDENCE_OWNER"))
+	owner := strings.TrimSpace(c.getenv("EVIDENCE_OWNER"))
 	if owner == "" {
 		owner = c.controllerUsr
 	}

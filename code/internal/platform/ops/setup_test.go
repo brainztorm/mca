@@ -2,21 +2,16 @@ package ops
 
 import (
 	"bytes"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestRunSetupLinuxCheckWritesVerdictOnStdout(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("MCA_PLATFORM_DIR", dir)
-	t.Setenv("HOME", dir)
-	t.Setenv("PATH", dir)
-	t.Setenv("KUBECONFIG", filepath.Join(dir, "kubeconfig"))
-	t.Setenv("MCA_STATE_FILE", filepath.Join(dir, "etat.json"))
-
+	t.Parallel()
+	f := newOperationFixture(t)
+	f.tools[f.env["MCA_PLATEFORME_SCRIPT"]] = commandOutput(`{"etat":"aucun-cluster"}`)
 	var out, errBuf bytes.Buffer
-	rc := RunSetup([]string{"--platform", "linux-k3s", "--check"}, strings.NewReader(""), &out, &errBuf)
+	rc := f.runSetup([]string{"--platform", "linux-k3s", "--check"}, strings.NewReader(""), &out, &errBuf)
 	if rc != 1 {
 		t.Fatalf("attendu code 1 (NO-GO) sur répertoire vide, obtenu %d\nstdout=%s\nstderr=%s", rc, out.String(), errBuf.String())
 	}

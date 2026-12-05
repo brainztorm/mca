@@ -33,35 +33,17 @@ Codes : 0 = plateforme vérifiée ou essai à blanc GO, 1 = échec ou NO-GO, 2 =
 `
 }
 
-func runDay0Subcommand(args []string, extraEnv []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if script := strings.TrimSpace(os.Getenv("MCA_DAY0_SCRIPT")); script != "" {
-		return runExecStream(60*time.Minute, extraEnv, stdin, stdout, stderr, script, args...)
+func (s operation) runDay0Subcommand(args []string, extraEnv []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if script := strings.TrimSpace(s.getenv("MCA_DAY0_SCRIPT")); script != "" {
+		return s.stream(60*time.Minute, extraEnv, stdin, stdout, stderr, script, args...)
 	}
-	// Appliquer temporairement extraEnv si demandé (ex. MCA_GUIDE_JETON=1).
-	prev := make(map[string]*string, len(extraEnv))
+	env := s.environment()
 	for _, kv := range extraEnv {
-		k, v, ok := strings.Cut(kv, "=")
-		if !ok {
-			continue
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
 		}
-		if cur, existed := os.LookupEnv(k); existed {
-			c := cur
-			prev[k] = &c
-		} else {
-			prev[k] = nil
-		}
-		_ = os.Setenv(k, v)
 	}
-	defer func() {
-		for k, old := range prev {
-			if old == nil {
-				_ = os.Unsetenv(k)
-			} else {
-				_ = os.Setenv(k, *old)
-			}
-		}
-	}()
-	return RunDay0(args, stdin, stdout, stderr)
+	return s.runDay0(args, env, stdin, stdout, stderr)
 }
 
 func nomEtatGarde(etat string) string {
@@ -73,6 +55,10 @@ func nomEtatGarde(etat string) string {
 
 // RunSetup porte `mca-platform setup` avec support multi-pilotes `mac-kiac` et `linux-k3s` (C-110, C-143).
 func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return (operation{}).runSetup(args, stdin, stdout, stderr)
+}
+
+func (s operation) runSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	platform, rest, err := parsePlatformFlag(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
@@ -99,7 +85,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		platform = drivers.DefaultPlatform()
 	}
 
-	cfg, err := LoadPlatformFolder(ProjectRoot())
+	cfg, err := s.loadFolder(s.projectRoot())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
@@ -108,7 +94,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if checkOnly {
 		guardMode = "read"
 	}
-	if _, rc := OwnerCheck(cfg, guardMode, stderr); rc != 0 {
+	if _, rc := s.ownerCheck(cfg, guardMode, stderr); rc != 0 {
 		return rc
 	}
 
@@ -122,9 +108,9 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var downloads setupDownloads
 	var downloadErr error
 	if drv.Name() == drivers.PlatformMacKiac {
-		downloads, downloadErr = inspectSetupDownloads(cfg)
+		downloads, downloadErr = s.inspectSetupDownloads(cfg)
 	}
-	blockers, todo, existingState, preservedState := evaluateSetupState(drv, cfg, stdout, downloads, downloadErr)
+	blockers, todo, existingState, preservedState := s.evaluateSetupState(drv, cfg, stdout, downloads, downloadErr)
 
 	if checkOnly {
 		_, _ = fmt.Fprintln(stdout)
@@ -136,7 +122,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	if os.Getenv("CONFIRM_SETUP") != "1" && len(blockers) == 1 && strings.HasPrefix(blockers[0], missingSetupKey) && promptSetupKey(cfg, stdin, stdout) {
+	if s.getenv("CONFIRM_SETUP") != "1" && len(blockers) == 1 && strings.HasPrefix(blockers[0], missingSetupKey) && s.promptSetupKey(cfg, stdin, stdout) {
 		blockers = nil
 	}
 	if len(blockers) > 0 {
@@ -145,7 +131,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	// Confirmation unique (CONFIRM_SETUP=1 sans terminal).
-	if os.Getenv("CONFIRM_SETUP") != "1" {
+	if s.getenv("CONFIRM_SETUP") != "1" {
 		if existingState != "" && existingState != "aucun-cluster" {
 			_, _ = fmt.Fprintf(stdout, "Une plateforme existe déjà (état : %s) : l'installation la reprend sans rien supprimer.\n", existingState)
 		}
@@ -160,24 +146,24 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	reportPath := strings.TrimSpace(os.Getenv("MCA_SETUP_RAPPORT"))
+	reportPath := strings.TrimSpace(s.getenv("MCA_SETUP_RAPPORT"))
 	if reportPath == "" {
 		reportPath = filepath.Join(cfg.PlatformDir, ".local", "state", "setup-report.txt")
 	}
 	writeReport := func(verdict string) {
-		timer.report(cfg.PlatformDir, drv.Name(), reportPath, verdict, stdout, stderr)
+		timer.report(s, cfg.PlatformDir, drv.Name(), reportPath, verdict, stdout, stderr)
 	}
 
 	if drv.Name() == drivers.PlatformMacKiac {
 		timer.begin(1)
 		_, _ = fmt.Fprintln(stdout, "\n=== 1/13 — Homebrew ===")
-		if brewExecutable() == "" {
-			if err := installSetupBrew(stdin, stdout, stderr); err != nil {
+		if s.brewPath() == "" {
+			if err := s.installSetupBrew(stdin, stdout, stderr); err != nil {
 				writeReport("ROUGE : " + err.Error())
 				return 1
 			}
 		}
-		restore, err := enableSetupBrew(cfg.PlatformDir)
+		restore, err := s.enableSetupBrew(cfg.PlatformDir)
 		defer restore()
 		if err != nil {
 			writeReport("ROUGE : " + err.Error())
@@ -185,38 +171,38 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		timer.begin(2)
 		_, _ = fmt.Fprintln(stdout, "\n=== 2/13 — Outils (config/Brewfile) ===")
-		if err := installSetupTools(cfg.PlatformDir, stdin, stdout, stderr); err != nil {
+		if err := s.installSetupTools(cfg.PlatformDir, stdin, stdout, stderr); err != nil {
 			writeReport("ROUGE : " + err.Error())
 			return 1
 		}
 		timer.begin(3)
 		_, _ = fmt.Fprintln(stdout, "\n=== 3/13 — Moteur container ===")
-		if err := prepareSetupEngine(stdin, stdout, stderr); err != nil {
+		if err := s.prepareSetupEngine(stdin, stdout, stderr); err != nil {
 			writeReport("ROUGE : " + err.Error())
 			return 1
 		}
 		timer.begin(4)
 		_, _ = fmt.Fprintln(stdout, "\n=== 4/13 — Console ===")
-		if !setupConsoleReady() {
-			_ = runExecStream(3*time.Minute, nil, stdin, stdout, stderr, setupConsolePath(), "--verify")
+		if !s.setupConsoleReady() {
+			_ = s.stream(3*time.Minute, nil, stdin, stdout, stderr, s.setupConsolePath(), "--verify")
 			writeReport("ROUGE : console indisponible (reconstruire avec go -C code run ./cmd/mca-build puis vérifier avec mca-console --verify)")
 			return 1
 		}
 		timer.begin(5)
 		_, _ = fmt.Fprintln(stdout, "\n=== 5/13 — Téléchargements ===")
-		if err := downloads.fetch(stdout, stderr); err != nil {
+		if err := downloads.fetch(s, stdout, stderr); err != nil {
 			writeReport("ROUGE : " + err.Error())
 			return 1
 		}
 		timer.begin(6)
 		_, _ = fmt.Fprintln(stdout, "\n=== 6/13 — oMLX et son modèle ===")
-		if err := setupOMLX(cfg, downloads.dir, stdout); err != nil {
+		if err := s.setupOMLX(cfg, downloads.dir, stdout); err != nil {
 			writeReport("ROUGE : " + err.Error())
 			return 1
 		}
 		timer.begin(7)
 		_, _ = fmt.Fprintln(stdout, "\n=== 7/13 — Adresse du Mac vue des machines virtuelles ===")
-		if address, err := setupGateway(cfg.PlatformDir); err != nil {
+		if address, err := s.setupGateway(cfg.PlatformDir); err != nil {
 			writeReport("ROUGE : " + err.Error())
 			return 1
 		} else if address == "" {
@@ -230,13 +216,13 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// Étape 8/13 — Cache d'images
 	timer.begin(8)
 	_, _ = fmt.Fprintln(stdout, "\n=== 8/13 — Cache d'images ===")
-	if script1 := strings.TrimSpace(os.Getenv("MCA_SCRIPT1")); script1 != "" {
-		if rc := runExecStream(60*time.Minute, nil, stdin, stdout, stderr, script1); rc != 0 {
+	if script1 := strings.TrimSpace(s.getenv("MCA_SCRIPT1")); script1 != "" {
+		if rc := s.stream(60*time.Minute, nil, stdin, stdout, stderr, script1); rc != 0 {
 			writeReport("ROUGE : préparation du cache d'images en échec")
 			return 1
 		}
 	} else {
-		if rc := RunOfflineImages([]string{"--platform", drv.Name()}, stdin, stdout, stderr); rc != 0 {
+		if rc := s.offlineImages([]string{"--platform", drv.Name()}, stdin, stdout, stderr); rc != 0 {
 			writeReport("ROUGE : préparation du cache d'images en échec")
 			return 1
 		}
@@ -246,7 +232,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// Étape 9/13 — Plateforme, phase 1 (Day-0)
 	timer.begin(9)
 	_, _ = fmt.Fprintln(stdout, "\n=== 9/13 — Plateforme, phase 1 ===")
-	if rc := runDay0Subcommand(nil, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc != 0 {
+	if rc := s.runDay0Subcommand(nil, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc != 0 {
 		writeReport("ROUGE : Day-0 phase 1 en échec")
 		return 1
 	}
@@ -259,7 +245,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if fileNonEmpty(tokenFile) {
 		_, _ = fmt.Fprintln(stdout, "  ✔ déjà fait (donné pendant le Day-0)")
 	} else {
-		if rc := runDay0Subcommand([]string{"--finalize"}, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc != 0 {
+		if rc := s.runDay0Subcommand([]string{"--finalize"}, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc != 0 {
 			writeReport("ROUGE : --finalize a échoué")
 			return 1
 		}
@@ -273,15 +259,15 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	timer.begin(11)
 	_, _ = fmt.Fprintln(stdout, "\n=== 11/13 — Plateforme, phase 2 ===")
-	if rc := runDay0Subcommand([]string{"--finalize-check"}, nil, nil, io.Discard, io.Discard); rc == 0 {
+	if rc := s.runDay0Subcommand([]string{"--finalize-check"}, nil, nil, io.Discard, io.Discard); rc == 0 {
 		_, _ = fmt.Fprintln(stdout, "  ✔ déjà faite (contrôlée : jeton accepté, secret de SonarQube défini)")
 	} else {
 		_, _ = fmt.Fprintln(stdout, "  phase 2 non faite : --finalize est relancé")
-		if rc2 := runDay0Subcommand([]string{"--finalize"}, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc2 != 0 {
+		if rc2 := s.runDay0Subcommand([]string{"--finalize"}, []string{"MCA_GUIDE_JETON=1"}, stdin, stdout, stderr); rc2 != 0 {
 			writeReport("ROUGE : --finalize a échoué")
 			return 1
 		}
-		if rc3 := runDay0Subcommand([]string{"--finalize-check"}, nil, nil, io.Discard, io.Discard); rc3 != 0 {
+		if rc3 := s.runDay0Subcommand([]string{"--finalize-check"}, nil, nil, io.Discard, io.Discard); rc3 != 0 {
 			writeReport("ROUGE : phase 2 toujours non faite après --finalize")
 			return 1
 		}
@@ -291,7 +277,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// Étape 12/13 — Verdict (--verify) : code 0 OK ; code 3 oMLX/LLM indisponible accepté avec avertissement ; autre code = échec avant Pause !
 	timer.begin(12)
 	_, _ = fmt.Fprintln(stdout, "\n=== 12/13 — Verdict ===")
-	verifyRC := runDay0Subcommand([]string{"--verify"}, nil, stdin, stdout, stderr)
+	verifyRC := s.runDay0Subcommand([]string{"--verify"}, nil, stdin, stdout, stderr)
 	if verifyRC == llmpreflight.ExitUnavailable {
 		_, _ = fmt.Fprintln(stderr, "  ⚠ les tests passent sauf oMLX (non joué : il n'est pas disponible) ; relancez mca-platform day0 --verify quand il l'est")
 	} else if verifyRC != 0 {
@@ -317,17 +303,17 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "test":
 		_, _ = fmt.Fprintln(stdout, "  ✔ laissée en test : le test n'est pas interrompu")
 	default:
-		curState := queryPlatformStateForSetup(drv, cfg)
+		curState := s.queryPlatformStateForSetup(drv, cfg)
 		if curState == "pause" {
 			_, _ = fmt.Fprintln(stdout, "  ✔ déjà fait")
 		} else {
 			var pRC int
-			if platScript := strings.TrimSpace(os.Getenv("MCA_PLATEFORME_SCRIPT")); platScript != "" {
-				pRC = runExecStream(5*time.Minute, nil, stdin, stdout, stderr, platScript, "pause")
+			if platScript := strings.TrimSpace(s.getenv("MCA_PLATEFORME_SCRIPT")); platScript != "" {
+				pRC = s.stream(5*time.Minute, nil, stdin, stdout, stderr, platScript, "pause")
 			} else {
-				pRC = RunPlatform([]string{"--platform", drv.Name(), "pause"}, stdin, stdout, stderr)
+				pRC = s.platform([]string{"--platform", drv.Name(), "pause"}, stdin, stdout, stderr)
 			}
-			afterState := queryPlatformStateForSetup(drv, cfg)
+			afterState := s.queryPlatformStateForSetup(drv, cfg)
 			if pRC != 0 || afterState != "pause" {
 				_, _ = fmt.Fprintf(stderr, "  ⚠ la plateforme est installée mais la Pause a échoué (état relu : %s) : relancez mca-platform platform pause\n", afterState)
 				pauseOK = false
@@ -341,7 +327,7 @@ func RunSetup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		writeReport("ROUGE : plateforme installée et vérifiée, mais la Pause a échoué")
 		return 1
 	}
-	finalState := queryPlatformStateForSetup(drv, cfg)
+	finalState := s.queryPlatformStateForSetup(drv, cfg)
 	if finalState == "" {
 		finalState = "inconnu"
 	}
@@ -379,21 +365,21 @@ type omlxSettingsDoc struct {
 	} `json:"model"`
 }
 
-func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
+func (s operation) checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 	var blockers []string
-	omlxURL := EnvValue(cfg.PlatformDir, "OMLX_BASE_URL", "http://192.168.64.1:8000/v1")
+	omlxURL := s.envValue(cfg.PlatformDir, "OMLX_BASE_URL", "http://192.168.64.1:8000/v1")
 	omlxPort := 8000
 	if u, err := url.Parse(omlxURL); err == nil && u.Port() != "" {
 		if p, err := strconv.Atoi(u.Port()); err == nil && p > 0 {
 			omlxPort = p
 		}
 	}
-	omlxBase := strings.TrimSpace(EnvValue(cfg.PlatformDir, "OMLX_BASE_PATH", filepath.Join(os.Getenv("HOME"), ".omlx")))
-	keyFile := strings.TrimSpace(EnvValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(os.Getenv("HOME"), ".omlx", "api_key")))
+	omlxBase := strings.TrimSpace(s.envValue(cfg.PlatformDir, "OMLX_BASE_PATH", filepath.Join(s.getenv("HOME"), ".omlx")))
+	keyFile := strings.TrimSpace(s.envValue(cfg.PlatformDir, "OMLX_API_KEY_FILE", filepath.Join(s.getenv("HOME"), ".omlx", "api_key")))
 	if cfg.KeyFile != "" {
 		keyFile = cfg.KeyFile
 	}
-	appsDir := strings.TrimSpace(EnvValue(cfg.PlatformDir, "MCA_APPLICATIONS_DIR", "/Applications"))
+	appsDir := strings.TrimSpace(s.envValue(cfg.PlatformDir, "MCA_APPLICATIONS_DIR", "/Applications"))
 	appExists := false
 	if st, err := os.Stat(filepath.Join(appsDir, "oMLX.app")); err == nil && st.IsDir() {
 		appExists = true
@@ -402,7 +388,7 @@ func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 	// Probe oMLX HTTP via curl (compatible avec la doublure réseau).
 	omlxResponds := false
 	probeURL := fmt.Sprintf("http://127.0.0.1:%d/v1/models", omlxPort)
-	res := runExec(6*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}", probeURL)
+	res := s.captureCommand(6*time.Second, nil, nil, "curl", "-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}", probeURL)
 	code := strings.TrimSpace(res.Stdout)
 	if code == "200" || code == "401" {
 		omlxResponds = true
@@ -416,7 +402,7 @@ func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 	raw, readErr := os.ReadFile(settingsPath)
 	var doc omlxSettingsDoc
 	hasSettings := readErr == nil && json.Unmarshal(raw, &doc) == nil
-	unprotected := omlxResponds && setupUnknownKeyStatus(probeURL) == "200"
+	unprotected := omlxResponds && s.setupUnknownKeyStatus(probeURL) == "200"
 	if unprotected || hasSettings && doc.Auth.APIKey == "" && !fileNonEmpty(keyFile) {
 		msg := fmt.Sprintf("%s : créez une clé pour MCA dans http://127.0.0.1:%d/admin et relancez setup au terminal pour la saisie masquée (%s)", missingSetupKey, omlxPort, keyFile)
 		if unprotected {
@@ -440,13 +426,13 @@ func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 			modelDir = strings.TrimSpace(doc.Model.ModelDir)
 		}
 		if modelDir == "~" {
-			modelDir = os.Getenv("HOME")
+			modelDir = s.getenv("HOME")
 		} else if strings.HasPrefix(modelDir, "~/") {
-			modelDir = filepath.Join(os.Getenv("HOME"), strings.TrimPrefix(modelDir, "~/"))
+			modelDir = filepath.Join(s.getenv("HOME"), strings.TrimPrefix(modelDir, "~/"))
 		}
 		needsModel := false
 		if omlxResponds {
-			needsModel = !setupServesModel(cfg, fmt.Sprintf("http://127.0.0.1:%d", omlxPort))
+			needsModel = !s.setupServesModel(cfg, fmt.Sprintf("http://127.0.0.1:%d", omlxPort))
 		} else {
 			needsModel = !fileNonEmpty(filepath.Join(modelDir, setupModel, "config.json"))
 		}
@@ -459,7 +445,7 @@ func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 				blockers = append(blockers, msg)
 			} else if err == nil && st.IsDir() {
 				const modelFreeMinGB = 7
-				if gb := setupFreeGB(modelDir); gb < modelFreeMinGB {
+				if gb := s.setupFreeGB(modelDir); gb < modelFreeMinGB {
 					msg := fmt.Sprintf("%d Go libres dans le dossier de modèles d'oMLX (%s), %d exigés : libérez de la place", gb, modelDir, modelFreeMinGB)
 					_, _ = fmt.Fprintf(stdout, "  ✖ bloquant : %s\n", msg)
 					blockers = append(blockers, msg)
@@ -470,17 +456,17 @@ func checkOMLXBlockers(cfg *FolderConfig, stdout io.Writer) []string {
 	return blockers
 }
 
-func evaluateSetupState(drv drivers.Driver, cfg *FolderConfig, stdout io.Writer, downloads setupDownloads, downloadErr error) (blockers []string, todo int, existingState, preservedState string) {
+func (s operation) evaluateSetupState(drv drivers.Driver, cfg *FolderConfig, stdout io.Writer, downloads setupDownloads, downloadErr error) (blockers []string, todo int, existingState, preservedState string) {
 	_, _ = fmt.Fprintf(stdout, "Installation de MCA (%s) : contrôle des prérequis.\n", drv.Name())
 	_, _ = fmt.Fprintln(stdout, "\n=== Prérequis hôte ===")
 
-	existingState, lastState := queryPlatformStateWithLast(drv, cfg)
+	existingState, lastState := s.queryPlatformStateWithLast(drv, cfg)
 	if drv.Name() == drivers.PlatformMacKiac {
-		blockers = append(blockers, setupMacBlockers(cfg, existingState != "" && existingState != "aucun-cluster", stdout)...)
+		blockers = append(blockers, s.setupMacBlockers(cfg, existingState != "" && existingState != "aucun-cluster", stdout)...)
 
-		blockers = append(blockers, checkOMLXBlockers(cfg, stdout)...)
+		blockers = append(blockers, s.checkOMLXBlockers(cfg, stdout)...)
 		table := setupTable{out: stdout}
-		table.mac(cfg, existingState != "" && existingState != "aucun-cluster", downloads, downloadErr)
+		table.mac(s, cfg, existingState != "" && existingState != "aucun-cluster", downloads, downloadErr)
 		todo += table.todo
 		blockers = append(blockers, table.blockers...)
 
@@ -499,7 +485,7 @@ func evaluateSetupState(drv drivers.Driver, cfg *FolderConfig, stdout io.Writer,
 		} else {
 			_, _ = fmt.Fprintln(stdout, "  ✔ prêt : config/projects.yaml")
 		}
-		if llmURL := strings.TrimSpace(EnvValue(cfg.PlatformDir, "LLM_BASE_URL", "")); llmURL != "" {
+		if llmURL := strings.TrimSpace(s.envValue(cfg.PlatformDir, "LLM_BASE_URL", "")); llmURL != "" {
 			_, _ = fmt.Fprintf(stdout, "  ✔ configuré : API OpenAI externe (%s)\n", llmURL)
 		}
 	}
@@ -527,14 +513,14 @@ func evaluateSetupState(drv drivers.Driver, cfg *FolderConfig, stdout io.Writer,
 	return blockers, todo, existingState, preservedState
 }
 
-func queryPlatformStateForSetup(drv drivers.Driver, cfg *FolderConfig) string {
-	e, _ := queryPlatformStateWithLast(drv, cfg)
+func (s operation) queryPlatformStateForSetup(drv drivers.Driver, cfg *FolderConfig) string {
+	e, _ := s.queryPlatformStateWithLast(drv, cfg)
 	return e
 }
 
-func queryPlatformStateWithLast(drv drivers.Driver, cfg *FolderConfig) (etat, dernier string) {
-	if platScript := strings.TrimSpace(os.Getenv("MCA_PLATEFORME_SCRIPT")); platScript != "" {
-		res := runExec(15*time.Second, nil, nil, platScript, "status", "--json")
+func (s operation) queryPlatformStateWithLast(drv drivers.Driver, cfg *FolderConfig) (etat, dernier string) {
+	if platScript := strings.TrimSpace(s.getenv("MCA_PLATEFORME_SCRIPT")); platScript != "" {
+		res := s.captureCommand(15*time.Second, nil, nil, platScript, "status", "--json")
 		if res.Err == nil {
 			var obj struct {
 				Etat        string `json:"etat"`

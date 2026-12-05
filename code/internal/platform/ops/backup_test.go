@@ -20,15 +20,17 @@ func writeTestVersionsLock(t *testing.T, root, content string) {
 }
 
 func TestResolveRestoreHelperImage(t *testing.T) {
+	t.Parallel()
 	t.Run("env_override_takes_priority_and_qualifies_short_local", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, strings.Join([]string{
 			"LOCALIMAGE\trestore-go\tlocal/mca-restore-go:src-1111",
 			"LOCALIMAGE\trestore\tlocal/mca-restore-go:src-2222",
 		}, "\n")+"\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "  local/custom-restore:dev  ")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": "  local/custom-restore:dev  "}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/custom-restore:dev"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -36,10 +38,11 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("env_override_keeps_explicit_registry", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
-		t.Setenv("RESTORE_HELPER_IMAGE", "  ghcr.io/example/mca-restore-go:v1  ")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": "  ghcr.io/example/mca-restore-go:v1  "}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "ghcr.io/example/mca-restore-go:v1"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -47,14 +50,15 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("lock_restore_go", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, strings.Join([]string{
 			"LOCALIMAGE\tcontroller\tlocal/mca-controller-go:src-0000",
 			"LOCALIMAGE\trestore-go\tdocker.io/local/mca-restore-go:src-7777888877778888",
 		}, "\n")+"\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/mca-restore-go:src-7777888877778888"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -62,11 +66,12 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("lock_restore_fallback", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, "LOCALIMAGE\trestore\tlocal/mca-restore-go:src-legacy\r\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/mca-restore-go:src-legacy"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -74,14 +79,15 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("lock_restore_go_priority_over_restore", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, strings.Join([]string{
 			"LOCALIMAGE\trestore\tlocal/mca-restore-go:src-old",
 			"LOCALIMAGE\trestore-go\tlocal/mca-restore-go:src-new",
 		}, "\n")+"\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/mca-restore-go:src-new"
 		if got != want {
 			t.Fatalf("attendu %q (priorité restore-go sur restore), obtenu %q", want, got)
@@ -89,14 +95,15 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("lock_empty_restore_go_falls_back_to_restore", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, strings.Join([]string{
 			"LOCALIMAGE\trestore-go\t   ",
 			"LOCALIMAGE\trestore\tlocal/mca-restore-go:src-fallback",
 		}, "\n")+"\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/mca-restore-go:src-fallback"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -104,10 +111,11 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("default_fallback_without_lock", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/" + DefaultRestoreImage
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -118,11 +126,12 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("default_fallback_with_unrelated_lock", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, "LOCALIMAGE\tcontroller\tlocal/mca-controller-go:src-1234\n")
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/" + DefaultRestoreImage
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -130,6 +139,7 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 	})
 
 	t.Run("local_go_ref_fallback_on_python_lock", func(t *testing.T) {
+		t.Parallel()
 		root := t.TempDir()
 		writeTestVersionsLock(t, root, "LOCALIMAGE\tcontroller\tdocker.io/local/mca-controller:src-py1234\n")
 		refDir := filepath.Join(root, ".local", "bin", "mca-go")
@@ -139,9 +149,9 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(refDir, "restore-image.ref"), []byte("local/mca-restore-go:src-9585\n"), 0o644); err != nil {
 			t.Fatalf("write ref: %v", err)
 		}
-		t.Setenv("RESTORE_HELPER_IMAGE", "")
+		o := operation{env: map[string]string{"RESTORE_HELPER_IMAGE": ""}}
 
-		got := resolveRestoreHelperImage(root)
+		got := o.resolveRestoreHelperImage(root)
 		want := "docker.io/local/mca-restore-go:src-9585"
 		if got != want {
 			t.Fatalf("attendu %q, obtenu %q", want, got)
@@ -150,6 +160,7 @@ func TestResolveRestoreHelperImage(t *testing.T) {
 }
 
 func TestHasRestoreImageExactContainerdMatch(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		names []string
@@ -213,6 +224,7 @@ func TestHasRestoreImageExactContainerdMatch(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			if got := hasRestoreImage(tc.names, tc.image); got != tc.want {
 				t.Fatalf("hasRestoreImage(%v, %q) = %v, attendu %v", tc.names, tc.image, got, tc.want)
 			}
@@ -221,6 +233,7 @@ func TestHasRestoreImageExactContainerdMatch(t *testing.T) {
 }
 
 func TestRestorePodBinaryPathMatchesDockerfile(t *testing.T) {
+	t.Parallel()
 	if restorePodBinaryPath != "/usr/local/bin/mca-restore" {
 		t.Fatalf("restorePodBinaryPath inattendu : %q", restorePodBinaryPath)
 	}

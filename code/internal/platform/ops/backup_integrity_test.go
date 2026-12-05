@@ -10,6 +10,7 @@ import (
 )
 
 func TestDumpRejectsCorruptRepositoryEntry(t *testing.T) {
+	t.Parallel()
 	var archive bytes.Buffer
 	writer := zip.NewWriter(&archive)
 	for _, name := range []string{"forgejo-db.sql", "repos/team/service.git/HEAD"} {

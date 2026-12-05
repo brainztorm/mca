@@ -2,6 +2,7 @@ package ops
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,16 +10,20 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
 func TestSetupInstallsOrResumesOMLXAndVerifiesLocalModel(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"new", "existing", "bad-preflight", "port-in-use"} {
 		t.Run(mode, func(t *testing.T) {
-			root := setupMacFixture(t)
-			t.Setenv("TMPDIR", root)
+			t.Parallel()
+			f := setupMacFixture(t)
+			root := f.root
+			f.env["TMPDIR"] = root
 			setupFile := func(rel, data string) {
 				t.Helper()
 				p := filepath.Join(root, rel)
@@ -33,32 +38,53 @@ func TestSetupInstallsOrResumesOMLXAndVerifiesLocalModel(t *testing.T) {
 				t.Fatal(err)
 			}
 			base := "omlx-fixture"
-			t.Setenv("OMLX_BASE_PATH", filepath.Join(root, base))
-			t.Setenv("OMLX_API_KEY_FILE", filepath.Join(root, base, "mca.key"))
+			f.env["OMLX_BASE_PATH"] = filepath.Join(root, base)
+			f.env["OMLX_API_KEY_FILE"] = filepath.Join(root, base, "mca.key")
 			app := "applications/oMLX.app"
-			t.Setenv("MCA_APPLICATIONS_DIR", filepath.Join(root, "applications"))
+			f.env["MCA_APPLICATIONS_DIR"] = filepath.Join(root, "applications")
 			downloads := "incoming"
-			t.Setenv("MCA_DOWNLOADS_DIR", filepath.Join(root, downloads))
+			f.env["MCA_DOWNLOADS_DIR"] = filepath.Join(root, downloads)
 			model := "mlx-community/Qwen3.5-9B-MLX-4bit"
 			setupFile(downloads+"/omlx/oMLX-0.7.2-macos26-27.dmg", "dummy")
 			setupFile(downloads+"/models/"+model+"/config.json", "model-data")
-			t.Setenv("CONFIRM_SETUP", "1")
-			t.Setenv("MCA_SETUP_ATTENTE_OMLX", "1")
-			t.Setenv("MCA_SETUP_PAUSE_RECHARGE", "0")
-			t.Setenv("MCA_SCRIPT1", filepath.Join(root, "later"))
-			teardownTool(t, root, "later", ": > \"$HOME/cache-ran\";exit 1")
-			teardownTool(t, root, "cp", `exec /bin/cp "$@"`)
-			teardownTool(t, root, "lsof", `[ "$SERVICE" != port-in-use ] || echo busy`)
-			t.Setenv("SERVICE", mode)
-			cli := `echo "$1" >> "$HOME/omlx-commands"
-: > "$HOME/server-started"`
-			setupFile("media/oMLX.app/Contents/Info.plist", "fixture")
-			if err := os.MkdirAll(filepath.Join(root, "media/oMLX.app/Contents/MacOS"), 0700); err != nil {
-				t.Fatal(err)
+			f.env["CONFIRM_SETUP"] = "1"
+			f.env["MCA_SETUP_ATTENTE_OMLX"] = "1"
+			f.env["MCA_SETUP_PAUSE_RECHARGE"] = "0"
+			f.env["MCA_SCRIPT1"] = filepath.Join(root, "later")
+			f.tools[f.env["MCA_SCRIPT1"]] = func(Command) error {
+				setupFile("cache-ran", "")
+				return commandFailure(1)
 			}
-			teardownTool(t, filepath.Join(root, "media/oMLX.app/Contents/MacOS"), "omlx-cli", cli)
-			teardownTool(t, root, "hdiutil", `if [ "$1" = attach ];then while [ "$1" != -mountpoint ]; do shift;done; /bin/cp -R "$HOME/media/oMLX.app" "$2/"; fi`)
-			teardownTool(t, root, "plutil", "echo 0.7.2")
+			f.tools["cp"] = func(call Command) error {
+				call.Name = "/bin/cp"
+				return (execRunner{}).Run(context.Background(), call)
+			}
+			f.tools["lsof"] = func(call Command) error {
+				if mode == "port-in-use" {
+					return commandOutput("busy")(call)
+				}
+				return nil
+			}
+			cli := func(call Command) error {
+				setupFile("omlx-commands", call.Args[0]+"\n")
+				setupFile("server-started", "")
+				return nil
+			}
+			setupFile("media/oMLX.app/Contents/Info.plist", "fixture")
+			setupFile("media/oMLX.app/Contents/MacOS/omlx-cli", "fixture")
+			f.tools["hdiutil"] = func(call Command) error {
+				if len(call.Args) == 0 || call.Args[0] != "attach" {
+					return nil
+				}
+				mount := slices.Index(call.Args, "-mountpoint")
+				if mount < 0 || mount+1 == len(call.Args) {
+					t.Fatalf("point de montage absent : %q", call.Args)
+				}
+				return (execRunner{}).Run(context.Background(), Command{
+					Name: "/bin/cp", Args: []string{"-R", filepath.Join(root, "media/oMLX.app"), call.Args[mount+1] + "/"},
+				})
+			}
+			f.tools["plutil"] = commandOutput("0.7.2")
 			// The fake service validates the disposable MCA credential, including for its model reload route.
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if _, err := os.Stat(filepath.Join(root, "server-started")); err != nil {
@@ -92,8 +118,20 @@ func TestSetupInstallsOrResumesOMLXAndVerifiesLocalModel(t *testing.T) {
 			defer srv.Close()
 			endpoint, _ := url.Parse(srv.URL)
 			port, _ := strconv.Atoi(endpoint.Port())
-			t.Setenv("OMLX_BASE_URL", "http://192.168.64.1:"+endpoint.Port()+"/v1")
-			teardownTool(t, root, "curl", `case "$*" in *https://*) exit 0;; *) exec /usr/bin/curl "$@";; esac`)
+			f.env["OMLX_BASE_URL"] = "http://192.168.64.1:" + endpoint.Port() + "/v1"
+			f.tools["curl"] = func(call Command) error {
+				if strings.Contains(strings.Join(call.Args, " "), "https://") {
+					return nil
+				}
+				call.Name = "/usr/bin/curl"
+				return (execRunner{}).Run(context.Background(), call)
+			}
+			finalCLI, err := filepath.EvalSymlinks(filepath.Dir(root))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.tools[filepath.Join(finalCLI, filepath.Base(root), app, "Contents/MacOS/omlx-cli")] = cli
+			f.tools[filepath.Join(root, app, "Contents/MacOS/omlx-cli")] = cli
 			if mode == "existing" {
 				setupFile("server-started", "yes")
 				setupFile(base+"/mca.key", "fixture-key")
@@ -102,10 +140,10 @@ func TestSetupInstallsOrResumesOMLXAndVerifiesLocalModel(t *testing.T) {
 				if err := os.MkdirAll(filepath.Join(root, app, "Contents/MacOS"), 0700); err != nil {
 					t.Fatal(err)
 				}
-				teardownTool(t, filepath.Join(root, app, "Contents/MacOS"), "omlx-cli", cli)
+				setupFile(app+"/Contents/MacOS/omlx-cli", "fixture")
 			}
 			var out bytes.Buffer
-			RunSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
+			f.runSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out)
 			_, cacheErr := os.Stat(filepath.Join(root, "cache-ran"))
 			_, markErr := os.Stat(filepath.Join(root, ".local/state/omlx-preflight-ok"))
 			raw, _ := os.ReadFile(filepath.Join(root, base, "settings.json"))

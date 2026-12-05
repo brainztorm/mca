@@ -2,6 +2,7 @@ package ops
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -32,7 +33,7 @@ func productionVersion(manifest string) string {
 }
 
 // restoreProductionPreview compare les deux arbres Git avant la confirmation.
-func restoreProductionPreview(path, repo, ctxName, ns, pod, reposRoot string, stdout io.Writer) ([]string, error) {
+func (c commands) restoreProductionPreview(path, repo, ctxName, ns, pod, reposRoot string, stdout io.Writer) ([]string, error) {
 	archive, err := zip.OpenReader(path)
 	if err != nil {
 		return nil, err
@@ -89,11 +90,11 @@ func restoreProductionPreview(path, repo, ctxName, ns, pod, reposRoot string, st
 		}
 	}
 	oldGit := func(args ...string) string {
-		return runExec(time.Minute, nil, nil, "git", append([]string{"--git-dir=" + work}, args...)...).Stdout
+		return c.capture(context.Background(), time.Minute, nil, nil, "git", append([]string{"--git-dir=" + work}, args...)...).Stdout
 	}
 	currentGit := func(args ...string) string {
 		cmd := []string{"-n", ns, "exec", "-c", "forgejo", pod, "--", "git", "--git-dir=" + filepath.Join(reposRoot, repo+".git")}
-		return kubectlExec(ctxName, time.Minute, append(cmd, args...)...).Stdout
+		return c.kubectl(ctxName, time.Minute, append(cmd, args...)...).Stdout
 	}
 	apps := strings.Fields(oldGit("ls-tree", "--name-only", "HEAD:production") + "\n" + currentGit("ls-tree", "--name-only", "HEAD:production"))
 	sort.Strings(apps)

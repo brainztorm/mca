@@ -4,29 +4,28 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-func setupBrewPrefix(root string) string {
-	return EnvValue(root, "MCA_BREW_PREFIX", "/opt/homebrew")
+func (s operation) setupBrewPrefix(root string) string {
+	return s.envValue(root, "MCA_BREW_PREFIX", "/opt/homebrew")
 }
 
-func enableSetupBrew(root string) (func(), error) {
-	prefix := setupBrewPrefix(root)
-	path := os.Getenv("PATH")
-	restore := func() { _ = os.Setenv("PATH", path) }
-	if _, err := exec.LookPath("brew"); err != nil {
-		if brewExecutable() == "" {
+func (s operation) enableSetupBrew(root string) (func(), error) {
+	prefix := s.setupBrewPrefix(root)
+	path := s.getenv("PATH")
+	restore := func() { _ = s.setenv("PATH", path) }
+	if _, err := s.lookPath("brew"); err != nil {
+		if s.brewPath() == "" {
 			return restore, fmt.Errorf("commande Homebrew absente après installation")
 		}
-		if err := os.Setenv("PATH", filepath.Join(prefix, "bin")+string(os.PathListSeparator)+path); err != nil {
+		if err := s.setenv("PATH", filepath.Join(prefix, "bin")+string(os.PathListSeparator)+path); err != nil {
 			return restore, err
 		}
 	}
-	profile := filepath.Join(os.Getenv("HOME"), ".zprofile")
+	profile := filepath.Join(s.getenv("HOME"), ".zprofile")
 	raw, err := os.ReadFile(profile)
 	if err != nil && !os.IsNotExist(err) {
 		return restore, err
@@ -50,17 +49,17 @@ func enableSetupBrew(root string) (func(), error) {
 	return restore, cerr
 }
 
-func installSetupBrew(in io.Reader, out, errOut io.Writer) error {
+func (s operation) installSetupBrew(in io.Reader, out, errOut io.Writer) error {
 	_, _ = fmt.Fprintln(out, "Mot de passe du Mac : pour installer Homebrew.")
-	if runExecStream(2*time.Minute, nil, in, out, errOut, "sudo", "-v") != 0 {
+	if s.stream(2*time.Minute, nil, in, out, errOut, "sudo", "-v") != 0 {
 		return fmt.Errorf("mot de passe du Mac refusé ou absent : relancez setup dans un terminal")
 	}
 	const address = "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
-	r := runExec(5*time.Minute, nil, nil, "curl", "-fsSL", address)
+	r := s.captureCommand(5*time.Minute, nil, nil, "curl", "-fsSL", address)
 	if r.Err != nil || r.Stdout == "" {
 		return fmt.Errorf("téléchargement de l’installeur Homebrew impossible")
 	}
-	if runExecStream(30*time.Minute, []string{"NONINTERACTIVE=1"}, strings.NewReader(r.Stdout), out, errOut, "/bin/bash", "-s") != 0 {
+	if s.stream(30*time.Minute, []string{"NONINTERACTIVE=1"}, strings.NewReader(r.Stdout), out, errOut, "/bin/bash", "-s") != 0 {
 		return fmt.Errorf("installation de Homebrew en échec")
 	}
 	return nil
@@ -76,25 +75,25 @@ type setupTools struct {
 	upgrades          []brewUpgrade
 }
 
-func inspectSetupTools(root string) setupTools {
-	var s setupTools
+func (s operation) inspectSetupTools(root string) setupTools {
+	var tools setupTools
 	for _, cmd := range []string{"kubectl", "helm", "crane", "kiac", "go", "golangci-lint"} {
-		if _, err := exec.LookPath(cmd); err != nil {
-			s.bundle = true
+		if _, err := s.lookPath(cmd); err != nil {
+			tools.bundle = true
 		}
 	}
-	_, err := exec.LookPath("container")
-	s.container = err != nil
+	_, err := s.lookPath("container")
+	tools.container = err != nil
 	for _, f := range setupFormulas(root) {
 		if f.minimum == "" {
 			continue
 		}
-		v, managed := setupToolVersion(f)
+		v, managed := s.setupToolVersion(f)
 		if v != "" && compareSetupVersion(v, f.minimum) < 0 {
-			s.upgrades = append(s.upgrades, brewUpgrade{f, v, managed})
+			tools.upgrades = append(tools.upgrades, brewUpgrade{f, v, managed})
 		}
 	}
-	return s
+	return tools
 }
 
 func (u brewUpgrade) command(verb string) []string {
@@ -105,19 +104,19 @@ func (u brewUpgrade) command(verb string) []string {
 	return append(args, u.f.formula)
 }
 
-func (u brewUpgrade) description(root string) string {
+func (u brewUpgrade) description(runtime operation, root string) string {
 	text := fmt.Sprintf("%s %s sous le minimum %s", u.f.name, u.version, u.f.minimum)
 	if u.managed {
 		return text + " : brew " + strings.Join(u.command("upgrade"), " ")
 	}
 	fix := "retirez-le, puis : brew " + strings.Join(u.command("install"), " ")
 	if u.f.name == "container" {
-		fix = EnvValue(root, "MCA_CONTAINER_UNINSTALL", "/usr/local/bin/uninstall-container.sh") + " -d (enlève les images et les machines), puis : brew install container"
+		fix = runtime.envValue(root, "MCA_CONTAINER_UNINSTALL", "/usr/local/bin/uninstall-container.sh") + " -d (enlève les images et les machines), puis : brew install container"
 	}
 	return text + " hors Homebrew : " + fix
 }
 
-func (s setupTools) actions(root string) []string {
+func (s setupTools) actions(runtime operation, root string) []string {
 	var result []string
 	if s.bundle {
 		result = append(result, "brew bundle --file config/Brewfile --no-upgrade")
@@ -126,38 +125,38 @@ func (s setupTools) actions(root string) []string {
 		result = append(result, "brew install container")
 	}
 	for _, u := range s.upgrades {
-		result = append(result, u.description(root))
+		result = append(result, u.description(runtime, root))
 	}
 	return result
 }
 
-func installSetupTools(root string, in io.Reader, out, errOut io.Writer) error {
-	s := inspectSetupTools(root)
+func (s operation) installSetupTools(root string, in io.Reader, out, errOut io.Writer) error {
+	tools := s.inspectSetupTools(root)
 	run := func(args ...string) error {
-		if runExecStream(45*time.Minute, nil, in, out, errOut, "brew", args...) != 0 {
+		if s.stream(45*time.Minute, nil, in, out, errOut, "brew", args...) != 0 {
 			return fmt.Errorf("brew %s en échec", strings.Join(args, " "))
 		}
 		return nil
 	}
-	if s.bundle {
+	if tools.bundle {
 		if err := run("bundle", "--file", filepath.Join(root, "config", "Brewfile"), "--no-upgrade"); err != nil {
 			return err
 		}
 	}
-	if s.container {
+	if tools.container {
 		if err := run("install", "container"); err != nil {
 			return err
 		}
 	}
-	for _, u := range inspectSetupTools(root).upgrades {
+	for _, u := range s.inspectSetupTools(root).upgrades {
 		if !u.managed {
-			return fmt.Errorf("%s", u.description(root))
+			return fmt.Errorf("%s", u.description(s, root))
 		}
 		if err := run(u.command("upgrade")...); err != nil {
 			return err
 		}
 	}
-	if pending := inspectSetupTools(root).actions(root); len(pending) > 0 {
+	if pending := s.inspectSetupTools(root).actions(s, root); len(pending) > 0 {
 		return fmt.Errorf("un outil de config/Brewfile ou container manque après installation, ou sa version est insuffisante : %s", strings.Join(pending, " ; "))
 	}
 	return nil

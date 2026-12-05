@@ -10,16 +10,26 @@ import (
 )
 
 func TestSetupReportNamesHostVersionsAndElapsedSteps(t *testing.T) {
-	root := setupMacFixture(t)
-	t.Setenv("CONFIRM_SETUP", "1")
-	t.Setenv("MCA_SCRIPT1", filepath.Join(root, "step"))
-	t.Setenv("MCA_DAY0_SCRIPT", filepath.Join(root, "step"))
-	teardownTool(t, root, "step", "exit 0")
-	teardownTool(t, root, "scutil", "echo Mac-Fixture")
-	teardownTool(t, root, "status", `echo '{"etat":"production"}'`)
-	teardownTool(t, root, "brew", `case "$*" in "list --versions helm") echo 'helm 4.2.0';; "list --versions golangci-lint") echo 'golangci-lint 2.15.0';; esac`)
-	teardownTool(t, root, "plutil", "echo 0.7.2")
-	t.Setenv("MACOS", "26.3")
+	t.Parallel()
+	f := setupMacFixture(t)
+	root := f.root
+	f.env["CONFIRM_SETUP"] = "1"
+	f.env["MCA_SCRIPT1"] = filepath.Join(root, "step")
+	f.env["MCA_DAY0_SCRIPT"] = filepath.Join(root, "step")
+	f.tools[f.env["MCA_DAY0_SCRIPT"]] = commandOutput("")
+	f.tools["scutil"] = commandOutput("Mac-Fixture")
+	f.tools[f.env["MCA_PLATEFORME_SCRIPT"]] = commandOutput(`{"etat":"production"}`)
+	f.tools["brew"] = func(call Command) error {
+		switch strings.Join(call.Args, " ") {
+		case "list --versions helm":
+			return commandOutput("helm 4.2.0")(call)
+		case "list --versions golangci-lint":
+			return commandOutput("golangci-lint 2.15.0")(call)
+		}
+		return nil
+	}
+	f.tools["plutil"] = commandOutput("0.7.2")
+	f.env["MACOS"] = "26.3"
 	for rel, data := range map[string]string{"config/Brewfile": "brew \"helm\" # ref 4.1.0\nbrew \"golangci-lint\" # ref 2.15.0\n", ".local/secrets/woodpecker-token.txt": "fixture"} {
 		path := filepath.Join(root, rel)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -30,7 +40,7 @@ func TestSetupReportNamesHostVersionsAndElapsedSteps(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if rc := RunSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out); rc != 0 {
+	if rc := f.runSetup([]string{"--platform", "mac-kiac"}, nil, &out, &out); rc != 0 {
 		t.Fatal(rc, &out)
 	}
 	path := filepath.Join(root, ".local/state/setup-report.txt")
