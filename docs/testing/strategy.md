@@ -57,7 +57,7 @@ En plus de `controller-doc`, deux tests unitaires Go vérifient l'alignement 1:1
 
 ## 3. Fabrication hors ligne et vérification d'intégrité (`mca-build`)
 
-- `go -C code run ./cmd/mca-build` : compilation croisée hors ligne (`GOPROXY=off`) des 15 binaires Go pour 3 cibles (`darwin-arm64`, `linux-arm64`, `linux-amd64`) avec génération de `.local/bin/mca/MANIFEST.sha256`. *(La cible `linux-amd64` vérifie la compilation croisée, pas le démarrage d'une plateforme Linux AMD64.)*
+- `go -C code run ./cmd/mca-build` : compilation croisée hors ligne (`GOPROXY=off`) des 15 binaires Go pour 3 cibles (`darwin-arm64`, `linux-arm64`, `linux-amd64`) avec génération de `.local/bin/mca/MANIFEST.sha256`. Les compilations tournent en parallèle dans un dossier de préparation ; les binaires et le manifeste trié ne sont publiés que si toutes les cibles demandées réussissent, sinon le kit antérieur reste intact. `GOMODCACHE` et `GOPATH` déjà posés dans l'environnement sont respectés (repli `.local/go-cache` et `.local/go-path`). *(La cible `linux-amd64` vérifie la compilation croisée, pas le démarrage d'une plateforme Linux AMD64.)*
 - `go -C code run ./cmd/mca-build -images-only` : construction des 7 images Go `linux/arm64` (`local/mca-*`) via Apple `container`.
 - `go -C code run ./cmd/mca-build -verify` : contrôle des empreintes SHA-256 et de la présence des images locales.
 

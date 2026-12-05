@@ -1,7 +1,9 @@
 // Commande mca-build : fabrique hors ligne les 15 exécutables Go de MCA pour les trois cibles.
 //
-// Elle écrit sous .local/bin/mca/<os>-<arch>/ et produit un manifeste d'empreintes SHA-256.
-// Chaîne et modules viennent du cache local (.local/go-cache) : GOPROXY=off, GOTOOLCHAIN=local, CGO_ENABLED=0.
+// Elle compile en parallèle dans un dossier de préparation, puis publie sous .local/bin/mca/<os>-<arch>/ les exécutables
+// et le manifeste d'empreintes SHA-256 seulement si toutes les cibles demandées ont réussi (un échec laisse le kit antérieur intact).
+// Chaîne et modules viennent du cache local (GOMODCACHE et GOPATH déjà posés, sinon .local/go-cache et .local/go-path) :
+// GOPROXY=off, GOTOOLCHAIN=local, CGO_ENABLED=0.
 //
 // Usage : go run ./cmd/mca-build [-targets darwin/arm64,linux/arm64,linux/amd64] [-cmds a,b] [-verify]
 package main
@@ -14,7 +16,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -65,44 +66,8 @@ func main() {
 		fail(buildGoImages(root, outRoot, *imageRoles))
 		return
 	}
-	known := map[string]string{} // manifeste existant : une fabrication partielle le complète, elle ne l'écrase pas
-	if old, err := os.ReadFile(manifest); err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(old)), "\n") {
-			if sum, rel, ok := strings.Cut(line, "  "); ok {
-				known[rel] = sum
-			}
-		}
-	}
-	for _, target := range strings.Split(*targets, ",") {
-		osName, arch, ok := strings.Cut(target, "/")
-		if !ok {
-			fail(fmt.Errorf("cible invalide %q (attendu os/arch)", target))
-		}
-		dir := filepath.Join(outRoot, osName+"-"+arch)
-		fail(os.MkdirAll(dir, 0o755))
-		for _, c := range cmds {
-			out := filepath.Join(dir, c)
-			cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w", "-o", out, "./cmd/"+c)
-			cmd.Dir = filepath.Join(root, "code")
-			cmd.Env = append(os.Environ(),
-				"CGO_ENABLED=0", "GOTOOLCHAIN=local", "GOPROXY=off", "GOFLAGS=-mod=readonly", "GOOS="+osName, "GOARCH="+arch,
-				"GOMODCACHE="+filepath.Join(root, ".local", "go-cache"), "GOPATH="+filepath.Join(root, ".local", "go-path"))
-			if b, err := cmd.CombinedOutput(); err != nil {
-				fail(fmt.Errorf("go build %s pour %s : %w\n%s", c, target, err, b))
-			}
-			sum, err := checkFormat(out, osName, arch)
-			fail(err)
-			known[osName+"-"+arch+"/"+c] = sum
-			fmt.Printf("ok %-14s %-22s %s\n", target, c, sum[:12])
-		}
-	}
-	var lines []string
-	for rel, sum := range known {
-		lines = append(lines, sum+"  "+rel)
-	}
-	sort.Slice(lines, func(i, j int) bool { return lines[i][66:] < lines[j][66:] })
-	fail(os.WriteFile(manifest, []byte(strings.Join(lines, "\n")+"\n"), 0o644))
-	fmt.Println("manifeste :", manifest)
+	builder := kitBuilder{outRoot: outRoot, workers: buildWorkers(), compile: goCompile(root), rename: os.Rename, stdout: os.Stdout}
+	fail(builder.build(strings.Split(*targets, ","), cmds))
 	if *images {
 		fail(buildGoImages(root, outRoot, *imageRoles))
 	}
