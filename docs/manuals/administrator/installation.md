@@ -124,4 +124,4 @@ Le Finder macOS masque les dossiers commençant par un point (`Cmd + Maj + .` po
 - `downloads/` : téléchargements volumineux de l'installation (`.dmg` oMLX, modèle IA) ;
 - `backups/` : sauvegardes Forgejo (`forgejo-dump.zip`, `forgejo-db.sql`) ;
 - `state/` : état de la plateforme (`mca-state.json`) et journaux locaux ;
-- `build/`, `test-tmp/` : répertoires temporaires régénérables.
+- `build/`, `test-tmp/` : répertoires temporaires régénérables ; `mca-check` purge à chaque lancement les dossiers de `test-tmp/` inchangés depuis plus de 7 jours.

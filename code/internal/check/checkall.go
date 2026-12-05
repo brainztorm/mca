@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/brainztorm/mca/code/internal/tools/checkprojectrules"
 )
@@ -125,6 +126,12 @@ func RunCheckAll(opts CheckAllOptions, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer func() { _ = lock.Close() }()
+
+	if opts.Root != "" {
+		for _, name := range purgeStaleTestTmp(opts.Root, time.Now()) {
+			_, _ = fmt.Fprintf(stdout, "Dossier temporaire obsolète purgé : .local/test-tmp/%s\n", name)
+		}
+	}
 
 	if opts.Processes <= 0 {
 		opts.Processes, _ = strconv.Atoi(os.Getenv("MCA_CHECK_PROCESSES"))
