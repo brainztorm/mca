@@ -435,3 +435,17 @@ Toutes les règles, décisions et justifications correspondantes sont reportées
 La question 31 (`eval` en JS/TS) reste seule ouverte et a été enrichie dans `design.md` avec le rôle réel de `Biome` (indispensable pour les bugs JS/TS, pas gardé pour `eval`) et la vérification sur Internet des bonnes pratiques (MDN, MITRE CWE-95, OWASP, ESLint `no-eval`, Biome `noGlobalEval`), qui orientent la recommandation vers `31.4` (interdiction directe par `Biome noGlobalEval`, sans règle `Opengrep` en double). Aucune implémentation de code ni mise à jour de `plan.md` avant clôture de la question 31.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+## 2026-12-05 15:07 — utilisateur
+
+> 31. 4
+> Est-ce qu'il reste d'autres arbitrage à faire ?
+
+## 2026-12-05 15:08 — Antigravity (Gemini)
+
+Question 31 tranchée (**`31.4`**) : tout `eval()` direct est bloqué via `Biome` (`noGlobalEval` mappé en `security_critical` `11.1`), la règle YAML `eval` redondante est retirée d'`Opengrep` (qui garde SQL, commande, chemin, XSS DOM et au besoin les formes indirectes), les cinq autres règles `security` sûres de `Biome` restent actives en informatif et `noSecrets` reste exclue.
+
+Décision et justification (MDN, MITRE CWE-95, OWASP, ESLint `no-eval`, compatibilité CSP stricte, symétrie avec `Ruff S307` en Python, coût nul car `Biome` tourne déjà pour les bugs JS/TS) reportées dans `design.md`, `docs/manuals/administrator/business-rules.md` et `docs/architecture/tech-choices/` (`README.md`, `code-quality.md`, `sast.md`).
+
+Tous les arbitrages préalables à la mise à jour du plan (`Q1` à `Q34`) sont désormais clos ; seule la piste ultérieure `C6` (K3s mono-nœud) demeure prévue pour étude sur banc après retrait de SonarQube. Aucun code ni modification de `plan.md` / `supervision.md` / `issue.md` sans accord explicite.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
