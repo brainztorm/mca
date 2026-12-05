@@ -289,3 +289,15 @@ Exigences de l'utilisateur relevées mot pour mot dans le fil (E1 à E10), sépa
 Question 26 tranchée (`26.1`) et question 22 consignée comme `22.1` sous condition dans `design.md` §5.1. Vérification faite (API GitHub sur les dépôts, recherche Web, aucun binaire exécuté) : il existe d'autres alternatives. `Nyx` (Rust, GPL-3.0) et `Joern` (Apache-2.0, analyseur Rust depuis avril 2026) suivent les données en Rust ; `Foxguard`, `Nyx` et `Joern` le font en Python. Les deux cases passent du cas 2 au cas 3. Correction : `Foxguard` ne suit pas les données en Rust. Comparatif `Opengrep` / `Foxguard` / `Nyx` / `Joern` ajouté (« Vérification du cas 2 et comparatif des moteurs de suivi de flux »), avec proposition d'un essai comparatif hors ligne soumis à accord. La règle de licences (`business-rules.md`) n'est pas modifiée tant que l'utilisateur n'a pas confirmé `22.1` au vu de ce résultat. Aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 13:17 — utilisateur
+
+> "3. non : on garde une architecture standard Kubernetes" -> je revis sur ce que j'ai dis c'est a étudier et a abritrer proprement plus tard tjs dans le 411. commit et pousse sur github
+
+## 2026-12-05 13:17 — Antigravity
+
+Piste `C6` (passage de 2 VM à 1 seule VM K3s mono-nœud via `kiac --workers 0` face au maintien d'une architecture Kubernetes standard à 2 nœuds) ajoutée à `design.md` (Axe C) et à `issue.md` pour étude et arbitrage ultérieurs dans MCA-411, sans aucune implémentation.
+
+La vérification des autres pistes issues de l'étude externe du projet d'origine est consignée dans la même note de `design.md` : retrait d'`argocd-dex-server` / `argocd-notifications-controller` (`C3`) et de l'agent Woodpecker historique (`C2`) déjà intégrés au plan de MCA-411 (lots L1b et L8b), et maintien de Renovate (déclencheur cœur de la boucle MCO/MCS, 0 MiB au repos, doublon d'image de base déjà traité en `C4`).
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
