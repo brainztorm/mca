@@ -392,3 +392,15 @@ Questions 27, 28 et 29 tranchées (`27.1`, `28.1`, `29.1`), applicables si `Open
 Question 25 consignée : `Opengrep` admis, exclusion d'OCaml levée pour ce seul binaire ; variante (`25.2`, `25.3`, `25.4`) renvoyée aux questions 30 à 33. Les questions 27 à 29 s'appliquent désormais ; la question 22 (`CC0-1.0`) reste à confirmer. Section « Recouvrements restants une fois `Opengrep` admis » ajoutée à `design.md` : matrice des quatre recouvrements (plugins `Biome` et règles `security` natives de `Biome` en JS/TS, `Pysa` en Python, `SpotBugs` + `Find Security Bugs` en Java/Kotlin), fondée sur les essais de `sast-market-study.md` §6.1 et §6.2, et questions 30 à 33. Aucun binaire exécuté, aucune implémentation.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 16:00 — utilisateur
+
+> "Les quatre recouvrements restants" mais j'en sais rien si on a qu'à j'utilise cette saloperie de dictée d'Apple qui est toute pourrie là donc en fait ça bug de temps en temps et il y a des mots qui sautent donc voilà et j'ai pas envie de passer ma vie à regarder à chaque fois tous les détails qu'il écrit donc si il y a d'autres recouvrement tu les mets évidemment.
+> Quant aux histoires de test je vois pas pourquoi on se fatiguerais à tester des trucs alors que on a choisi des outils qui sont censés marcher ! Et qu'on s'est fatigué à faire tout ces cas d'études pour choisir les meilleurs outils etc. ! donc on vas pas les re-tester à chaque fois sur nos cas d'utilisation qui sont loin d'être exotiques! on fera les règles quand on en aura besoin et voilà!
+> Redonne-moi la matrice refais les calculs de recouvrement pour voir si il faut arbitrer si on enlève ou on garde quelque chose par rapport à Opengrep et propose-moi les arbitrage nécessaires avec les recommandations
+
+## 2026-12-05 16:00 — Claude (Opus 5.5)
+
+Décision consignée en §5.1 de `design.md` : pas de campagne de mesure des outils retenus ; règles `Opengrep` écrites au besoin ; recours `29.1` et `32.1` rouverts seulement sur problème réel. Section des recouvrements refaite : inventaire complet de 19 lignes (outils en place, prévus ou écartés) ; 4 recouvrements restent à arbitrer (questions 30 à 33, recommandations sans essai), les autres sont tranchés ou déduits (dont `Error Prone` sécurité, `gosec` intégré à `golangci-lint`, `noSecrets`, `Trivy config`). Question 34 ouverte au titre de la règle n° 3 : la décision contredit en partie le lot L0 de MCA-411 (case de `issue.md`, liste `trivy config` qualifiée de `14.1`). Mention « mesure par langage » marquée abandonnée. Aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
