@@ -1,0 +1,202 @@
+rules:
+  - id: mca-js-sql
+    languages: [javascript, typescript]
+    message: Pass request data as bound parameters instead of building SQL with it.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query
+              - pattern: $REQ.params
+              - pattern: $REQ.body
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(req|request)$'
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.query($SQL, ...)
+          - metavariable-regex:
+              metavariable: $DB
+              regex: '^(db|pool|client)$'
+          - focus-metavariable: $SQL
+
+  - id: mca-js-command
+    languages: [javascript, typescript]
+    message: Use a fixed executable and pass untrusted input as separate arguments.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query
+              - pattern: $REQ.params
+              - pattern: $REQ.body
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(req|request)$'
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: require("node:child_process").exec($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { exec } from "node:child_process";
+                      ...
+                  - pattern: exec($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { exec as $SINK } from "node:child_process";
+                      ...
+                  - pattern: $SINK($COMMAND, ...)
+              - pattern: require("node:child_process").execSync($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { execSync } from "node:child_process";
+                      ...
+                  - pattern: execSync($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { execSync as $SINK } from "node:child_process";
+                      ...
+                  - pattern: $SINK($COMMAND, ...)
+              - pattern: require("child_process").exec($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { exec } from "child_process";
+                      ...
+                  - pattern: exec($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { exec as $SINK } from "child_process";
+                      ...
+                  - pattern: $SINK($COMMAND, ...)
+              - pattern: require("child_process").execSync($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { execSync } from "child_process";
+                      ...
+                  - pattern: execSync($COMMAND, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { execSync as $SINK } from "child_process";
+                      ...
+                  - pattern: $SINK($COMMAND, ...)
+          - focus-metavariable: $COMMAND
+
+  - id: mca-js-path
+    languages: [javascript, typescript]
+    message: Map request data to an allowed file path before opening the file.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query
+              - pattern: $REQ.params
+              - pattern: $REQ.body
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(req|request)$'
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: require("node:fs/promises").readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile } from "node:fs/promises";
+                      ...
+                  - pattern: readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile as $SINK } from "node:fs/promises";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+              - pattern: require("fs/promises").readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile } from "fs/promises";
+                      ...
+                  - pattern: readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile as $SINK } from "fs/promises";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+              - pattern: require("node:fs").readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile } from "node:fs";
+                      ...
+                  - pattern: readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile as $SINK } from "node:fs";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+              - pattern: require("node:fs").readFileSync($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFileSync } from "node:fs";
+                      ...
+                  - pattern: readFileSync($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFileSync as $SINK } from "node:fs";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+              - pattern: require("fs").readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile } from "fs";
+                      ...
+                  - pattern: readFile($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFile as $SINK } from "fs";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+              - pattern: require("fs").readFileSync($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFileSync } from "fs";
+                      ...
+                  - pattern: readFileSync($PATH, ...)
+              - patterns:
+                  - pattern-inside: |
+                      import { readFileSync as $SINK } from "fs";
+                      ...
+                  - pattern: $SINK($PATH, ...)
+          - focus-metavariable: $PATH
+
+  - id: mca-js-dom-xss
+    languages: [javascript, typescript]
+    message: Render URL data as text or sanitize it before inserting HTML.
+    severity: ERROR
+    mode: taint
+    options:
+      taint_interfile: true
+    pattern-sources:
+      - pattern-either:
+          - pattern: location.search
+          - pattern: location.hash
+          - pattern: window.location.search
+          - pattern: window.location.hash
+          - pattern: new URLSearchParams(...).get(...)
+        exact: true
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $ELEMENT.innerHTML = $HTML
+              - pattern: $ELEMENT.outerHTML = $HTML
+              - pattern: $ELEMENT.insertAdjacentHTML($POSITION, $HTML)
+          - focus-metavariable: $HTML
