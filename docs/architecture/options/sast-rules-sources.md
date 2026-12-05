@@ -1,8 +1,8 @@
 # Écrire nos propres règles SAST (`Opengrep`) : sources, licences et récupération
 
-> **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Étude SAST** : [`sast-market-study.md`](sast-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sast.md`](../tech-choices/sast.md) · **Arbitrage en cours** : MCA-411, questions 22 et 25
+> **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Étude SAST** : [`sast-market-study.md`](sast-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sast.md`](../tech-choices/sast.md) · **Décisions actées** : MCA-411 (`22.1`, `25.3`, `30.1`, `32.1`, `33.1`, `34.4`)
 
-> **Statut (2026-12-05)** : document de référence, **pas une décision**. L'admission d'`Opengrep` (moteur écrit en OCaml) reste soumise à la question 25 de MCA-411, et l'acceptation de sa grammaire Clojure sous `CC0-1.0` à la question 22. Aucune règle n'est écrite ni livrée sur cette base sans accord de l'utilisateur. Les commandes ci-dessous décrivent la méthode ; elles n'ont pas été exécutées.
+> **Statut** : document de référence actif. `Opengrep` est retenu comme moteur SAST unique hors Go (unique exception à l'exclusion d'OCaml, MCA-411, décisions `25.3`, `30.1`, `32.1`, `33.1`) et la dépendance `CC0-1.0` (grammaire Clojure embarquée) est acceptée (`22.1`). Les règles MCA sont écrites au besoin pour chaque langage ou projet, testées unitairement via `opengrep test`, sans campagne comparative sur corpus artificiel (`34.4`).
 
 ## 1. De quoi parle-t-on ?
 

@@ -410,3 +410,28 @@ Décision consignée en §5.1 de `design.md` : pas de campagne de mesure des out
 À la demande de l'utilisateur, reprise des arbitrages de MCA-411 dans `design.md` à partir des trois nouvelles sections de `reviews.md`. La matrice des six langages distingue la démo JS/TS des cibles de MCA-160. Les questions 18 à 22 et 30 à 34 présentent les décisions qui restent à prendre, dont la portée du blocage sur `eval` et le déplacement proposé de la vérification Trivy de L0 à l'intégration. Aucun nouvel accord n'est déduit de cette reprise. Les preuves existantes de L0 et L0 bis sont citées. Aucun essai de détection ni intervention sur le cluster pendant cette reprise.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 14:56 — utilisateur
+
+> 22. 1
+> 30. 1
+> 31. J'ai besoin d'éléments supplémentaires. Dans quelle mesure on pourrait se passer de Biome ? Est-ce qu'il resterait là juste pour cette règle. Cette règle doit être vérifié sur Internet: quelles sont les bonnes pratiques ?
+> 32. 1
+> 33. 1
+> 34. 4
+> 18. 1
+> 19. 1
+> 20. 1
+> 21. 1
+> 23. 1 "Administrateur : contrôle rapide sur sources" encore une fois : la plate-forme est censée être automatisée ... néanmoins ça peut être bien si un humain veut voir ou donner son avis qu'il le puisse.
+> *** Toutes ces règles doivent évidemment être dans la documentation ! Les choix doivent être justifiées et expliquer ! ***
+
+## 2026-12-05 15:02 — Antigravity (Gemini)
+
+Dix arbitrages actés et consignés dans `design.md` (`22.1`, `30.1`, `32.1`, `33.1`, `34.4`, `18.1`, `19.1`, `20.1`, `21.1`, `23.1`), clôturant sans objet les questions 16, 17 et 24 et confirmant la variante `25.3` (`Opengrep` moteur SAST unique hors Go). La précision sur l'automatisation complète de la plateforme avec visibilité et avis humain possible dans Forgejo (`23.1`) est intégrée.
+
+Toutes les règles, décisions et justifications correspondantes sont reportées dans la documentation de référence : `docs/manuals/administrator/business-rules.md` (acceptation de `CC0-1.0` et trois nouvelles décisions structurelles justifiées), `docs/architecture/tech-choices/README.md`, `docs/architecture/tech-choices/code-quality.md` (retrait de `SpotBugs` et `PMD` en Java, rôle indispensable de `Biome` pour les bugs JS/TS), `docs/architecture/tech-choices/sast.md`, `docs/architecture/tech-choices/sca.md`, `docs/architecture/tech-choices/functional-overview.md` et `docs/architecture/options/sast-rules-sources.md`.
+
+La question 31 (`eval` en JS/TS) reste seule ouverte et a été enrichie dans `design.md` avec le rôle réel de `Biome` (indispensable pour les bugs JS/TS, pas gardé pour `eval`) et la vérification sur Internet des bonnes pratiques (MDN, MITRE CWE-95, OWASP, ESLint `no-eval`, Biome `noGlobalEval`), qui orientent la recommandation vers `31.4` (interdiction directe par `Biome noGlobalEval`, sans règle `Opengrep` en double). Aucune implémentation de code ni mise à jour de `plan.md` avant clôture de la question 31.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
