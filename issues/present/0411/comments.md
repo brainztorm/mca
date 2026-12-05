@@ -348,3 +348,13 @@ Correctif du même jour : le commit `d552d90` a été poussé alors que `check-p
 Section « Écrire et piloter nos propres règles `Opengrep` : ressources vérifiées » ajoutée à `design.md` ; la mention « aucun catalogue libre réutilisable » est corrigée. Vérifié par l'API GitHub, l'API GitLab et recherche Web : guide officiel d'écriture de règles pour agents IA (`opengrep/skills`, MIT), wiki et notes `docs/interfile/` d'`Opengrep`, bonnes pratiques Trail of Bits (CC-BY-SA-4.0) ; catalogues libres partiels (GitLab `sast-rules` : dossiers MIT et `rules/lgpl/` réutilisables, `rules/lgpl-cc/` Commons Clause et `rules/gitlab/` licence EE à exclure ; Trail of Bits AGPL-3.0 ; elttam MIT) ; sources et puits par cadriciel dans les modèles `CodeQL` (MIT, dont Spring, Django, Flask, axum, actix-web) ; corpus de mesure (tests `CodeQL` par CWE dont Rust, OWASP Benchmark Java et Python, Juice Shop, PyGoat) ; pilotage par fichiers YAML versionnés, annotations `ruleid:`/`ok:`, `opengrep test`, `--disable-nosem`. Aucune implémentation, aucun binaire exécuté.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 14:30 — utilisateur
+
+> OK tout ceci pour l'écriture des règles etc. avec ce que tu as trouvé comment on peut en récupérer etc. et à mettre dans un fichier à part dans la documentation
+
+## 2026-12-05 14:30 — Claude (Opus 5.5)
+
+Nouveau document `docs/architecture/options/sast-rules-sources.md` (document de référence, admission d'`Opengrep` non décidée) : écriture des règles (documentation, bonnes pratiques, commandes `Opengrep` 2.x relevées dans `opengrep/skills`), catalogues réutilisables et exclus avec leurs licences, sources et puits des cadriciels (modèles `CodeQL` MIT, format vérifié sur `axum.model.json` et `jakarta.servlet.model.json`), corpus de mesure (tests `CodeQL` avec annotations en ligne, vérifiées sur `rust/.../CWE-089/sqlx.rs`), récupération à version épinglée hors du dépôt avec en-tête de provenance et obligations par licence, pilotage des règles. Liens ajoutés dans `static-analysis-market-study.md` (index), `sast-market-study.md` (en-tête) et `design.md`. Commandes décrites, non exécutées ; aucune règle écrite.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).

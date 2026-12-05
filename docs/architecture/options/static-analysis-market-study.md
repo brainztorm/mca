@@ -24,6 +24,7 @@ Les études sont scindées en trois documents indépendants afin de séparer cla
 |---|---|---|
 | **[1. Qualité de code, bugs et linters](code-quality-market-study.md)** | Remplacement du cœur « bugs & qualité » de SonarQube, vérificateurs de types modernes (Rust/Go/K2/javac), couverture sans serveur | [`../tech-choices/code-quality.md`](../tech-choices/code-quality.md) |
 | **[2. SAST pur (sécurité du code applicatif)](sast-market-study.md)** | Failles écrites dans le code source, fracture du marché 2024–2026, `Biome 2.6` plugins JS (`boa`), nouveaux moteurs Rust/Go/Kotlin (`Sighthound`, `OpenTaint`, `Nyx`, `Globstar`, `gosec` taint, `Pysa/Pyrefly`) et archives des essais hors ligne | [`../tech-choices/sast.md`](../tech-choices/sast.md) |
+| **[2 bis. Écrire nos propres règles SAST (`Opengrep`)](sast-rules-sources.md)** | Bonnes pratiques, catalogues de règles libres et leurs licences, sources et puits des cadriciels (modèles `CodeQL` sous MIT), corpus de mesure, récupération à version épinglée, pilotage des règles. Document de référence : l'admission d'`Opengrep` n'est pas décidée | [`../tech-choices/sast.md`](../tech-choices/sast.md) |
 | **[3. SCA (dépendances tierces, SBOM & supply chain)](sca-market-study.md)** | `osv-scanner v2.7`, `Anchore Syft + Grype` Schema v6 vs `Trivy` (retour d'expérience `CVE-2026-33634`), `Dependency-Track v5` + `cdxgen`, `govulncheck`, stack Rust (`cargo-deny`/`cargo-audit`/`cargo-vet`/`cargo-auditable`), limites hors ligne Python/JVM | [`../tech-choices/sca.md`](../tech-choices/sca.md) |
 
 ---

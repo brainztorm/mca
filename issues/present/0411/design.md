@@ -291,7 +291,7 @@ Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_con
 
 #### Écrire et piloter nos propres règles `Opengrep` : ressources vérifiées (2026-12-05)
 
-À la demande de l'utilisateur (*« vérifie bien que l'on peut piloter ça ! Que l'on peut écrire nous-mêmes les règles et que ça pose pas de problème … il doit bien y avoir des bonnes pratiques ou des sites qui listent ces règles ! Et que l'on pourra modifier ou créer ensuite »*). Faits relevés le 2026-12-05 par l'API GitHub, l'API GitLab et recherche Web ; aucun binaire exécuté.
+À la demande de l'utilisateur (*« vérifie bien que l'on peut piloter ça ! Que l'on peut écrire nous-mêmes les règles et que ça pose pas de problème … il doit bien y avoir des bonnes pratiques ou des sites qui listent ces règles ! Et que l'on pourra modifier ou créer ensuite »*). Faits relevés le 2026-12-05 par l'API GitHub, l'API GitLab et recherche Web ; aucun binaire exécuté. **Document de référence détaillé**, avec la méthode de récupération et les obligations par licence : [`docs/architecture/options/sast-rules-sources.md`](../../../docs/architecture/options/sast-rules-sources.md).
 
 **1. Écrire les règles** : la syntaxe est celle de Semgrep (YAML), publique et très répandue ; un agent IA sait l'écrire, à condition que chaque règle soit prouvée par ses tests (point 4).
 

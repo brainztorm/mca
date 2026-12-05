@@ -1,6 +1,6 @@
 # Étude de marché (2026) — Catégorie 2 : SAST pur (sécurité du code applicatif, 6 langages)
 
-> **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sast.md`](../tech-choices/sast.md) · **Vocabulaire** : [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun)
+> **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sast.md`](../tech-choices/sast.md) · **Vocabulaire** : [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun) · **Écrire nos propres règles** : [`sast-rules-sources.md`](sast-rules-sources.md)
 
 Cette étude analyse l'état réel du marché **SAST open source communautaire en 2025–2026**, les problèmes structurels rencontrés sur le banc hors ligne `MCA-411`, les capacités exactes de **Biome 2.6.10** (incluant ses plugins JS `SemanticModel` via `boa`), les nouveaux moteurs SAST Rust/Go/Kotlin émergents, la couverture des **6 langages cibles (JS/TS, Go, Rust, Java, Kotlin, Python)**, et archive l'intégralité des essais empiriques déjà menés.
 
