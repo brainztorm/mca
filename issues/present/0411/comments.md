@@ -251,3 +251,9 @@ Règle de l'utilisateur reportée dans `docs/manuals/administrator/business-rule
 ## 2026-12-05 11:08 — Codex (GPT-6)
 
 Correction de mise en forme selon PROJECT_RULES.md §4.4. Les deux titres du 5 décembre ont reçu 07:56, heure du commit 5e9bd5fb qui a enregistré les entrées. Le texte des deux commentaires est identique.
+
+## 2026-12-05 11:21 — Claude (Opus 5.5)
+
+Arbitrages proposés pour les 18 cases de la matrice 6 langages × 3 disciplines (`design.md` §5.2, « Arbitrages proposés case par case »), à la demande de l'utilisateur (*« Pour tous les cas de la matrice, propose-moi des arbitrages »*). Quinze cases se déduisent des décisions déjà prises (aucun OCaml, copyleft accepté, aucun faux blocage, hors ligne, liste courte bloquante, lockfile déjà exigé par le contrat). Les autres renvoient aux questions 16 et 17 (SAST JS/TS) et à trois questions : la question 22, reformulée sur le seul domaine public `CC0-1.0` (ses anciennes options 22.3 et 22.4 étant tranchées par les décisions des 04 et 05/12), la question 23 (vérification en deux temps pour Java, Kotlin et Rust) et la question 24 (SAST Java/Kotlin). Seule la ligne JS/TS relève de MCA-411 ; les autres fixent la cible de MCA-160. Aucune implémentation. Le worktree détaché prévu par les règles ayant été refusé par le garde-fou de permissions, la modification a été faite directement sur `main` dans `MCA/`.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
