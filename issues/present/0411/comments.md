@@ -449,3 +449,14 @@ Décision et justification (MDN, MITRE CWE-95, OWASP, ESLint `no-eval`, compatib
 Tous les arbitrages préalables à la mise à jour du plan (`Q1` à `Q34`) sont désormais clos ; seule la piste ultérieure `C6` (K3s mono-nœud) demeure prévue pour étude sur banc après retrait de SonarQube. Aucun code ni modification de `plan.md` / `supervision.md` / `issue.md` sans accord explicite.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+## 2026-12-05 15:10 — utilisateur
+
+> Je veux surtout que maintenant tu aligne tout ça oui mais pour rédiger le plan d'exécution
+
+## 2026-12-05 15:15 — Antigravity (Gemini)
+
+Alignement complet de `plan.md`, `supervision.md` et `issue.md` sur l'ensemble des arbitrages actés (`Q1` à `Q34`) et sur la règle n° 6 (`AGENTS.md`, 05/12/2026 : zéro branche de tâche, worktrees détachés hors dépôt `/tmp/mca-agent-411-<lot>`, publication directe sur `origin/main`).
+
+Changements majeurs intégrés au plan d'exécution : suppression complète de `Bearer` au profit de `Biome 2.6.10` (`correctness` + `noGlobalEval` bloquant en `security_critical` `31.4`, 5 règles `security` sûres informatives, `noSecrets` exclue, greffons retirés `30.1`) et `Opengrep 2.1.0` (`25.3`, `22.1` `CC0-1.0`, 4 règles JS/TS sans doublon `eval`) ; unification sur l'unique image CI `local/mca-ci-tools` sur Alpine maintenue épinglée (`18.1`, `19.1`, suppression d'une seconde image `mca-quality-tools`) avec `kustomize` officiel (`20.1`) et catalogue complet des schémas Kubernetes + 3 CRD (`21.1`) ; sous-ensemble code identique dans les deux workers IA avec vérification RAM (`2 Gi` / `3 Gi`) ; lot L0 réduit aux seules nouveautés du kit sans campagne comparative et validation de la liste critique `trivy config` (sans `--offline-scan`, lecture JSON) sur les vrais rendus au câblage L6 (`34.4`). Aucune implémentation de code engagée (attente de validation explicite du plan).
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
