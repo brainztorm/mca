@@ -239,3 +239,11 @@ Avis déposé dans `reviews.md`, section « 2026-12-04 — Codex (GPT-6) (revue 
 ## 2026-12-04 20:53 — Antigravity (Gemini)
 
 Revue indépendante des choix tech et des trois études Qualité / SAST / SCA (`fa6f152`) déposée dans `reviews.md`, section « 2026-12-04 — Antigravity (Gemini) (revue indépendante — Choix tech & études Qualité / SAST / SCA) ».
+
+## 2026-12-05 — utilisateur
+
+> ok donc de ce que je comprends tu as essayé d'éviter GPL-3.0. ? Si c'est le cas c'est une erreur on peut tout à fait accepter cette licence. Mon seul sujet c'est que la licence soit vraiment pleine source et pas du faux open source avec plein de contraintes (hors conserver le code en open source donc)
+
+## 2026-12-05 — Claude (Opus 5.5)
+
+Règle de l'utilisateur reportée dans `docs/manuals/administrator/business-rules.md` (« Décisions structurelles », ligne « Licences des outils intégrés à MCA ») : copyleft (GPL, LGPL) accepté, seules les licences *source-available* sont refusées. Conséquences pour ce ticket : le levier L2c de la Question 22 (rejeter tout copyleft) est écarté ; en Go, la qualité reste `golangci-lint v2` + `go vet` sans débat, et `staticcheck` + `gosec` autonomes ne se justifient plus par la licence (gosec reste lancé seul pour la fiabilité de ses erreurs et l'anti-`#nosec`) ; SpotBugs, FindSecBugs et Nyx ne sont plus pénalisés par leur licence. Reste ouvert : `CC0-1.0` (Foxguard, levier L2a). Les fiches `tech-choices/` et le tableau de vérité de la branche ne sont pas encore alignés.
