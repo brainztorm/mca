@@ -7,7 +7,7 @@ description: Prépare, contrôle et publie chaque commit MCA sur origin/main, av
 Cette procédure applique les règles Git d'`AGENTS.md` §1 et de `PROJECT_RULES.md` §4.9.
 
 1. Pour toute modification du dépôt (après accord si implémentation), travailler dans un worktree détaché hors du dépôt. Depuis `MCA/`, exécuter `git fetch origin`, puis `git worktree add --detach /tmp/mca-agent-<id> origin/main`. Chaque agent utilise son propre dossier sous `/tmp` (MCA-324). Le dossier principal reste propre sur `main`.
-2. Quand le sujet est prêt, créer un seul commit local `MCA-n : …` de 72 caractères au plus. Ajouter le trailer `Co-Authored-By` avec le modèle et l’effort exacts de la session selon `PROJECT_RULES.md` §4.9. Dans le worktree, synchroniser ensuite avec `git fetch origin && git rebase origin/main` avant le contrôle final.
+2. Quand le sujet est prêt, créer un seul commit local `MCA-n : …` de 72 caractères au plus. Ajouter le trailer `Co-Authored-By` avec les valeurs définies par `PROJECT_RULES.md` §4.9. Dans le worktree, synchroniser ensuite avec `git fetch origin && git rebase origin/main` avant le contrôle final.
 3. Lancer les contrôles proportionnés après rebase.
    - Pour la documentation ordinaire, les règles et le suivi, exécuter uniquement `mca-tools check-project-rules`.
    - Pour les documents lus par le code, exécuter les contrôles ciblés du document et `check-project-rules` selon `.claude/rules/docs-read-by-code.md`.
