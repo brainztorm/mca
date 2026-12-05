@@ -358,3 +358,14 @@ Section « Écrire et piloter nos propres règles `Opengrep` : ressources vérif
 Nouveau document `docs/architecture/options/sast-rules-sources.md` (document de référence, admission d'`Opengrep` non décidée) : écriture des règles (documentation, bonnes pratiques, commandes `Opengrep` 2.x relevées dans `opengrep/skills`), catalogues réutilisables et exclus avec leurs licences, sources et puits des cadriciels (modèles `CodeQL` MIT, format vérifié sur `axum.model.json` et `jakarta.servlet.model.json`), corpus de mesure (tests `CodeQL` avec annotations en ligne, vérifiées sur `rust/.../CWE-089/sqlx.rs`), récupération à version épinglée hors du dépôt avec en-tête de provenance et obligations par licence, pilotage des règles. Liens ajoutés dans `static-analysis-market-study.md` (index), `sast-market-study.md` (en-tête) et `design.md`. Commandes décrites, non exécutées ; aucune règle écrite.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 15:00 — utilisateur
+
+> Si on admet Opengrep est-ce que l'on peut enlever certain logiciels qui deviennt redondant et qui sont seul ?
+> Je veux un arbitrage sur ce que remplace Opengrep potentiellement pour voir si on remplace vraiment par Opengrep ou si on conserve quand même parce que ça a une utilité c'est plus rapide vraiment ou utiliser plusieurs fois ou ....
+
+## 2026-12-05 15:00 — Claude (Opus 5.5)
+
+Section « Ce qu'`Opengrep` remplacerait : arbitrage outil par outil » ajoutée à `design.md`, dans l'hypothèse où `Opengrep` est admis (questions 25 et 22 toujours ouvertes). Constat : `Opengrep` ne remplace que des outils prévus mais jamais installés (plugins `Biome`, `SpotBugs`/FSB, `OpenTaint`, `Foxguard`/`Nyx`/`Joern`, `Pysa`) ; aucun outil acquis de la matrice ne disparaît (qualité, dépendances, `Trivy`, `Kubeconform` font un autre travail). Trois recouvrements réels soumis à l'utilisateur : questions 27 (`gosec` en Go), 28 (`Ruff S` en Python) et 29 (essai comparatif). Analyse documentaire, aucun binaire exécuté, aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).

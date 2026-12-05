@@ -334,6 +334,73 @@ Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Pytho
 - **Lisibilité** : la sortie SARIF et `--dataflow-traces` montrent le chemin de la donnée, de la source au puits.
 - **Modifier ou créer une règle** passe par une PR sur le dépôt, revue, tracée et réversible : le mode GitOps du projet.
 
+#### Ce qu'`Opengrep` remplacerait : arbitrage outil par outil (2026-12-05)
+
+À la demande de l'utilisateur (*« Si on admet Opengrep est-ce que l'on peut enlever certain logiciels qui deviennent redondant et qui sont seul ? Je veux un arbitrage sur ce que remplace Opengrep potentiellement pour voir si on remplace vraiment par Opengrep ou si on conserve quand même parce que ça a une utilité c'est plus rapide vraiment ou utiliser plusieurs fois »*). **Hypothèse de travail** : `Opengrep` est admis (questions 25 et 22 toujours ouvertes). Aucun binaire exécuté pour cette section ; elle s'appuie sur les faits déjà consignés plus haut.
+
+**Principe de tri** : `Opengrep` est un moteur de **recherche de failles par règles écrites par MCA**. Il ne compile pas, ne connaît pas les types, ne lit pas les verrous de dépendances et ne valide pas de schéma. Un outil n'est retiré que s'il fait **le même travail** et qu'`Opengrep` le fait **au moins aussi bien sans règles à écrire en plus**. Un outil qui tourne déjà (même binaire, quelques millisecondes) et dont les règles sont prêtes n'est pas retiré pour la seule symétrie.
+
+| Outil | Rôle aujourd'hui (réel ou prévu) | Même travail qu'`Opengrep` ? | Verdict | Nature |
+|---|---|---|---|---|
+| Plugins JS de `Biome` (SAST JS/TS) | Prévu, jamais essayé (questions 16 et 17) | Oui, en moins bien (un seul fichier, non mesuré ; `Opengrep` mesuré 5/5) | **Retiré** si `25.3` ; reste premier choix si `25.2` | Suit la question 25 |
+| `SpotBugs` + `Find Security Bugs`, `OpenTaint` (SAST Java/Kotlin) | Prévus, rien en place (question 24) | Oui ; eux exigent de compiler (et 16 Go pour `OpenTaint`) | **Retirés** : la question 24 tombe | Déduite |
+| `Foxguard`, `Nyx`, `Joern` (SAST Python et Rust) | Candidats d'un essai comparatif, rien en place | Oui | Essai abandonné ou gardé en plan B | **Question 29** |
+| `Pysa` (Python, option `25.4`) | Option, rien en place | Oui, plus profond en Python | **Retiré** : second binaire OCaml et Python dans l'outillage, disproportionné (règle n° 4) | Déduite |
+| `gosec` (SAST Go) | Prévu, standard du marché | Oui en théorie | Garder ou remplacer | **Question 27** |
+| Courte liste `Ruff S` (motifs Python) | Prévue, dans le binaire `Ruff` déjà lancé pour la qualité | En partie (motifs simples) | Garder à côté ou tout confier à `Opengrep` | **Question 28** |
+| `Biome` (`correctness`), `golangci-lint` + `go vet`, `Ruff` + `ty`, `Clippy`, `Error Prone`, compilateur K2, `Detekt` | Détection des **bugs** (qualité) | **Non** : ils s'appuient sur les types ou la compilation ; `Opengrep` ne voit que la forme du code | **Gardés** ; la question 23 (où compiler) reste entière | Déduite |
+| `osv-scanner`, `govulncheck`, `cargo-deny` | Failles connues des **dépendances** et licences | **Non** : `Opengrep` ne lit ni les verrous ni les bases de CVE | **Gardés** | Déduite |
+| `Trivy` (`config` + SBOM) | Erreurs de configuration `Dockerfile` et manifestes, SBOM CycloneDX | **Non** pour le SBOM ; pour `config`, `Opengrep` lit `Dockerfile` et YAML mais sans aucune règle prête, alors que `Trivy` a son catalogue intégré | **Gardé** (le SBOM l'impose de toute façon) | Déduite |
+| `Kubeconform` | Validité des manifestes face aux schémas Kubernetes | **Non** : validation de schéma, pas recherche de motifs | **Gardé** | Déduite |
+
+**Bilan** : `Opengrep` remplace uniquement des outils **prévus mais jamais installés** (plugins `Biome`, `SpotBugs`/FSB, `OpenTaint`, `Foxguard`/`Nyx`/`Joern`, `Pysa`). Il ne remplace **aucun outil déjà acquis** dans la matrice. Deux recouvrements réels restent à trancher (Go et motifs Python), plus le sort de l'essai comparatif.
+
+##### Question 27 — En Go, garder `gosec` ou confier aussi la recherche de failles à `Opengrep` ?
+
+- **Présentation fonctionnelle** :
+  1. *De quoi parle-t-on ?* Quand une PR touche une application Go, la plateforme cherche les failles graves (SQL, commande, chemin, XSS) et escalade vers l'administrateur ; l'agent IA rejoue le contrôle avant de pousser.
+  2. *Problème* : si `Opengrep` est admis, deux outils savent faire ce travail en Go. **Problème A** : en garder deux, c'est deux comportements d'erreur à qualifier. **Problème B** : passer à `Opengrep` en Go, c'est réécrire des règles que `gosec` fournit déjà.
+  3. *Ce qu'on veut* : un seul outil de failles en Go, le plus sûr pour le moins d'effort.
+  4. *Réponses* :
+     - **27.1 (Recommandée) — Garder `gosec`** : règles prêtes et éprouvées (suivi de la donnée `G701`–`G710`), écrit en Go (E2), standard reconnu (E5), il s'appuie sur les types Go, donc plus précis qu'une recherche de motifs. `Opengrep` ne tourne pas sur Go.
+     - **27.2 — `Opengrep` partout, `gosec` retiré** : une seule façon d'écrire les règles sur les six langages ; en échange, MCA écrit et qualifie des règles Go en plus, sans gain de détection attendu.
+- *Pour les développeurs* : `27.1` alertes `gosec` connues ; `27.2` alertes au format commun. *Pour l'administrateur* : `27.1` deux outils de failles (un pour Go, un pour le reste) ; `27.2` un seul. *Pour les applications* : `27.1` couverture Go immédiate ; `27.2` couverture Go retardée jusqu'à l'écriture des règles. *Coût et réversibilité* : `27.1` nul ; `27.2` règles à écrire ; tous deux réversibles.
+- **Si l'utilisateur ne décide pas** : `27.1` (matrice actuelle).
+- **Recommandation** : **`27.1`**. Le gain de « moteur unique » ne compense pas la perte de règles prêtes et typées dans le langage du projet.
+- **Tâches** : rien de bloqué dans MCA-411 (Go n'est pas dans le lot JS/TS) ; cadre MCA-160.
+- **Détails techniques pour l'agent** : `gosec v2.30` hors `golangci-lint`, `-nosec=true`, erreur d'analyse ⇒ « indisponible » (ligne Go/SAST de la matrice).
+
+##### Question 28 — En Python, garder la courte liste `Ruff S` à côté d'`Opengrep` ?
+
+- **Présentation fonctionnelle** :
+  1. *De quoi parle-t-on ?* Sur une application Python, deux sortes de failles : les **appels dangereux en eux-mêmes** (`eval`, `pickle`, `yaml.load`, `shell=True`, vérification TLS coupée) et les **chemins de donnée** (une saisie utilisateur qui finit dans une requête SQL ou une commande).
+  2. *Problème* : `Ruff S` voit les premiers instantanément mais pas les seconds ; `Opengrep` voit les seconds, et les premiers seulement si MCA réécrit ces règles. Si les deux signalent la même chose, l'utilisateur reçoit deux alertes, voire deux escalades.
+  3. *Ce qu'on veut* : les deux sortes de failles couvertes, une seule alerte par faille.
+  4. *Réponses* :
+     - **28.1 (Recommandée) — Les deux, avec partage strict** : `Ruff S` garde les appels dangereux (règles prêtes, coût nul car `Ruff` tourne déjà pour la qualité, en millisecondes, aussi dans l'agent IA) ; `Opengrep` ne reçoit que des règles de chemin de donnée. Aucune règle n'est en double.
+     - **28.2 — `Opengrep` seul** : la liste `Ruff S` est réécrite en règles `Opengrep` ; un seul rapport de failles, mais du travail en plus pour retrouver ce que `Ruff` donne déjà.
+- *Pour les développeurs* : `28.1` deux sources d'alertes, chacune sur son terrain ; `28.2` une seule. *Pour l'administrateur* : `28.1` rien de plus à installer ; `28.2` plus de règles à maintenir. *Pour les applications* : couverture équivalente une fois les règles écrites. *Coût et réversibilité* : `28.1` nul ; `28.2` modéré ; réversibles.
+- **Si l'utilisateur ne décide pas** : `28.1`.
+- **Recommandation** : **`28.1`** : on n'écrit pas ce qui existe déjà gratuitement, et le partage par famille évite les doublons.
+- **Tâches** : aucune dans MCA-411 ; cadre MCA-160.
+- **Détails techniques pour l'agent** : familles `Ruff S` retenues (`S307`, `S301`, `S506`, `S602`, `S501`…) consignées dans la qualification ; les règles `Opengrep` Python en mode `taint` uniquement.
+
+##### Question 29 — Abandonner l'essai comparatif `Foxguard` / `Nyx` / `Joern` ?
+
+- **Présentation fonctionnelle** :
+  1. *De quoi parle-t-on ?* Un essai hors ligne prévu pour départager les moteurs de suivi de flux non-OCaml en Python et Rust.
+  2. *Problème* : avec `Opengrep` admis, l'essai n'a plus de case à combler ; le faire quand même coûte un corpus Python et Rust et trois outils à qualifier. Mais `Opengrep` n'est mesuré qu'en JS/TS : s'il échoue en Rust ou en Python, il faudra une solution de secours.
+  3. *Ce qu'on veut* : ne pas payer un essai inutile sans se retrouver sans recours.
+  4. *Réponses* :
+     - **29.1 (Recommandée) — Plan B documenté** : l'essai n'est pas mené. Les trois candidats restent notés ici ; l'essai n'est rouvert que pour le langage où la mesure d'`Opengrep` (MCA-160) échouerait.
+     - **29.2 — Essai mené quand même** : comparaison réelle sur le même corpus, utile pour confirmer le choix, au prix d'un lot entier.
+     - **29.3 — Abandon définitif** : les candidats sortent de l'étude.
+- *Pour les développeurs et les applications* : aucun effet visible dans les trois cas tant qu'`Opengrep` tient ses mesures. *Pour l'administrateur* : `29.1` et `29.3` aucun outil de plus ; `29.2` du temps d'essai. *Coût et réversibilité* : `29.1` nul, réversible ; `29.2` un lot ; `29.3` nul, mais une recherche à refaire en cas d'échec.
+- **Si l'utilisateur ne décide pas** : `29.1`.
+- **Recommandation** : **`29.1`**.
+- **Tâches** : aucune dans MCA-411.
+- **Détails techniques pour l'agent** : protocole de l'essai et faits sur les candidats dans « Vérification du cas 2 et comparatif des moteurs de suivi de flux ».
+
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
 
 - **Présentation fonctionnelle** :
