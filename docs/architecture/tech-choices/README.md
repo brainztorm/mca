@@ -2,6 +2,8 @@
 
 Ce dossier est le point d'entrée de référence pour les choix d'outils d'analyse du code et des dépendances dans MCA, sur les **six langages cibles** de la plateforme (**JS/TS, Go, Rust, Java, Kotlin, Python**).
 
+> **Vue fonctionnelle d'abord** : à quoi sert MCA, quels risques ces contrôles gèrent (code écrit, code des autres, chaîne de construction, assemblage, temps) et ce qui est couvert : [`functional-overview.md`](functional-overview.md).
+
 Il sépare explicitement **trois disciplines distinctes** afin de ne jamais mélanger bugs de code, failles de sécurité applicatives et vulnérabilités de bibliothèques tierces, et relie chaque choix à son **étude de marché dédiée** (dans [`../options/`](../options/static-analysis-market-study.md)) :
 
 | Catégorie | Rôle exact dans la chaîne MCA | Fiche de choix projet | Étude de marché complète (2026) |

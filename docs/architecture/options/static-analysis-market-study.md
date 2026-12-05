@@ -1,6 +1,8 @@
 # Études de marché — Analyse de code et sécurité dans MCA (2026)
 
 > **Point d'entrée des choix retenus pour le projet** : [`../tech-choices/README.md`](../tech-choices/README.md)
+>
+> **Vue fonctionnelle** (à quoi sert MCA, risques gérés et couverture) : [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md)
 
 Ce document fait office de **sommaire unique** pour les études de marché d'analyse de code et de sécurité réalisées dans le cadre de `MCA-411` (retrait de SonarQube) et de la préparation multi-langages `MCA-160` (**JS/TS, Go, Rust, Java, Kotlin, Python**).
 
