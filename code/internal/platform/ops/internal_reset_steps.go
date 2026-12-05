@@ -89,22 +89,17 @@ func (c *resetHTTPClient) recetteT0() int64 {
 	return time.Now().Unix()
 }
 
-func recetteClosedRepos(root, platformValuesRepo string) []string {
-	out := []string{"demo-app", "infra-gitops", "apps-gitops", platformValuesRepo}
-	demos, _ := projects.RecetteProjects(filepath.Join(root, "code", "mca", "acceptance"))
-	out = append(out, demos...)
-	return out
+func (o operation) recetteDirectory(root string) string {
+	return projects.RecetteDirectory(root, o.getenv("RECETTE_DIR"))
 }
 
-func depotAutorise(root, platformValuesRepo, name string) error {
-	if name == "mca" {
-		return errors.New("ci-admin/mca est le dépôt de travail de l'utilisateur : il n'est jamais supprimé, recréé ni vérifié")
-	}
-	closed := recetteClosedRepos(root, platformValuesRepo)
-	if !slices.Contains(closed, name) {
-		return fmt.Errorf("%s n'est pas dans la liste fermée des dépôts de la remise à zéro (%s)", name, strings.Join(closed, " "))
-	}
-	return nil
+func (c *resetHTTPClient) recetteClosedRepos(root string) []string {
+	repos, _ := projects.ClosedRepos(c.recetteDirectory(root), c.platformValuesRepo)
+	return slices.DeleteFunc(repos, func(name string) bool { return name == "mca" })
+}
+
+func (c *resetHTTPClient) depotAutorise(root, name string) error {
+	return projects.AuthorizeRepo(c.recetteDirectory(root), c.platformValuesRepo, name)
 }
 
 // buildProtectedSonarSetYAML construit l'ensemble des projets SonarQube protégés depuis le parseur YAML (H192).
@@ -507,6 +502,9 @@ func (o operation) applyRenovateConfigFromProjects(ctxName, clusterName, project
 
 // removeProjectInReset retire intégralement un projet de recette dans le cluster (H187, H188, H189).
 func (o operation) removeProjectInReset(cfg *FolderConfig, c *resetHTTPClient, proj string, stdout, stderr io.Writer) error {
+	if err := c.depotAutorise(cfg.PlatformDir, proj); err != nil {
+		return err
+	}
 	ctxName := cfg.KubeContext
 	projectsFile := filepath.Join(cfg.PlatformDir, "config", "projects.yaml")
 	repoFull := c.adminUser + "/" + proj
@@ -830,7 +828,7 @@ func writeTail(src *strings.Builder, dst io.Writer, maxLines int) {
 
 // depotTraces relève les traces antérieures à t0 sur un dépôt de la liste fermée (H191, H193).
 func depotTraces(root string, c *resetHTTPClient, name string, t0 int64) []string {
-	if err := depotAutorise(root, c.platformValuesRepo, name); err != nil {
+	if err := c.depotAutorise(root, name); err != nil {
 		return []string{err.Error()}
 	}
 	repoFull := c.adminUser + "/" + name
@@ -961,7 +959,7 @@ func depotTraces(root string, c *resetHTTPClient, name string, t0 int64) []strin
 // activiteTraces parcourt le fil d'activité paginé de ci-admin sur la liste fermée (H191, H193).
 func activiteTraces(root string, c *resetHTTPClient, t0 int64) []string {
 	allowed := map[string]bool{}
-	for _, n := range recetteClosedRepos(root, c.platformValuesRepo) {
+	for _, n := range c.recetteClosedRepos(root) {
 		allowed[c.adminUser+"/"+n] = true
 	}
 	var traces []string
@@ -1003,7 +1001,7 @@ func activiteTraces(root string, c *resetHTTPClient, t0 int64) []string {
 
 // depotANeuf recrée un dépôt de plateforme à neuf en gardant contenu, visibilité, description et trailer Mca-Commit (H191).
 func (o operation) depotANeuf(cfg *FolderConfig, c *resetHTTPClient, pauseGuard *renovatePauseGuard, name string, stdout io.Writer) (wpActive bool, hasArgoRoot bool, err error) {
-	if err := depotAutorise(cfg.PlatformDir, c.platformValuesRepo, name); err != nil {
+	if err := c.depotAutorise(cfg.PlatformDir, name); err != nil {
 		return false, false, err
 	}
 	repoFull := c.adminUser + "/" + name
@@ -1167,7 +1165,7 @@ func (o operation) depotsANeufSiHistorique(cfg *FolderConfig, c *resetHTTPClient
 	t0Future := time.Now().Unix() + 86400
 	act := activiteTraces(cfg.PlatformDir, c, t0Future)
 	for _, n := range names {
-		if err := depotAutorise(cfg.PlatformDir, c.platformValuesRepo, n); err != nil {
+		if err := c.depotAutorise(cfg.PlatformDir, n); err != nil {
 			return err
 		}
 		prefix := c.adminUser + "/" + n + " : "
@@ -1262,7 +1260,7 @@ func (o operation) tachesAvant(ctxName, root string, c *resetHTTPClient, t0 int6
 		return []string{"état du contrôleur illisible"}
 	}
 	allowed := map[string]bool{}
-	for _, n := range recetteClosedRepos(root, c.platformValuesRepo) {
+	for _, n := range c.recetteClosedRepos(root) {
 		allowed[c.adminUser+"/"+n] = true
 	}
 	var traces []string
@@ -1278,11 +1276,11 @@ func (o operation) tachesAvant(ctxName, root string, c *resetHTTPClient, t0 int6
 func (o operation) recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, t0 int64, prot map[string]bool, stdout, stderr io.Writer) error {
 	root := cfg.PlatformDir
 	projectsFile := filepath.Join(root, "config", "projects.yaml")
-	recetteDir := filepath.Join(root, "code", "mca", "acceptance")
+	recetteDir := o.recetteDirectory(root)
 	_, _ = fmt.Fprintf(stdout, "\n==> Vérification : aucune trace d'une campagne précédente (avant %s)\n", time.Unix(t0, 0).Format("15:04:05"))
 	o.platformMilestone(stdout, "verif-vierge", "Vérification finale : aucune trace des campagnes précédentes dans Forgejo, Woodpecker et SonarQube")
 
-	closed := recetteClosedRepos(root, c.platformValuesRepo)
+	closed := c.recetteClosedRepos(root)
 	var traces []string
 	for _, n := range closed {
 		if projects.RecetteKnown(recetteDir, n) {
@@ -1315,70 +1313,153 @@ func (o operation) recetteVerifierVierge(cfg *FolderConfig, c *resetHTTPClient, 
 	return nil
 }
 
-// preuvesSupprimer supprime de façon paginée tous les paquets `mca-evidence-*` de EVIDENCE_OWNER (H194).
-func (c *resetHTTPClient) preuvesSupprimer(stdout, stderr io.Writer) {
+// resetInventory snapshots the complete Forgejo listing before callers mutate it.
+func resetInventory[T comparable](c *resetHTTPClient, query string) ([]T, error) {
+	var inventory []T
+	seen := make(map[T]bool)
+	for page := 1; ; page++ {
+		status, body := c.fjReq("GET", fmt.Sprintf("%s&page=%d", query, page))
+		if status != http.StatusOK {
+			return nil, fmt.Errorf("inventaire Forgejo page %d : HTTP %d", page, status)
+		}
+		var objects []T
+		if err := json.Unmarshal([]byte(body), &objects); err != nil {
+			return nil, fmt.Errorf("inventaire Forgejo page %d illisible : %w", page, err)
+		}
+		if objects == nil {
+			return nil, fmt.Errorf("inventaire Forgejo page %d : tableau attendu", page)
+		}
+		for _, object := range objects {
+			if seen[object] {
+				return nil, fmt.Errorf("inventaire Forgejo page %d : objet en double", page)
+			}
+			seen[object] = true
+			inventory = append(inventory, object)
+		}
+		if len(objects) == 0 {
+			return inventory, nil
+		}
+	}
+}
+
+// preuvesSupprimer deletes only evidence for repositories in the acceptance scope.
+func (c *resetHTTPClient) preuvesSupprimer(root string, stdout io.Writer) error {
 	owner := strings.TrimSpace(c.getenv("EVIDENCE_OWNER"))
 	if owner == "" {
 		owner = c.controllerUsr
 	}
-	deleted := 0
-	for {
-		pCode, pBody := c.fjReq("GET", fmt.Sprintf("/packages/%s?type=generic&limit=50&page=1", owner))
-		if pCode != 200 {
-			_, _ = fmt.Fprintf(stderr, "  ⚠ liste des preuves impossible (HTTP %d)\n", pCode)
-			return
-		}
-		var pkgs []struct {
-			Name    string `json:"name"`
-			Version string `json:"version"`
-		}
-		if json.Unmarshal([]byte(pBody), &pkgs) != nil {
-			break
-		}
-		matched := 0
-		roundDeleted := 0
-		for _, p := range pkgs {
-			if !strings.HasPrefix(p.Name, "mca-evidence-") {
-				continue
-			}
-			matched++
-			dCode, _ := c.fjReq("DELETE", fmt.Sprintf("/packages/%s/generic/%s/%s", owner, p.Name, p.Version))
-			if dCode == 204 {
-				deleted++
-				roundDeleted++
-			}
-		}
-		if matched == 0 || roundDeleted == 0 {
-			break
+	closed, err := projects.ClosedRepos(c.recetteDirectory(root), c.platformValuesRepo)
+	if err != nil {
+		return err
+	}
+	targets := make(map[string]bool, len(closed))
+	for _, name := range closed {
+		if name != "mca" {
+			targets["mca-evidence-"+name] = true
 		}
 	}
+
+	type evidence struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	path := "/packages/" + url.PathEscape(owner)
+	query := path + "?type=generic&limit=50"
+	inventory, err := resetInventory[evidence](c, query)
+	if err != nil {
+		return err
+	}
+	deleted := 0
+	protected := make(map[evidence]bool)
+	for _, item := range inventory {
+		if !targets[item.Name] {
+			protected[item] = true
+			continue
+		}
+		status, _ := c.fjReq("DELETE", path+"/generic/"+url.PathEscape(item.Name)+"/"+url.PathEscape(item.Version))
+		if status != http.StatusNoContent {
+			return fmt.Errorf("preuve %s/%s non supprimée (HTTP %d)", item.Name, item.Version, status)
+		}
+		deleted++
+	}
+	remaining, err := resetInventory[evidence](c, query)
+	if err != nil {
+		return err
+	}
+	for _, item := range remaining {
+		if targets[item.Name] {
+			return fmt.Errorf("preuve de recette résiduelle : %s/%s", item.Name, item.Version)
+		}
+		delete(protected, item)
+	}
+	if len(protected) != 0 {
+		return fmt.Errorf("preuves protégées disparues : %d", len(protected))
+	}
 	_, _ = fmt.Fprintf(stdout, "  ✔ preuves de pipelines supprimées : %d version(s)\n", deleted)
+	return nil
 }
 
 // comptesDeTestSupprimer supprime les comptes hors plateforme en rapportant succès et refus HTTP (H194).
-func (c *resetHTTPClient) comptesDeTestSupprimer(stdout, stderr io.Writer) error {
-	uCode, uBody := c.fjReq("GET", "/admin/users?limit=50")
-	if uCode != 200 {
-		return fmt.Errorf("liste des comptes Forgejo impossible (HTTP %d)", uCode)
-	}
-	var users []struct {
+func (c *resetHTTPClient) comptesDeTestSupprimer(stdout io.Writer) error {
+	type account struct {
 		Login string `json:"login"`
 	}
-	if err := json.Unmarshal([]byte(uBody), &users); err != nil {
-		return fmt.Errorf("liste des comptes Forgejo illisible : %w", err)
+	const query = "/admin/users?limit=50"
+	isTarget := func(login string) bool {
+		return login != c.adminUser && login != c.controllerUsr && login != c.renovateUser &&
+			(strings.HasPrefix(login, "test-") || strings.HasPrefix(login, "recette-"))
 	}
+	before, err := resetInventory[account](c, query)
+	if err != nil {
+		return fmt.Errorf("liste des comptes Forgejo : %w", err)
+	}
+	protected := make(map[string]bool)
+	for _, user := range before {
+		if user.Login == "" {
+			return fmt.Errorf("liste des comptes Forgejo : identifiant vide")
+		}
+		if !isTarget(user.Login) {
+			protected[user.Login] = true
+		}
+	}
+
 	deleted := 0
-	for _, u := range users {
-		if u.Login == "" || u.Login == "ci-admin" || u.Login == "mca-controller" || u.Login == "renovate-bot" {
+	for _, user := range before {
+		if !isTarget(user.Login) {
 			continue
 		}
-		dCode, _ := c.fjReq("DELETE", "/admin/users/"+u.Login+"?purge=true")
-		if dCode == 204 {
-			_, _ = fmt.Fprintf(stdout, "  ✔ compte de test %s supprimé\n", u.Login)
+		status, _ := c.fjReq("DELETE", "/admin/users/"+url.PathEscape(user.Login)+"?purge=true")
+		switch status {
+		case http.StatusNoContent:
+			_, _ = fmt.Fprintf(stdout, "  ✔ compte de test %s supprimé\n", user.Login)
 			deleted++
-		} else {
-			_, _ = fmt.Fprintf(stderr, "  ⚠ compte %s non supprimé (HTTP %d)\n", u.Login, dCode)
+		case http.StatusNotFound:
+		default:
+			return fmt.Errorf("compte %s non supprimé (HTTP %d)", user.Login, status)
 		}
+	}
+
+	after, err := resetInventory[account](c, query)
+	if err != nil {
+		return fmt.Errorf("relecture des comptes Forgejo : %w", err)
+	}
+	var failures []error
+	for _, user := range after {
+		if user.Login == "" {
+			return fmt.Errorf("relecture des comptes Forgejo : identifiant vide")
+		}
+		if isTarget(user.Login) {
+			failures = append(failures, fmt.Errorf("compte de recette %s subsiste", user.Login))
+		}
+		delete(protected, user.Login)
+	}
+	for _, user := range before {
+		if protected[user.Login] {
+			failures = append(failures, fmt.Errorf("compte protégé %s a disparu", user.Login))
+		}
+	}
+	if err := errors.Join(failures...); err != nil {
+		return err
 	}
 	if deleted == 0 {
 		_, _ = fmt.Fprintln(stdout, "  ✔ aucun compte de test")

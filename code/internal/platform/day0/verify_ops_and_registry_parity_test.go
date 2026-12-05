@@ -10,22 +10,28 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 )
 
 type verifyOpsRegRunner struct {
+	mu     sync.Mutex
 	fn     func(name string, args []string, stdin string) (string, string, error)
 	calls  []string
 	stdins []string
 }
 
 func (r *verifyOpsRegRunner) Run(_ context.Context, name string, args ...string) (string, string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 	return r.fn(name, args, "")
 }
 
 func (r *verifyOpsRegRunner) RunStdin(_ context.Context, stdin io.Reader, name string, args ...string) (string, string, error) {
 	raw, _ := io.ReadAll(stdin)
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 	r.stdins = append(r.stdins, string(raw))
 	return r.fn(name, args, string(raw))

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/brainztorm/mca/code/internal/platform/projects"
@@ -373,19 +375,19 @@ func TrimClusterNodes(ctx context.Context, cfg *Config, r Runner, stdout, stderr
 	_, _ = fmt.Fprintln(stdout, "==> Libération d'espace disque des nœuds (--trim-nodes)")
 	path := containerDataDir(cfg)
 	freeBefore := formatFreeSpace(macFreeSpace(ctx, r, path))
-	for _, node := range nodes {
+	type result struct {
+		message string
+		err     string
+	}
+	trimNode := func(node string) result {
 		before := allocatedNodeBytes(ctx, r, path, node)
 		dbgOut, dbgErr, derr := r.Run(ctx, "kubectl", cfg.KubectlArgs(
 			"debug", "node/"+node, "-q", "--attach", "--profile=sysadmin",
 			"--image="+alpineImg, "--image-pull-policy=IfNotPresent",
 			"--", "sh", "-c", "sleep 2; fstrim -v /host",
 		)...)
-		// Nettoyage des pods node-debugger résiduels créés pour ce nœud.
-		cleanupNodeDebuggerPods(ctx, cfg, r, node)
 		if derr != nil {
-			_, _ = fmt.Fprintf(stderr, "  ✗ %s : échec fstrim (%s)\n", node, strings.TrimSpace(dbgErr))
-			rc = 1
-			continue
+			return result{err: fmt.Sprintf("  ✗ %s : échec fstrim (%s)\n", node, strings.TrimSpace(dbgErr))}
 		}
 		var evidence string
 		for _, line := range strings.Split(dbgOut+"\n"+dbgErr, "\n") {
@@ -395,13 +397,45 @@ func TrimClusterNodes(ctx context.Context, cfg *Config, r Runner, stdout, stderr
 			}
 		}
 		if evidence == "" {
-			_, _ = fmt.Fprintf(stderr, "  ✗ %s : fstrim terminé sans résultat confirmé\n", node)
-			rc = 1
-			continue
+			return result{err: fmt.Sprintf("  ✗ %s : fstrim terminé sans résultat confirmé\n", node)}
 		}
 		after := allocatedNodeBytes(ctx, r, path, node)
 		used := usedNodeBytes(ctx, cfg, r, node)
-		_, _ = fmt.Fprintf(stdout, "  ✓ %s : alloué sur le Mac %d Go → %d Go (utilisé dans la VM : %d Go) — %s\n", node, before>>30, after>>30, used>>30, evidence)
+		return result{message: fmt.Sprintf("  ✓ %s : alloué sur le Mac %d Go → %d Go (utilisé dans la VM : %d Go) — %s\n", node, before>>30, after>>30, used>>30, evidence)}
+	}
+
+	var pending sync.WaitGroup
+	results := make([]result, len(nodes))
+	seen := make(map[string]bool, len(nodes))
+	for i, node := range nodes {
+		if seen[node] {
+			continue
+		}
+		seen[node] = true
+		if cfg.Env["MCA_RESET_SEQUENTIAL"] == "1" {
+			results[i] = trimNode(node)
+			cleanupNodeDebuggerPods(ctx, cfg, r, node)
+		} else {
+			pending.Go(func() { results[i] = trimNode(node) })
+		}
+	}
+	pending.Wait()
+	if cfg.Env["MCA_RESET_SEQUENTIAL"] != "1" {
+		// Node names can share a prefix. Clean up after every debugger has exited.
+		for _, node := range nodes {
+			if seen[node] {
+				cleanupNodeDebuggerPods(ctx, cfg, r, node)
+				delete(seen, node)
+			}
+		}
+	}
+	for _, item := range results {
+		if item.err != "" {
+			_, _ = io.WriteString(stderr, item.err)
+			rc = 1
+		} else {
+			_, _ = io.WriteString(stdout, item.message)
+		}
 	}
 	freeAfter := formatFreeSpace(macFreeSpace(ctx, r, path))
 	_, _ = fmt.Fprintf(stdout, "  espace libre sur le Mac : %s → %s\n", freeBefore, freeAfter)
@@ -557,55 +591,95 @@ func applyGovernedProjectsContractWithReload(ctx context.Context, cfg *Config, r
 	return setDerogation(`{"data":{"governance_derogations":null,"governance_selfheal":null}}`)
 }
 
-// RunReload exécute `--reload-controller` (C-113) : refuse pendant un test Python, charge l'image contrôleur via kiac et redéploie.
+// RunReload loads and publishes the controller image.
 func RunReload(ctx context.Context, cfg *Config, r Runner, stdout, stderr io.Writer) int {
+	return RunReloadRole(ctx, cfg, r, "controller", stdout, stderr)
+}
+
+// RunReloadRole verifies the archive, loads the image, and publishes it through a checked PR.
+func RunReloadRole(ctx context.Context, cfg *Config, r Runner, role string, stdout, stderr io.Writer) int {
 	if err := NormalizeContext(ctx, cfg, r); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
+	// A targeted rebuild may have changed versions.lock since LoadConfig.
 	if err := cfg.LoadLocalImageRefs(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
-	ctlRef := cfg.Images.Controller
-	if ctlRef == "" {
-		_, _ = fmt.Fprintln(stderr, "Erreur : image du contrôleur introuvable dans versions.lock.")
+	key := ReloadImageKey(role)
+	image := map[string]string{
+		"controller": cfg.Images.Controller, "ciTools": cfg.Images.CITools,
+		"repairNode": cfg.Images.RepairNode, "uiRunner": cfg.Images.UIRunner,
+		"renovate": cfg.Images.Renovate, "restore": cfg.Images.Restore,
+	}[key]
+	if image == "" {
+		_, _ = fmt.Fprintf(stderr, "Erreur : image du rôle %q introuvable dans versions.lock.\n", role)
 		return 1
 	}
 
-	_, _ = fmt.Fprintf(stdout, "==> Rechargement de l'image du contrôleur : %s\n", ctlRef)
-	tarPath, marker, err := controllerArchive(cfg)
+	_, _ = fmt.Fprintf(stdout, "==> Rechargement de l'image %s : %s\n", role, image)
+	tarPath, marker, err := reloadArchive(cfg, image)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
 	if cfg.Platform == PlatformMacOSKiac {
-		if _, _, err := r.Run(ctx, "container", "image", "inspect", ctlRef); err != nil {
+		if _, _, err := r.Run(ctx, "container", "image", "inspect", image); err != nil {
 			if _, _, err := r.Run(ctx, "container", "image", "load", "--input", tarPath); err != nil {
-				_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %v\n", ctlRef, err)
+				_, _ = fmt.Fprintf(stderr, "Erreur : import %s : %v\n", image, err)
 				return 1
 			}
-			if _, _, err := r.Run(ctx, "container", "image", "inspect", ctlRef); err != nil {
-				_, _ = fmt.Fprintf(stderr, "Erreur : image %s absente du magasin.\n", ctlRef)
+			if _, _, err := r.Run(ctx, "container", "image", "inspect", image); err != nil {
+				_, _ = fmt.Fprintf(stderr, "Erreur : image %s absente du magasin.\n", image)
 				return 1
 			}
 		}
-		_, _, err = r.Run(ctx, "kiac", "load", "image", ctlRef, "--name", cfg.ClusterName)
+		_, _, err = r.Run(ctx, "kiac", "load", "image", image, "--name", cfg.ClusterName)
 	} else {
 		_, _, err = r.Run(ctx, "k3s", "ctr", "images", "import", tarPath)
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Erreur : injection de %s : %v\n", ctlRef, err)
+		_, _ = fmt.Fprintf(stderr, "Erreur : injection de %s : %v\n", image, err)
 		return 1
 	}
-	if err := refreshExistingImageLoadMarker(ctx, cfg, r, marker); err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
+	if cfg.Platform == PlatformMacOSKiac {
+		if err := refreshExistingImageLoadMarker(ctx, cfg, r, marker); err != nil {
+			_, _ = fmt.Fprintln(stderr, err)
+			return 1
+		}
+	}
+	pr, err := PublishInfraPR(ctx, cfg, r, "Update "+role+" image", func(repo string) error {
+		path := filepath.Join(repo, publishedImagesPath)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s doit être un fichier ordinaire", publishedImagesPath)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		data, err := updatePublishedImage(raw, key, image)
+		if err != nil {
+			return err
+		}
+		if bytes.Equal(raw, data) {
+			return errInfraAlreadyCurrent
+		}
+		return os.WriteFile(path, data, info.Mode().Perm())
+	})
+	if err != nil && !errors.Is(err, errInfraAlreadyCurrent) {
+		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
 		return 1
 	}
-	reapplyPause(ctx, cfg, r, stdout, stderr)
-	RunTrimNodes(ctx, cfg, r, stdout, stderr)
-	_, _ = fmt.Fprintf(stdout, "  ✓ Contrôleur rechargé avec %s\n", ctlRef)
-	_, _ = fmt.Fprintln(stdout, "  ℹ Pour aligner durablement le dépôt d'infra GitOps sur cette image : mca-platform day0 --reinstall-infra-repo")
+	if pr > 0 {
+		_, _ = fmt.Fprintf(stdout, "  ✓ Image %s publiée par la PR infra-gitops %d\n", image, pr)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "  ✓ Image %s déjà publiée\n", image)
+	}
 	return 0
 }
 

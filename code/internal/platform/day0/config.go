@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
 )
 
 // Mode représente le mode d'exécution choisi en ligne de commande.
@@ -52,8 +51,25 @@ type Options struct {
 	PlatformExplicit bool
 	RootDir          string
 	ProjectArg       string
+	ReloadRole       string
 	ResumeReason     string
 	ExtraArgs        []string
+}
+
+// ReloadImageKey returns the published values key for a supported image role.
+func ReloadImageKey(role string) string {
+	switch role {
+	case "controller", "renovate", "restore":
+		return role
+	case "ci-tools":
+		return "ciTools"
+	case "repair-node":
+		return "repairNode"
+	case "ui-runner":
+		return "uiRunner"
+	default:
+		return ""
+	}
 }
 
 // LocalImages porte les références des images construites localement (lues depuis versions.lock).
@@ -83,10 +99,10 @@ type Config struct {
 
 	Platform PlatformProfile
 
-	ClusterName     string
-	KubeContext     string
-	KiacContext     string
-	KubeCacheDir    string
+	ClusterName  string
+	KubeContext  string
+	KiacContext  string
+	KubeCacheDir string
 
 	RecreateCluster bool
 	ConfirmRecreate string
@@ -124,7 +140,6 @@ type Config struct {
 	ForceImageLoad      bool
 	LocalContract       bool
 
-
 	ForgejoHost        string
 	WoodpeckerHost     string
 	SonarQubeHost      string
@@ -148,7 +163,6 @@ type Config struct {
 	AlpineImage         string
 	RenovateImage       string
 	Images              LocalImages
-
 
 	JalonsEnabled    bool
 	GitOpsManaged    bool
@@ -179,7 +193,7 @@ const HelpText = `DAY-0 KIAC + MCA (moteur Go) : Forgejo -> Woodpecker -> GitOps
   mca-platform day0 --resume-project NAME REASON        reprend un projet arrêté après rollback
   mca-platform day0 --verify                            contrôles non destructifs (0 ok, 1 échec, 3 LLM indisponible)
   mca-platform day0 --renovate-preflight                essai à blanc Renovate puis activation
-  mca-platform day0 --reload-controller                 recharge seule l'image du contrôleur
+  mca-platform day0 --reload ROLE                       publie une image par PR infra-gitops
   mca-platform day0 --trim-nodes                        rend l'espace libéré dans les VM
   mca-platform day0 --reinstall-infra-repo              recrée le dépôt d'infra (CONFIRM_REINSTALL_INFRA)
   mca-platform day0 --update-hosts                      met à jour /etc/hosts sur l'adresse actuelle
@@ -264,7 +278,15 @@ func ParseArgs(args []string) (*Options, error) {
 		}
 		opts.Mode = ModeVerify
 	case "--reload-controller":
-		opts.Mode = ModeReload
+		if len(rest) != 0 {
+			return nil, &UsageError{"--reload-controller ne prend pas d’argument"}
+		}
+		opts.Mode, opts.ReloadRole = ModeReload, "controller"
+	case "--reload":
+		if len(rest) != 1 || ReloadImageKey(rest[0]) == "" {
+			return nil, &UsageError{"--reload exige un rôle : controller, ci-tools, repair-node, ui-runner, renovate ou restore"}
+		}
+		opts.Mode, opts.ReloadRole = ModeReload, rest[0]
 	case "--reinstall-infra-repo":
 		opts.Mode = ModeReinstall
 	case "--renovate-preflight":
@@ -506,10 +528,10 @@ func LoadConfig(opts *Options, processEnv map[string]string) (*Config, error) {
 
 		Platform: platform,
 
-		ClusterName:     clusterName,
-		KubeContext:     kubeCtx,
-		KiacContext:     "kiac-" + clusterName,
-		KubeCacheDir:    kubeCacheDir,
+		ClusterName:  clusterName,
+		KubeContext:  kubeCtx,
+		KiacContext:  "kiac-" + clusterName,
+		KubeCacheDir: kubeCacheDir,
 
 		RecreateCluster: env["RECREATE_CLUSTER"] == "1",
 		ConfirmRecreate: env["CONFIRM_RECREATE"],
@@ -544,7 +566,6 @@ func LoadConfig(opts *Options, processEnv map[string]string) (*Config, error) {
 		NodeRestartMode:     envOr(env, "NODE_RESTART_MODE", "auto"),
 		ForceImageLoad:      env["FORCE_IMAGE_LOAD"] == "1",
 		LocalContract:       env["MCA_LOCAL_CONTRACT"] == "1",
-
 
 		ForgejoHost:        "forgejo.mca.local",
 		WoodpeckerHost:     "woodpecker.mca.local",

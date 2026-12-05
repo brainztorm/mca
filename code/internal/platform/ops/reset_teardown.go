@@ -260,7 +260,8 @@ func (o operation) runDay0(args []string, env map[string]string, stdin io.Reader
 		for key, value := range env {
 			commandEnv = append(commandEnv, key+"="+value)
 		}
-		return day0.RunOptions(context.Background(), opts, env, &day0.ExecRunner{Env: commandEnv}, stdin, stdout, stderr)
+		runner := &day0.ExecRunner{Env: commandEnv, PrepareReload: o.buildReloadImage}
+		return day0.RunOptions(context.Background(), opts, env, runner, stdin, stdout, stderr)
 	}
 	platform := ""
 	if opts.PlatformExplicit {
@@ -315,6 +316,18 @@ func (o operation) runDay0(args []string, env map[string]string, stdin io.Reader
 	}
 	cleanupClusterArtifacts(cfg, stdin, stdout, stderr)
 	return 0
+}
+
+func (o operation) buildReloadImage(_ context.Context, cfg *day0.Config, role string, stdout, stderr io.Writer) int {
+	if cfg.Platform == day0.PlatformLinuxK3s {
+		// Linux imports the archive prepared by the kit builder.
+		return 0
+	}
+	env := o.environment()
+	env["MCA_PLATFORM_DIR"] = cfg.RootDir
+	env["MCA_OFFLINE_REBUILD_GO"] = "1"
+	o.env = env
+	return o.offlineImages([]string{"--platform", drivers.PlatformMacKiac, "--only", role}, nil, stdout, stderr)
 }
 
 // RunTeardown porte `mca-platform teardown` (C-122).

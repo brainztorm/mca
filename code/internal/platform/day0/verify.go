@@ -1,6 +1,7 @@
 package day0
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -266,35 +268,7 @@ func Verify(ctx context.Context, cfg *Config, r Runner, stdout, stderr io.Writer
 		verifyLocalImageAlignment(ctx, &imageConfig, r, summary, imageRefsErr, projects)
 	}
 
-	// 6. Contrôle du tirage d'image depuis le registre local sur chaque nœud.
-	emitJalon(cfg, stdout, "verify-registre", "Elle envoie puis télécharge une image depuis chaque nœud du cluster")
-	if okNodes, totNodes, err := testRegistryPull(ctx, cfg, r, stdout, stderr); err != nil {
-		summary.AddFailed(fmt.Sprintf("registre local : échec du tirage d'image sur les nœuds (%d/%d OK : %v)", okNodes, totNodes, err))
-	} else {
-		summary.AddTested(fmt.Sprintf("registre local : tirage d'image vérifié sur %d/%d nœuds", okNodes, totNodes))
-	}
-
-	// 7. Isolation réseau worker (`netpol-gate` + Job `mca-netpol-test`, C-069).
-	emitJalon(cfg, stdout, "verify-isolation", "Elle vérifie qu'un agent d'IA ne peut rien atteindre d'interdit")
-	if verifyNetworkIsolation(ctx, cfg, r, stdout, stderr) {
-		summary.AddTested("isolation réseau d'un worker conforme")
-	} else {
-		summary.AddFailed("isolation réseau d'un worker NON conforme")
-	}
-
-	// 8. Préflight LLM / oMLX via `mca-llm-preflight` (0 = ok, 3 = indisponible/skipped, 1 = échec).
-	emitJalon(cfg, stdout, "verify-ia", "Elle interroge l'IA configurée")
-	if !cfg.SkipLLMPreflight {
-		rc, cause := PreflightLLM(ctx, cfg, r, stdout, stderr)
-		switch rc {
-		case 0:
-			summary.AddTested("préflight oMLX réussi")
-		case 3:
-			summary.AddSkipped(fmt.Sprintf("préflight oMLX : oMLX indisponible (%s)", cause))
-		default:
-			summary.addFailureWithGuidance("préflight oMLX en échec", "Vérifiez dans le journal l’accès à oMLX depuis les pods de travail.", "")
-		}
-	}
+	verifyKubernetesProbes(ctx, cfg, r, summary, stdout, stderr)
 
 	emitJalon(cfg, stdout, "verify-internet", "Elle vérifie que le cluster joint Internet (base des failles, paquets)")
 	verifyInternet(ctx, cfg, r, summary)
@@ -307,6 +281,63 @@ func Verify(ctx context.Context, cfg *Config, r Runner, stdout, stderr io.Writer
 	emitJalon(cfg, stdout, "fin", "Contrôle terminé")
 	summary.printSummary(stdout, cfg, true)
 	return summary.ExitCode()
+}
+
+func verifyKubernetesProbes(ctx context.Context, cfg *Config, r Runner, summary *StatusSummary, stdout, stderr io.Writer) {
+	type probeOutput struct {
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	}
+	var registry, isolation, llm probeOutput
+	var okNodes, totalNodes, llmCode int
+	var registryErr error
+	var networkOK bool
+	var llmCause string
+
+	// Each probe owns its output buffers. Publish them in report order once the probes finish.
+	var probes sync.WaitGroup
+	probes.Go(func() {
+		emitJalon(cfg, &registry.stdout, "verify-registre", "Elle envoie puis télécharge une image depuis chaque nœud du cluster")
+		okNodes, totalNodes, registryErr = testRegistryPull(ctx, cfg, r, &registry.stdout, &registry.stderr)
+	})
+	probes.Go(func() {
+		emitJalon(cfg, &isolation.stdout, "verify-isolation", "Elle vérifie qu'un agent d'IA ne peut rien atteindre d'interdit")
+		networkOK = verifyNetworkIsolation(ctx, cfg, r, &isolation.stdout, &isolation.stderr)
+	})
+	probes.Go(func() {
+		emitJalon(cfg, &llm.stdout, "verify-ia", "Elle interroge l'IA configurée")
+		if !cfg.SkipLLMPreflight {
+			llmCode, llmCause = PreflightLLM(ctx, cfg, r, &llm.stdout, &llm.stderr)
+		}
+	})
+	probes.Wait()
+
+	for _, output := range []*probeOutput{&registry, &isolation, &llm} {
+		_, _ = output.stdout.WriteTo(stdout)
+		_, _ = output.stderr.WriteTo(stderr)
+	}
+
+	if registryErr != nil {
+		summary.AddFailed(fmt.Sprintf("registre local : échec du tirage d'image sur les nœuds (%d/%d OK : %v)", okNodes, totalNodes, registryErr))
+	} else {
+		summary.AddTested(fmt.Sprintf("registre local : tirage d'image vérifié sur %d/%d nœuds", okNodes, totalNodes))
+	}
+	if networkOK {
+		summary.AddTested("isolation réseau d'un worker conforme")
+	} else {
+		summary.AddFailed("isolation réseau d'un worker NON conforme")
+	}
+	if cfg.SkipLLMPreflight {
+		return
+	}
+	switch llmCode {
+	case 0:
+		summary.AddTested("préflight oMLX réussi")
+	case 3:
+		summary.AddSkipped(fmt.Sprintf("préflight oMLX : oMLX indisponible (%s)", llmCause))
+	default:
+		summary.addFailureWithGuidance("préflight oMLX en échec", "Vérifiez dans le journal l’accès à oMLX depuis les pods de travail.", "")
+	}
 }
 
 func verifyInfraBranchProtection(ctx context.Context, cfg *Config, r Runner, summary *StatusSummary) {

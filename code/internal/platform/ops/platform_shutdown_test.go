@@ -3,6 +3,7 @@ package ops
 import (
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -213,5 +214,39 @@ func TestShutdownMeasuresAndTrimsBeforePowerOff(t *testing.T) {
 				t.Errorf("mesures : %s", &out)
 			}
 		})
+	}
+}
+
+func TestStopAndResetTrimsOnceAndPropagatesResetFailure(t *testing.T) {
+	off := false
+	driver := shutdownTestDriver{stop: func() { off = true }}
+	f, calls := shutdownFixture(t, driver, func(call Command) error {
+		args := strings.Join(call.Args, " ")
+		switch {
+		case strings.Contains(args, "config get-contexts"):
+			return commandOutput("fixture-context")(call)
+		case strings.HasSuffix(args, "/readyz"), strings.Contains(args, "patch "), strings.Contains(args, "get configmap mca-installation"):
+			return nil
+		case strings.Contains(args, "get configmap mca-plateforme-etat"):
+			return commandOutput(`{"data":{"etat":"pause"}}`)(call)
+		case strings.Contains(args, "get nodes"):
+			return commandOutput("fixture-node fixture-node")(call)
+		case strings.Contains(args, "debug node/fixture-node"):
+			return commandOutput("/host: 2 GiB trimmed")(call)
+		}
+		return commandFailure(1)
+	})
+	reset := "reset-fixture"
+	f.env["MCA_RECETTE_SCRIPT"] = reset
+	f.tools[reset] = func(call Command) error {
+		if !slices.Contains(call.ExtraEnv, "MCA_SANS_TRIM=1") {
+			t.Fatal("le reset imbriqué doit laisser fstrim à l’arrêt")
+		}
+		return commandFailure(1)
+	}
+	var output bytes.Buffer
+	rc := f.platform([]string{"--platform", "mac-kiac", "stop-and-reset"}, nil, &output, &output)
+	if rc != 1 || !off || strings.Count(calls.String(), "fstrim -v /host") != 1 {
+		t.Fatalf("exit=%d, arrêt=%t, appels=%s, sortie=%s", rc, off, calls, &output)
 	}
 }

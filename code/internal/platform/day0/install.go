@@ -203,6 +203,19 @@ func parseManifestImages(imagesDir, manifestPath string) ([]string, map[string]s
 	return refs, tars, nil
 }
 
+func runtimeOfflineImages(refs []string) []string {
+	var runtime []string
+	for _, ref := range refs {
+		switch {
+		case strings.HasPrefix(ref, "ghcr.io/renovatebot/renovate:"), strings.HasPrefix(ref, "docker.io/library/python:"),
+			strings.HasPrefix(ref, "mcr.microsoft.com/playwright:"):
+			continue
+		}
+		runtime = append(runtime, ref)
+	}
+	return runtime
+}
+
 func injectOfflineImages(ctx context.Context, cfg *Config, r Runner, clusterCreated bool, stdout io.Writer, storeReady bool) (int, error) {
 	if cfg.Platform != PlatformMacOSKiac {
 		return 0, nil
@@ -241,6 +254,8 @@ func injectOfflineImages(ctx context.Context, cfg *Config, r Runner, clusterCrea
 			return 0, nil
 		}
 	}
+
+	refs = runtimeOfflineImages(refs)
 
 	_, _ = fmt.Fprintf(stdout, "==> Injection de %d images hors ligne dans les nœuds (%s)\n", len(refs), cfg.ClusterName)
 	args := append([]string{"load", "image"}, refs...)
@@ -1021,7 +1036,6 @@ func renderRenovateManifests(cfg *Config, suspendVal string) string {
 	osvScriptMount := ""
 	osvScriptVol := ""
 
-
 	return fmt.Sprintf(`apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -1219,7 +1233,6 @@ func deployMCASystem(ctx context.Context, cfg *Config, r Runner, projects []Proj
 	}); err != nil {
 		return err
 	}
-
 
 	if err := ensureArgoCDAppsRepoSecret(ctx, cfg, r); err != nil {
 		return err
@@ -1722,7 +1735,6 @@ func runInstallFull(ctx context.Context, cfg *Config, r Runner, stdin io.Reader,
 		summary.PrintSummary(stdout, cfg)
 		return 1
 	}
-
 
 	// 11. Initialisation SonarQube (attente UP + porte MCA + .local/secrets/sonar-token.txt).
 	if err := initSonarQube(ctx, cfg, r, stdout); err != nil {

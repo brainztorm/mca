@@ -28,14 +28,15 @@ duree_s = 10
 
 [[commande]]
 id = "offline-images-controller"
-index = "mca-platform offline-images --only controller"
-commande = ["mca-platform", "offline-images", "--only", "controller"]
+index = "mca-platform offline-images --only ROLE"
+commande = ["mca-platform", "offline-images", "--only", "{ROLE}"]
 risque = "orange"
 ancre = "1"
 lancable = true
 confirmation_interne = false
 saisie_possible = false
 duree_s = 180
+parametres = [ { nom = "ROLE", type = "choix", obligatoire = true, choix = ["controller", "ci-tools", "repair-node", "ui-runner", "renovate", "restore"] } ]
 
 [[commande]]
 id = "offline-images-delete-builder"
@@ -144,14 +145,15 @@ duree_s = 300
 
 [[commande]]
 id = "day0-reload-controller"
-index = "mca-platform day0 --reload-controller"
-commande = ["mca-platform", "day0", "--reload-controller"]
+index = "mca-platform day0 --reload ROLE"
+commande = ["mca-platform", "day0", "--reload", "{ROLE}"]
 risque = "orange"
 ancre = "2.7"
 lancable = true
 confirmation_interne = false
 saisie_possible = false
-duree_s = 300
+duree_s = 900
+parametres = [ { nom = "ROLE", type = "choix", obligatoire = true, choix = ["controller", "ci-tools", "repair-node", "ui-runner", "renovate", "restore"] } ]
 
 [[commande]]
 id = "day0-trim-nodes"
@@ -305,17 +307,18 @@ parametres = [ { nom = "NOM", type = "projet", obligatoire = true } ]
 
 [[commande]]
 id = "projets-test-pr"
-index = "mca-platform projects test-pr NAME [--json]"
-commande = ["mca-platform", "projects", "test-pr", "{NOM}", "{FORMAT}"]
+index = "mca-platform projects test-pr NAME [--json] [--watch]"
+commande = ["mca-platform", "projects", "test-pr", "{NOM}", "{FORMAT}", "{WATCH}"]
 risque = "orange"
 ancre = "6.1"
 lancable = true
 confirmation_interne = true
 saisie_possible = true
-duree_s = 30
+duree_s = 930
 parametres = [
     { nom = "NOM", type = "projet", obligatoire = true },
     { nom = "FORMAT", type = "choix", obligatoire = false, choix = ["", "--json"] },
+    { nom = "WATCH", type = "choix", obligatoire = false, choix = ["", "--watch"] },
 ]
 
 [[commande]]

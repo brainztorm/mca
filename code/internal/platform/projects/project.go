@@ -133,13 +133,21 @@ func envIntOr(key string, fallback int) int {
 	return fallback
 }
 
+// RecetteDirectory returns the directory of the locally declared acceptance projects.
+func RecetteDirectory(root, override string) string {
+	if override != "" {
+		return override
+	}
+	return filepath.Join(root, ".local", "projects")
+}
+
 // DefaultConfig construit une Config à partir des variables d'environnement et du dépôt courant.
 func DefaultConfig() Config {
 	root := defaultRoot()
 	envMap := loadPlatformEnv(root)
 	clusterName := cfgEnvOr(envMap, "CLUSTER_NAME", "mca-cluster")
 	kubeCtx := envOr("KUBE_CONTEXT", envOr("CTX", cfgEnvOr(envMap, "KUBE_CONTEXT", clusterName+"-context")))
-	recetteDir := envOr("RECETTE_DIR", filepath.Join(root, ".local", "projects"))
+	recetteDir := RecetteDirectory(root, os.Getenv("RECETTE_DIR"))
 	projectsFile := envOr("PROJECTS_CONFIG_FILE", filepath.Join(root, "config", "projects.yaml"))
 	day0 := envOr("MCA_DAY0_SCRIPT", filepath.Join(root, ".local", "bin", "mca", "darwin-arm64", "mca-platform"))
 	return Config{
@@ -524,8 +532,12 @@ func (d *Deps) sonarDeleteKey(key string, stdout io.Writer) error {
 }
 
 func (d *Deps) controllerState() ([]byte, error) {
+	return d.controllerStateContext(context.Background())
+}
+
+func (d *Deps) controllerStateContext(ctx context.Context) ([]byte, error) {
 	if d.Config.ControllerBaseURL != "" {
-		req, err := http.NewRequest("GET", strings.TrimRight(d.Config.ControllerBaseURL, "/")+"/api/state", nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(d.Config.ControllerBaseURL, "/")+"/api/state", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -546,8 +558,12 @@ func (d *Deps) controllerState() ([]byte, error) {
 		}
 		return raw, nil
 	}
-	out, err := d.RunKubectl("-n", "mca-system", "exec", "deploy/mca-controller", "-c", "controller", "--",
-		"sh", "-c", `wget -q -O - --header "Authorization: Bearer $MCA_API_TOKEN" http://127.0.0.1:8000/api/state`)
+	args := []string{"-n", "mca-system", "exec", "deploy/mca-controller", "-c", "controller", "--",
+		"sh", "-c", `wget -q -O - --header "Authorization: Bearer $MCA_API_TOKEN" http://127.0.0.1:8000/api/state`}
+	if deadline, ok := ctx.Deadline(); ok {
+		args = append([]string{"--request-timeout=" + min(10*time.Second, max(time.Millisecond, time.Until(deadline))).String()}, args...)
+	}
+	out, err := d.RunKubectl(args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1571,26 +1587,26 @@ func (d *Deps) observeStatus(name string, asJSON bool, stdout io.Writer) error {
 	repairJobsStr := d.observeRepairJobs(name)
 	nameCopy, repoCopy, whenCopy := name, repo, when
 	doc := &etatformat.RawReleve{
-		Name:          &nameCopy,
-		Repo:          &repoCopy,
-		When:          &whenCopy,
-		PRs:           prs,
-		State:         &stateObj,
-		Production:    prodObj,
-		Previews:      previews,
-		RenovateJob:   renovateJobObj,
-		RepairJobs:    &repairJobsStr,
-		Issues:        issues,
+		Name:        &nameCopy,
+		Repo:        &repoCopy,
+		When:        &whenCopy,
+		PRs:         prs,
+		State:       &stateObj,
+		Production:  prodObj,
+		Previews:    previews,
+		RenovateJob: renovateJobObj,
+		RepairJobs:  &repairJobsStr,
+		Issues:      issues,
 		Hosts: &etatformat.RawHosts{
 			Forgejo:    etatformat.NewScalarString(d.Config.ForgejoHost),
 			Woodpecker: etatformat.NewScalarString(d.Config.WoodpeckerHost),
 			SonarQube:  etatformat.NewScalarString(d.Config.SonarHost),
 		},
-		Woodpecker:    wpData,
-		Comments:      comments,
-		Nodes:         nodesObj,
-		Plateforme:    plateformeObj,
-		Warnings:      warnings,
+		Woodpecker: wpData,
+		Comments:   comments,
+		Nodes:      nodesObj,
+		Plateforme: plateformeObj,
+		Warnings:   warnings,
 	}
 	built := etatformat.Build(doc)
 	if asJSON {
@@ -1608,7 +1624,7 @@ func (d *Deps) observeStatus(name string, asJSON bool, stdout io.Writer) error {
 const projectUsage = `usage : mca-platform projects <status|remove-declared|test-pr> [NOM] [options]
   status [NOM] [--json]            observation complète du projet (texte ou JSON)
   remove-declared NOM [--yes]      retrait d'un projet déclaré dans config/projects.yaml
-  test-pr NOM [--yes] [--json]     ouvre une PR de régression volontaire pour valider la boucle IA
+  test-pr NOM [--yes] [--json] [--watch [--timeout DURATION]]     ouvre une PR de régression volontaire pour valider la boucle IA
 `
 
 // RunProject exécute la gestion des projets MCA (alias de RunProjects).
@@ -1706,8 +1722,26 @@ func runProjectWith(args []string, stdin io.Reader, stdout, stderr io.Writer, de
 		name := ""
 		yes := false
 		asJSON := false
-		for _, a := range args[1:] {
+		watch := false
+		timeout, timeoutSet := 15*time.Minute, false
+		for i := 1; i < len(args); i++ {
+			a := args[i]
 			switch a {
+			case "--watch":
+				watch = true
+			case "--timeout":
+				if i+1 == len(args) {
+					_, _ = fmt.Fprintln(stderr, "Erreur : durée attendue après --timeout")
+					return 2
+				}
+				i++
+				var err error
+				timeout, err = time.ParseDuration(args[i])
+				if err != nil || timeout <= 0 {
+					_, _ = fmt.Fprintln(stderr, "Erreur : --timeout exige une durée positive (ex. 15m)")
+					return 2
+				}
+				timeoutSet = true
 			case "--yes":
 				yes = true
 			case "--json":
@@ -1724,10 +1758,21 @@ func runProjectWith(args []string, stdin io.Reader, stdout, stderr io.Writer, de
 			}
 		}
 		if name == "" {
-			_, _ = fmt.Fprintln(stderr, "Erreur : nom de projet attendu : mca-platform projects test-pr NOM [--yes] [--json]")
+			_, _ = fmt.Fprintln(stderr, "Erreur : nom de projet attendu : mca-platform projects test-pr NOM [--yes] [--json] [--watch [--timeout DURATION]]")
 			return 2
 		}
-		if err := TestPR(d, name, yes, asJSON, stdin, stdout, stderr); err != nil {
+		if !watch {
+			if timeoutSet {
+				_, _ = fmt.Fprintln(stderr, "Erreur : --timeout exige --watch")
+				return 2
+			}
+			timeout = 0
+		}
+		if err := testPR(d, name, yes, asJSON, timeout, stdin, stdout, stderr); err != nil {
+			var status testPRExitStatus
+			if errors.As(err, &status) {
+				return int(status)
+			}
 			_, _ = fmt.Fprintf(stderr, "%s\n", err.Error())
 			return 1
 		}

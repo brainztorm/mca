@@ -160,7 +160,7 @@ func (o operation) checkOfflineRequirements(root, targetArch string, specs []loc
 	}
 	_, _ = fmt.Fprintln(stdout, "  ✔ Aucun tag latest.")
 	if targeted {
-		_, _ = fmt.Fprintln(stdout, "Détection de dérive ignorée (--only controller ; un passage complet la refait).")
+		_, _ = fmt.Fprintln(stdout, "Détection de dérive ignorée (--only ; un passage complet la refait).")
 		return nil
 	}
 	work, err := os.MkdirTemp("", "mca-drift-")

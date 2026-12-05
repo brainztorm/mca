@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/brainztorm/mca/code/internal/platform/day0"
 	"github.com/brainztorm/mca/code/internal/platform/projects"
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -212,6 +214,7 @@ type resetHTTPClient struct {
 	adminPass          string
 	sonarPass          string
 	controllerUsr      string
+	renovateUser       string
 	platformValuesRepo string
 	wpToken            string
 }
@@ -264,6 +267,7 @@ func (o operation) newResetHTTPClient(cfg *FolderConfig) (*resetHTTPClient, erro
 		adminPass:          o.loadResetSecret(root, "FORGEJO_ADMIN_PASSWORD", "ChangeMe123!"),
 		sonarPass:          o.loadResetSecret(root, "SONAR_ADMIN_PASSWORD", "SonarChangeMe123!"),
 		controllerUsr:      o.envValue(root, "CONTROLLER_USER", "mca-controller"),
+		renovateUser:       o.envValue(root, "RENOVATE_USER", "renovate-bot"),
 		platformValuesRepo: o.envValue(root, "PLATFORM_VALUES_REPO", "platform-values"),
 		wpToken:            wpTok,
 	}, nil
@@ -704,7 +708,7 @@ func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, st
 	ctxName := cfg.KubeContext
 	root := cfg.PlatformDir
 	projectsFile := filepath.Join(root, "config", "projects.yaml")
-	recetteDir := filepath.Join(root, "code", "mca", "acceptance")
+	recetteDir := o.recetteDirectory(root)
 	stateFile := o.stateFilePath(root)
 
 	client, err := o.newResetHTTPClient(cfg)
@@ -741,10 +745,17 @@ func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, st
 	}
 
 	// 4. Inventaire des projets de recette (dossiers avec contract.yaml uniquement) et retrait ciblé (H186-H189).
-	recetteProjects, _ := projects.RecetteProjects(recetteDir)
+	recetteProjects, err := projects.RecetteProjects(recetteDir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "Erreur : inventaire des projets de recette : %v\n", err)
+		return 1
+	}
 	recetteSet := make(map[string]bool, len(recetteProjects))
 	var toRemove []string
 	for _, n := range recetteProjects {
+		if n == "mca" {
+			continue
+		}
 		recetteSet[n] = true
 		traces := o.projectTracesReset(ctxName, projectsFile, client, n)
 		if len(traces) > 0 {
@@ -778,22 +789,25 @@ func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, st
 	// 7. Suppression des analyses SonarQube antérieures à T0 (H192).
 	o.platformMilestone(stdout, "sonar-vierge", "SonarQube est vidé des analyses des campagnes précédentes")
 	protectedSonar := buildProtectedSonarSetYAML(root, recetteSet)
-	if err := client.sonarSupprimerAvant(t0Platform, protectedSonar, stdout); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
-		return 1
-	}
-
-	// 8. Contrôle final cumulatif GO / NO-GO (H193).
-	if err := o.recetteVerifierVierge(cfg, client, t0Platform, protectedSonar, stdout, stderr); err != nil {
-		return 1
-	}
-
-	// 9. Preuves et comptes de test (H194).
-	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : preuves et comptes de test")
+	// Les nettoyages SonarQube et des preuves Forgejo ne partagent aucun objet.
 	o.platformMilestone(stdout, "traces", "Les traces des tests précédents sont effacées (preuves, comptes de test)")
-	client.preuvesSupprimer(stdout, stderr)
-	if err := client.comptesDeTestSupprimer(stdout, stderr); err != nil {
+	if err := runIndependentResetSteps(o.getenv("MCA_RESET_SEQUENTIAL") == "1", stdout,
+		func(w io.Writer) error { return client.sonarSupprimerAvant(t0Platform, protectedSonar, w) },
+		func(w io.Writer) error {
+			_, _ = fmt.Fprintln(w, "\n==> Remise à zéro de la recette : preuves et comptes de test")
+			return client.preuvesSupprimer(root, w)
+		},
+	); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
+		return 1
+	}
+	if err := client.comptesDeTestSupprimer(stdout); err != nil {
+		_, _ = fmt.Fprintf(stderr, "Erreur : %v\n", err)
+		return 1
+	}
+
+	// 9. Contrôle final cumulatif GO / NO-GO (H193).
+	if err := o.recetteVerifierVierge(cfg, client, t0Platform, protectedSonar, stdout, stderr); err != nil {
 		return 1
 	}
 
@@ -815,6 +829,12 @@ func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, st
 		}
 	}
 
+	o.platformMilestone(stdout, "verify", "Contrôle final de la plateforme")
+	if rc := o.runDay0Subcommand([]string{"--root", root, "--verify"}, nil, nil, stdout, stderr); rc != 0 {
+		_, _ = fmt.Fprintf(stderr, "Erreur : contrôle final day0 --verify (code %d)\n", rc)
+		return 1
+	}
+
 	// 12. Durée mesurée, effacement de test_coupe et bilan final Quick Start (H196).
 	o.recordResetDurationAndClearTestCoupe(ctxName, stateFile, int64(time.Since(startWall).Seconds()))
 	_, _ = fmt.Fprintln(stdout, "\n==> Remise à zéro de la recette : terminée")
@@ -826,6 +846,27 @@ func (o operation) runInternalStopResetBody(cfg *FolderConfig, sansTrim bool, st
 	_, _ = fmt.Fprintln(stdout, "  L'installation, les images et la production de demo-app (même image) n'ont pas été touchées.")
 	o.platformMilestone(stdout, "fin", "Remise à zéro terminée")
 	return 0
+}
+
+func runIndependentResetSteps(sequential bool, stdout io.Writer, steps ...func(io.Writer) error) error {
+	if sequential {
+		for _, step := range steps {
+			if err := step(stdout); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	var group errgroup.Group
+	output := make([]bytes.Buffer, len(steps))
+	for i, step := range steps {
+		group.Go(func() error { return step(&output[i]) })
+	}
+	err := group.Wait()
+	for i := range output {
+		_, _ = output[i].WriteTo(stdout)
+	}
+	return err
 }
 
 func (o operation) waitControllerHealthy(ctxName string) bool {

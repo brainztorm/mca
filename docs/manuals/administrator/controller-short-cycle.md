@@ -1,45 +1,28 @@
-# Cycle court de développement du contrôleur
+# Cycle court de développement des images MCA
 
-Ce document décrit l'outil de développement permettant de rendre rapidement effective une modification du contrôleur Go (`mca-controller`) sur le cluster de test `mca-cluster`.
+Le cycle court de Day-0 reconstruit une image locale, met à jour son archive dans le cache hors ligne et la charge dans les nœuds du banc de test. Il ouvre ensuite une PR sur `infra-gitops` pour modifier la référence du rôle dans `mca/services/values-published.yaml`. La fusion par l'API Forgejo attend le succès d'`infra-check` sur le commit de la PR. Argo CD applique la révision fusionnée.
 
-> **Rappel (`AGENTS.md` règle n° 4, R12)** : ce cycle court est un outil de développement sur banc de test. En exploitation normale, une plateforme est administrée via Pull Request sur son dépôt `infra-gitops`.
+## Prérequis
 
----
+- Contrôles Go du changement au vert.
+- Cluster de test sain (`mca-platform platform diagnose`) et au moins 100 Go libres (`df -h /System/Volumes/Data`). En exploitation normale, l'administrateur publie ses changements par PR sur `infra-gitops`.
 
-## 1. Prérequis
-
-- Contrôles automatiques verts (`mca-check --all`) ;
-- Cluster de test sain (`mca-platform platform diagnose`) et ≥ 100 Go libres (`df -h /System/Volumes/Data`).
-
----
-
-## 2. Reconstruire et recharger le contrôleur
+## Recharger une image
 
 ```bash
-go -C code run ./cmd/mca-build -images-only
-mca-platform offline-images --only controller
-mca-platform day0 --reload-controller
+mca-platform day0 --reload controller
 mca-platform day0 --verify
 ```
 
-Attendu : `EXIT=0` et `Verdict : GO`.
+Sur le banc kiac, Day-0 compile les binaires du rôle. Sous Linux, il importe l’archive du kit préparé. Remplacez `controller` par `ci-tools`, `repair-node`, `ui-runner`, `renovate` ou `restore` selon le rôle modifié. `--reload-controller` est un alias pour le contrôleur. `mca-platform offline-images --only ROLE` permet de préparer uniquement l'archive et les métadonnées du kit.
 
----
+Pour revenir à la référence précédente, ouvrez une PR de réversion sur `infra-gitops` et fusionnez-la après le succès d'`infra-check`.
 
-## 3. Si les manifestes `infra-gitops` du banc ont aussi changé
-
-Uniquement sur banc de test et après accord explicite (efface l'historique du dépôt `infra-gitops` dans Forgejo) :
-
-```bash
-CONFIRM_REINSTALL_INFRA=mca-cluster mca-platform day0 --reinstall-infra-repo
-mca-platform day0 --verify
-```
-
----
-
-## 4. Preuve rapide de la boucle MCO/MCS
+## Suivre une PR de régression
 
 ```bash
 mca-platform platform production
-mca-platform projects test-pr demo-app --yes --json
+mca-platform projects test-pr demo-app --yes --watch --timeout 15m
 ```
+
+La commande suit les nouveaux SHA et numéros de pipeline pendant la réparation. Elle affiche la fusion pendant l'attente de promotion, puis confirme le digest promu, indique que la promotion est couverte par une PR suivante ou rapporte l'échec. Ajoutez `--json` pour obtenir un objet par ligne à chaque changement d'état.

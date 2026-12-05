@@ -3,6 +3,7 @@ package projects
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -168,6 +169,10 @@ func selectModifiableTarget(proj declaredProjectEntry) (string, error) {
 }
 
 func (d *Deps) forgejoBasicJSON(baseURL, user, pass, method, path string, payload any) (int, []byte, error) {
+	return d.forgejoBasicJSONContext(context.Background(), baseURL, user, pass, method, path, payload)
+}
+
+func (d *Deps) forgejoBasicJSONContext(ctx context.Context, baseURL, user, pass, method, path string, payload any) (int, []byte, error) {
 	var bodyReader io.Reader
 	if payload != nil {
 		raw, err := json.Marshal(payload)
@@ -176,7 +181,7 @@ func (d *Deps) forgejoBasicJSON(baseURL, user, pass, method, path string, payloa
 		}
 		bodyReader = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequest(method, strings.TrimRight(baseURL, "/")+path, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(baseURL, "/")+path, bodyReader)
 	if err != nil {
 		return 0, nil, redactSecret(err, pass)
 	}
@@ -205,6 +210,10 @@ func (d *Deps) forgejoBasicJSON(baseURL, user, pass, method, path string, payloa
 // TestPR ouvre une PR de régression volontaire sur un projet déclaré et activé dans config/projects.yaml
 // pour vérifier la boucle de réparation automatique MCA (décision 13.2).
 func TestPR(deps *Deps, name string, yes, asJSON bool, stdin io.Reader, stdout, stderr io.Writer) error {
+	return testPR(deps, name, yes, asJSON, 0, stdin, stdout, stderr)
+}
+
+func testPR(deps *Deps, name string, yes, asJSON bool, watch time.Duration, stdin io.Reader, stdout, stderr io.Writer) error {
 	d := deps.normalize()
 	if stdout == nil {
 		stdout = io.Discard
@@ -357,6 +366,11 @@ func TestPR(deps *Deps, name string, yes, asJSON bool, stdin io.Reader, stdout, 
 		Branch:  branch,
 		PR:      prResp.Number,
 		URL:     prResp.HTMLURL,
+	}
+	if watch > 0 {
+		return d.watchTestPR(res, ForgeCredentials{
+			AdminUser: adminUser, AdminPass: adminPass, ForgejoBaseURL: forgejoBaseURL,
+		}, watch, asJSON, stdout)
 	}
 	if asJSON {
 		enc, err := json.Marshal(res)

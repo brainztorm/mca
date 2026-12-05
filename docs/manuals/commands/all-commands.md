@@ -14,7 +14,7 @@ Toutes les commandes supposent que `.local/bin/mca/darwin-arm64` est dans votre 
 |---|---|---|---|
 | `mca-platform offline-images` | 🟠 | Télécharge les images OCI de la plateforme et construit les images locales manquantes | 1 |
 | `mca-platform offline-images --check` | 🟢 | Contrôle l'intégrité du cache d'images OCI sans rien télécharger | 1 |
-| `mca-platform offline-images --only controller` | 🟠 | Reconstruit uniquement l'image locale du contrôleur dans le cache existant | 1 |
+| `mca-platform offline-images --only ROLE` | 🟠 | Reconstruit l'image du rôle et met à jour le cache existant | 1 |
 | `mca-platform offline-images --delete-builder` | 🟠 | Recrée le cache d'images après suppression du builder local | 1 |
 | `mca-platform day0` | 🟠 | Installe ou réconcilie la plateforme MCA (cluster `mca-cluster`, Forgejo, Woodpecker, SonarQube, Argo CD, contrôleur) | 2 |
 | `mca-platform day0 --finalize` | 🟠 | Finalise la phase 2 du Day-0 après enregistrement du jeton Woodpecker | 2.2 |
@@ -24,7 +24,7 @@ Toutes les commandes supposent que `.local/bin/mca/darwin-arm64` est dans votre 
 | `mca-platform day0 --remove-project NOM` | 🔴 | Retire complètement un projet déclaré (Woodpecker, Forgejo, Argo CD, contrôleur) | 2.4 |
 | `mca-platform day0 --resume-project NOM "RAISON"` | 🟠 | Lève l'arrêt automatique d'un projet en consignant la raison | 2.5 |
 | `mca-platform day0 --renovate-preflight` | 🟠 | Exécute un essai à blanc de Renovate sans pousser de PR | 2.6 |
-| `mca-platform day0 --reload-controller` | 🟠 | Injecte l'image locale du contrôleur dans les nœuds et redémarre son déploiement | 2.7 |
+| `mca-platform day0 --reload ROLE` | 🟠 | Reconstruit et injecte une image, puis la publie par PR infra-gitops | 2.7 |
 | `mca-platform day0 --trim-nodes` | 🟠 | Exécute `fstrim` dans les nœuds du cluster pour rendre l'espace disque au Mac | 2.8 |
 | `mca-platform day0 --destroy` | 🔴 | Supprime le cluster `mca-cluster` et nettoie son contexte local | 2.9 |
 | `mca-platform hosts --update-hosts` | 🟠 | Met à jour `/etc/hosts` pour `*.mca.local` avec les adresses IP courantes des VM | 2.11 |
@@ -37,7 +37,7 @@ Toutes les commandes supposent que `.local/bin/mca/darwin-arm64` est dans votre 
 | `mca-platform reset platform` | 🔴 | Supprime puis réinstalle la plateforme à partir du cache d'images local | 5.2 |
 | `mca-platform projects status [NAME] [--json]` | 🟢 | Affiche l'état détaillé des projets déclarés et de leur déploiement | 6.1 |
 | `mca-platform projects remove-declared NAME` | 🔴 | Retire un projet déclaré (hors `demo-app`) avec vérification complète | 6.1 |
-| `mca-platform projects test-pr NAME [--json]` | 🟠 | Ouvre une PR de régression contrôlée pour éprouver la boucle MCO/MCS et la réparation IA | 6.1 |
+| `mca-platform projects test-pr NAME [--json] [--watch]` | 🟠 | Ouvre une PR de régression contrôlée pour éprouver la boucle MCO/MCS et la réparation IA | 6.1 |
 | `mca-tools etat-format FICHIER.json [--json]` | 🟢 | Met en forme un fichier d'état JSON de la plateforme | 6.4 |
 | `mca-check --all` | 🟢 | Lance les 5 contrôles automatiques du dépôt (`go-vet`, `go-test`, `golangci-lint`, `check-project-rules`, `controller-doc`) | 7 |
 | `mca-tools check-project-rules` | 🟢 | Vérifie la conformité du dépôt aux règles de `PROJECT_RULES.md` | 7 |
@@ -65,7 +65,7 @@ Prépare `.local/offline-images/` (archives OCI, manifeste et construction local
 ```bash
 mca-platform offline-images                  # prépare ou complète le cache complet
 mca-platform offline-images --check          # contrôle l'intégrité sans téléchargement
-mca-platform offline-images --only controller # reconstruit uniquement l'image du contrôleur
+mca-platform offline-images --only ROLE       # reconstruit l'image du rôle et met à jour le cache
 mca-platform offline-images --delete-builder # nettoie le builder avant reconstruction
 ```
 
@@ -125,13 +125,15 @@ Lance un Job Renovate en mode essai à blanc (`--dry-run`) afin de vérifier la 
 mca-platform day0 --renovate-preflight
 ```
 
-### 2.7 Rechargement rapide du contrôleur (`--reload-controller`)
+### 2.7 Rechargement rapide d'une image (`--reload ROLE`)
 
-Injecte l'image locale `local/mca-controller` dans les nœuds du cluster et relance le déploiement `mca-controller` (outil de développement, voir `docs/manuals/administrator/controller-short-cycle.md`).
+Reconstruit l'image du rôle, met à jour son archive et charge l'image dans les nœuds. La commande ouvre une PR sur `infra-gitops` qui modifie `values-published.yaml`, attend le succès d'`infra-check` et fusionne par l'API Forgejo.
 
 ```bash
-mca-platform day0 --reload-controller
+mca-platform day0 --reload controller
 ```
+
+Rôles pour `day0 --reload` et `offline-images --only` : `controller`, `ci-tools`, `repair-node`, `ui-runner`, `renovate` et `restore`. L'alias `--reload-controller` reste disponible.
 
 ### 2.8 Récupération d'espace disque des nœuds (`--trim-nodes`)
 
@@ -225,10 +227,12 @@ Consulte l'état des projets déclarés, retire un projet déclaré hors `demo-a
 ```bash
 mca-platform projects status [NAME] [--json]
 mca-platform projects remove-declared NAME
-mca-platform projects test-pr NAME [--json]
+mca-platform projects test-pr NAME [--json] [--watch]
 ```
 
-Options utiles de `test-pr` : `--yes` (sans invite interactive en mode automatisé), `--json` (sortie structurée sans mot de passe).
+Utilisez `--yes` pour confirmer en mode automatisé. Avec `--watch`, le suivi continue après la fusion jusqu'au résultat de la promotion. `--timeout DURATION` fixe le délai du suivi (15 minutes par défaut). `--json` produit un objet JSON à l'ouverture, ou un objet par ligne et par changement d'état avec `--watch`.
+
+Le suivi renvoie 0 pour `promoted` (digest confirmé) ou `superseded` (promotion couverte par une PR suivante), 1 pour `rolled-back`, `escalated` ou `closed`, et 124 pour `timeout`.
 
 ### 6.4 Formatage d'état (`mca-tools etat-format`)
 

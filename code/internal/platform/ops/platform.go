@@ -646,7 +646,7 @@ func (o operation) runPlatformStatus(drv drivers.Driver, cfg *FolderConfig, args
 		}
 	}
 	if st.TestCoupe != nil {
-		_, _ = fmt.Fprintln(stdout, "  Un test a été coupé : mca-platform reset reset pour remettre les tests à zéro")
+		_, _ = fmt.Fprintln(stdout, "  Un test a été coupé : mca-platform reset acceptance pour remettre les tests à zéro")
 	}
 	return 0
 }
@@ -905,7 +905,7 @@ func (o operation) runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withRe
 			resetRC = o.runInternalStopReset(cfg, stdout, stderr)
 		}
 		if resetRC != 0 {
-			_, _ = fmt.Fprintln(stderr, "  ⚠ remise à zéro des tests incomplète : l'arrêt continue ; à relancer après Démarrer (mca-platform reset reset)")
+			_, _ = fmt.Fprintln(stderr, "  ⚠ remise à zéro des tests incomplète : l'arrêt continue ; à relancer après Démarrer (mca-platform reset acceptance)")
 			testCoupe = true
 			warnings = append(warnings, "remise à zéro des tests incomplète")
 		}
@@ -1027,6 +1027,9 @@ func (o operation) runPlatformStop(drv drivers.Driver, cfg *FolderConfig, withRe
 		_, _ = fmt.Fprintf(stdout, "  À noter : %s ;\n", strings.Join(warnings, " ; "))
 	}
 	_, _ = fmt.Fprintln(stdout, "  Pour reprendre : mca-platform platform start")
+	if withReset && testCoupe {
+		return 1
+	}
 	return 0
 }
 
@@ -1343,7 +1346,7 @@ func (o operation) runPlatformStart(drv drivers.Driver, cfg *FolderConfig, args 
 			_ = UpdateStateFile(stateFile, func(m map[string]any) {
 				m["test_coupe"] = now
 			})
-			_, _ = fmt.Fprintln(stdout, "  Un test a été coupé : projets de démonstration laissés en place ; mca-platform reset reset pour remettre les tests à zéro.")
+			_, _ = fmt.Fprintln(stdout, "  Un test a été coupé : projets de démonstration laissés en place ; mca-platform reset acceptance pour remettre les tests à zéro.")
 		}
 	case "production":
 		_, _ = fmt.Fprintln(stdout, "  La plateforme était en production avant la coupure : reprise en production.")

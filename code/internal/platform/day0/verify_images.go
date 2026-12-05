@@ -136,6 +136,9 @@ func storeMatchesArchive(ctx context.Context, r Runner, items []storeImage, entr
 	if matches != 1 {
 		return false
 	}
+	if digest := inspectedStoreManifest(ctx, r, entry.ref); digest != "" {
+		return digest == entry.digest
+	}
 	dir, err := os.MkdirTemp("", "mca-store-digest-*")
 	if err != nil {
 		return false
@@ -144,6 +147,30 @@ func storeMatchesArchive(ctx context.Context, r Runner, items []storeImage, entr
 	path := filepath.Join(dir, "image.tar")
 	_, _, err = r.Run(ctx, "container", "image", "save", "--platform", "linux/arm64", "--output", path, entry.ref)
 	return err == nil && entry.verifyManifest(path, "arm64") == nil
+}
+
+func inspectedStoreManifest(ctx context.Context, r Runner, ref string) string {
+	raw, _, err := r.Run(ctx, "container", "image", "inspect", ref)
+	var images []struct {
+		Variants []struct {
+			Digest   string       `json:"digest"`
+			Platform oci.Platform `json:"platform"`
+		} `json:"variants"`
+	}
+	if err != nil || json.Unmarshal([]byte(raw), &images) != nil || len(images) != 1 {
+		return ""
+	}
+	var digest string
+	for _, variant := range images[0].Variants {
+		if variant.Platform != (oci.Platform{Architecture: "arm64", OS: "linux"}) {
+			continue
+		}
+		if digest != "" || !manifestDigest.MatchString(variant.Digest) {
+			return ""
+		}
+		digest = variant.Digest
+	}
+	return digest
 }
 
 func workloadMatchesArchive(ctx context.Context, cfg *Config, r Runner, digests *oci.OCIDigests) (deploymentOK, podOK bool) {

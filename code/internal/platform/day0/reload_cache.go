@@ -19,10 +19,13 @@ func (p PlatformProfile) imageArchitecture() string {
 
 // Renvoie l'archive et le marqueur du manifeste après intégrité et fraîcheur.
 func controllerArchive(cfg *Config) (string, string, error) {
+	return reloadArchive(cfg, cfg.Images.Controller)
+}
+
+func reloadArchive(cfg *Config, ref string) (string, string, error) {
 	if err := oci.VerifySHA256SUMSFile(cfg.ImagesDir, filepath.Join(cfg.ImagesDir, "SHA256SUMS")); err != nil {
 		return "", "", fmt.Errorf("SHA256SUMS : %w", err)
 	}
-	ref := cfg.Images.Controller
 	lock, err := os.ReadFile(filepath.Join(cfg.ImagesDir, "versions.lock"))
 	if err != nil {
 		return "", "", err

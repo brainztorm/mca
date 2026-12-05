@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type fakeRepoMeta struct {
@@ -59,7 +60,14 @@ type stopResetFakePlatform struct {
 	fjPulls         map[string][]fakeDatedItem
 	fjIssues        map[string][]fakeDatedItem
 	fjUsers         []string
+	fjUserReads     []int
+	fjUserDeletes   []string
+	fjUserListError string
+	fjUserDisappear string
 	fjUserDelCodes  map[string]int
+	packagePages    []int
+	packageDeletes  int
+	packageError    string
 	fjPackages      map[string][]struct{ Name, Version string }
 	wpRepos         map[string]int64
 	sonarProjects   map[string]string
@@ -94,13 +102,13 @@ func newStopResetFakePlatform(t *testing.T) *stopResetFakePlatform {
 		"config",
 		".local/secrets",
 		".local/state",
-		"code/mca/acceptance/demo-break",
+		".local/projects/demo-break",
 	} {
 		if err := os.MkdirAll(filepath.Join(root, rel), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, "code/mca/acceptance/demo-break/contract.yaml"), []byte("name: demo-break\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".local/projects/demo-break/contract.yaml"), []byte("name: demo-break\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, ".local/secrets/woodpecker-token.txt"), []byte("tok-wp-test\n"), 0o600); err != nil {
@@ -282,8 +290,26 @@ func (fp *stopResetFakePlatform) handleHTTP(w http.ResponseWriter, r *http.Reque
 		type usr struct {
 			Login string `json:"login"`
 		}
-		out := make([]usr, 0, len(fp.fjUsers))
-		for _, u := range fp.fjUsers {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if page < 1 || r.URL.Query().Get("limit") != "50" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		fp.fjUserReads = append(fp.fjUserReads, page)
+		if page == 2 {
+			switch fp.fjUserListError {
+			case "http":
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			case "json":
+				_, _ = io.WriteString(w, "[broken")
+				return
+			}
+		}
+		start := min(len(fp.fjUsers), (page-1)*50)
+		end := min(len(fp.fjUsers), start+50)
+		out := make([]usr, 0, end-start)
+		for _, u := range fp.fjUsers[start:end] {
 			out = append(out, usr{Login: u})
 		}
 		_ = json.NewEncoder(w).Encode(out)
@@ -291,11 +317,21 @@ func (fp *stopResetFakePlatform) handleHTTP(w http.ResponseWriter, r *http.Reque
 	}
 	if strings.HasPrefix(p, "/api/v1/admin/users/") && r.Method == http.MethodDelete {
 		u := strings.TrimPrefix(p, "/api/v1/admin/users/")
-		if code, ok := fp.fjUserDelCodes[u]; ok {
-			w.WriteHeader(code)
+		if r.URL.Query().Get("purge") != "true" {
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		fp.fjUserDeletes = append(fp.fjUserDeletes, u)
+		code, simulated := fp.fjUserDelCodes[u]
+		if !simulated || code == http.StatusNotFound {
+			fp.fjUsers = slices.DeleteFunc(fp.fjUsers, func(login string) bool {
+				return login == u || login == fp.fjUserDisappear
+			})
+		}
+		if !simulated {
+			code = http.StatusNoContent
+		}
+		w.WriteHeader(code)
 		return
 	}
 	if strings.HasPrefix(p, "/api/v1/packages/") {
@@ -303,9 +339,18 @@ func (fp *stopResetFakePlatform) handleHTTP(w http.ResponseWriter, r *http.Reque
 		if r.Method == http.MethodGet {
 			owner := rest
 			list := fp.fjPackages[owner]
-			if len(list) > 50 {
-				list = list[:50]
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			fp.packagePages = append(fp.packagePages, page)
+			if page == 2 && fp.packageError == "http" {
+				w.WriteHeader(http.StatusBadGateway)
+				return
 			}
+			if page == 2 && fp.packageError == "json" {
+				_, _ = io.WriteString(w, "[broken")
+				return
+			}
+			start := min(len(list), max(0, page-1)*50)
+			list = list[start:min(len(list), start+50)]
 			type pkgOut struct {
 				Name    string `json:"name"`
 				Version string `json:"version"`
@@ -318,6 +363,14 @@ func (fp *stopResetFakePlatform) handleHTTP(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if r.Method == http.MethodDelete {
+			if len(fp.packagePages) < 3 {
+				fp.t.Error("suppression avant la fin de l'inventaire")
+			}
+			fp.packageDeletes++
+			if fp.packageError == "delete" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
 			parts := strings.Split(rest, "/")
 			if len(parts) == 4 {
 				owner, name, ver := parts[0], parts[2], parts[3]
@@ -443,6 +496,10 @@ func (fp *stopResetFakePlatform) handleKubectlLocked(args []string) (int, string
 		Data map[string]string `json:"data"`
 	}
 	switch {
+	case strings.HasPrefix(joined, "get nodes"):
+		return 0, "fixture-node fixture-node"
+	case strings.HasPrefix(joined, "debug node/fixture-node"):
+		return 0, "/host: 2 GiB trimmed"
 	case strings.HasPrefix(joined, "get configmap mca-installation"):
 		raw, _ := os.ReadFile(filepath.Join(fp.root, ".local/state/platform-installation.json"))
 		var rec map[string]string
@@ -604,6 +661,9 @@ func (fp *stopResetFakePlatform) run(ctx context.Context, call Command) error {
 		if call.Name != fp.operation.env["MCA_DAY0_SCRIPT"] {
 			return commandFailure(127)
 		}
+		if slices.Contains(call.Args, "--verify") {
+			return commandOutput("fixture: day0 --verify GO\n")(call)
+		}
 	}
 	return nil
 }
@@ -692,15 +752,15 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	fp.sonarProjects["client-prod"] = "2025-01-01T00:00:00+0000"
 	fp.sonarProjects["old-orphan"] = "2025-01-01T00:00:00+0000"
 
-	// H194 : 51 paquets sous EVIDENCE_OWNER personnalisé + 2 comptes de test (204 et 403)
+	// H194 : 51 paquets sous EVIDENCE_OWNER personnalisé + 2 comptes de test (204 et 404)
 	fp.operation.env["EVIDENCE_OWNER"] = "custom-evidence"
 	for i := 1; i <= 51; i++ {
 		fp.fjPackages["custom-evidence"] = append(fp.fjPackages["custom-evidence"], struct{ Name, Version string }{
-			Name: "mca-evidence-demo", Version: fmt.Sprintf("1.0.%d", i),
+			Name: "mca-evidence-demo-app", Version: fmt.Sprintf("1.0.%d", i),
 		})
 	}
-	fp.fjUsers = append(fp.fjUsers, "test-ok", "test-deny")
-	fp.fjUserDelCodes["test-deny"] = http.StatusForbidden
+	fp.fjUsers = append(fp.fjUsers, "test-ok", "test-absent")
+	fp.fjUserDelCodes["test-absent"] = http.StatusNotFound
 
 	// H195 : job Renovate actif + renovate-preflight (à préserver)
 	fp.activeJobs = []string{"renovate-29900", "renovate-preflight"}
@@ -712,7 +772,7 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	}
 
 	var out, errBuf bytes.Buffer
-	rc := fp.operation.runInternalStopReset(fp.folderConfig(), &out, &errBuf)
+	rc := fp.operation.runInternalStopResetTransaction(fp.folderConfig(), false, &out, &errBuf)
 	if rc != 0 {
 		t.Fatalf("rc=%d, attendu 0\nstdout:\n%s\nstderr:\n%s", rc, out.String(), errBuf.String())
 	}
@@ -803,6 +863,10 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 		t.Errorf("H192 : old-orphan devait être supprimé")
 	}
 
+	if proofs, verdict := strings.Index(stdoutStr, "preuves de pipelines supprimées"), strings.Index(stdoutStr, "Verdict : GO"); proofs < 0 || verdict <= proofs {
+		t.Errorf("la vérification doit suivre le nettoyage des preuves : %s", stdoutStr)
+	}
+
 	// H193
 	if !strings.Contains(stdoutStr, "Verdict : GO — Forgejo, Woodpecker, SonarQube et le contrôleur ne gardent aucune trace") {
 		t.Errorf("H193 : verdict GO final attendu :\n%s", stdoutStr)
@@ -812,7 +876,7 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	if !strings.Contains(stdoutStr, "preuves de pipelines supprimées : 51 version(s)") {
 		t.Errorf("H194 : 51 versions de preuves attendues :\n%s", stdoutStr)
 	}
-	if !strings.Contains(stdoutStr, "compte de test test-ok supprimé") || !strings.Contains(stderrStr, "compte test-deny non supprimé (HTTP 403)") {
+	if !strings.Contains(stdoutStr, "compte de test test-ok supprimé") || slices.Contains(fp.fjUsers, "test-absent") {
 		t.Errorf("H194 : rapport des comptes manquant\nstdout:\n%s\nstderr:\n%s", stdoutStr, stderrStr)
 	}
 
@@ -828,6 +892,14 @@ func TestStopResetParityH185ToH196FullFlow(t *testing.T) {
 	}
 	if !strings.Contains(klog, `patch cronjob renovate -p {"spec":{"suspend":false}}`) {
 		t.Errorf("H195 : réactivation finale de Renovate attendue :\n%s", klog)
+	}
+
+	if !strings.Contains(stdoutStr, "fixture: day0 --verify GO") {
+		t.Errorf("vérification finale day0 absente : %s", stdoutStr)
+	}
+
+	if strings.Count(klog, "fstrim -v /host") != 1 {
+		t.Errorf("reset acceptance doit lancer exactement un fstrim par nœud : %s", klog)
 	}
 
 	// H196
@@ -1010,4 +1082,222 @@ func fakeOSVProbeTool(tool string, args []string, accept string) int {
 		}
 	}
 	return 1
+}
+
+func TestResetEvidenceKeepsProtectedPackagesAcrossPages(t *testing.T) {
+	for _, protectedOnFirstPage := range []int{0, 25, 50} {
+		t.Run(strconv.Itoa(protectedOnFirstPage), func(t *testing.T) {
+			fp := newStopResetFakePlatform(t)
+			fp.operation.env["EVIDENCE_OWNER"] = "custom-evidence"
+			fp.mu.Lock()
+			for i := range 101 {
+				name := "mca-evidence-demo-app"
+				if i < protectedOnFirstPage || i == 100 {
+					name = []string{"mca-evidence-mca", "mca-evidence-third-party", "coverage-third-party"}[i%3]
+				}
+				fp.fjPackages["custom-evidence"] = append(fp.fjPackages["custom-evidence"],
+					struct{ Name, Version string }{name, strconv.Itoa(i)})
+			}
+			fp.mu.Unlock()
+			client, err := fp.operation.newResetHTTPClient(fp.folderConfig())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := client.preuvesSupprimer(fp.root, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			fp.mu.Lock()
+			defer fp.mu.Unlock()
+			if len(fp.packagePages) < 6 || !slices.Equal(fp.packagePages[:4], []int{1, 2, 3, 4}) {
+				t.Fatalf("pagination initiale ou relecture absente : %v", fp.packagePages)
+			}
+			remaining := fp.fjPackages["custom-evidence"]
+			if len(remaining) != protectedOnFirstPage+1 {
+				t.Fatalf("remaining packages: %v", remaining)
+			}
+			for _, pkg := range remaining {
+				if pkg.Name == "mca-evidence-demo-app" {
+					t.Fatalf("retained acceptance package: %v", pkg)
+				}
+			}
+		})
+	}
+}
+
+func TestResetRunsIndependentStepsInParallelUnlessRequested(t *testing.T) {
+	for _, sequential := range []bool{false, true} {
+		t.Run(strconv.FormatBool(sequential), func(t *testing.T) {
+			started := make(chan string, 2)
+			release := make(chan struct{})
+			defer func() {
+				select {
+				case <-release:
+				default:
+					close(release)
+				}
+			}()
+			step := func(label string) func(io.Writer) error {
+				return func(w io.Writer) error {
+					started <- label
+					<-release
+					_, err := io.WriteString(w, label)
+					return err
+				}
+			}
+			var output bytes.Buffer
+			done := make(chan error, 1)
+			go func() { done <- runIndependentResetSteps(sequential, &output, step("sonar"), step("proofs")) }()
+			select {
+			case <-started:
+			case <-time.After(2 * time.Second):
+				t.Fatal("no step started")
+			}
+			if sequential {
+				select {
+				case stage := <-started:
+					t.Fatalf("%s started during the sequential step", stage)
+				case <-time.After(25 * time.Millisecond):
+				}
+			} else {
+				select {
+				case <-started:
+				case <-time.After(2 * time.Second):
+					t.Fatal("second step did not start concurrently")
+				}
+			}
+			close(release)
+			if err := <-done; err != nil || output.String() != "sonarproofs" {
+				t.Fatalf("output=%q, err=%v", &output, err)
+			}
+		})
+	}
+}
+
+func TestResetEvidencePropagatesInventoryAndDeleteFailures(t *testing.T) {
+	for _, tc := range []struct {
+		mode    string
+		want    string
+		deletes int
+	}{
+		{mode: "http", want: "HTTP 502"},
+		{mode: "json", want: "illisible"},
+		{mode: "delete", want: "HTTP 403", deletes: 1},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			fp := newStopResetFakePlatform(t)
+			fp.operation.env["EVIDENCE_OWNER"] = "custom-evidence"
+			fp.mu.Lock()
+			fp.packageError = tc.mode
+			for i := range 51 {
+				fp.fjPackages["custom-evidence"] = append(fp.fjPackages["custom-evidence"],
+					struct{ Name, Version string }{"mca-evidence-demo-app", strconv.Itoa(i)})
+			}
+			fp.mu.Unlock()
+			client, err := fp.operation.newResetHTTPClient(fp.folderConfig())
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = client.preuvesSupprimer(fp.root, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+			fp.mu.Lock()
+			defer fp.mu.Unlock()
+			if fp.packageDeletes != tc.deletes {
+				t.Fatalf("DELETE requests = %d, want %d", fp.packageDeletes, tc.deletes)
+			}
+		})
+	}
+}
+
+func TestResetAcceptanceAccountsAcrossPages(t *testing.T) {
+	for _, protectedOnFirstPage := range []int{0, 25, 50} {
+		t.Run(strconv.Itoa(protectedOnFirstPage), func(t *testing.T) {
+			fp := newStopResetFakePlatform(t)
+			fp.operation.env["ADMIN_USER"] = "test-admin"
+			fp.operation.env["CONTROLLER_USER"] = "recette-controller"
+			fp.operation.env["RENOVATE_USER"] = "test-renovate"
+			protected := []string{"test-admin", "recette-controller", "test-renovate", "dev1"}
+			fp.mu.Lock()
+			fp.fjUsers = nil
+			var deleted []string
+			for i := range 101 {
+				if i < protectedOnFirstPage {
+					login := fmt.Sprintf("dev-%d", i)
+					if i < len(protected) {
+						login = protected[i]
+					}
+					fp.fjUsers = append(fp.fjUsers, login)
+					continue
+				}
+				prefix := []string{"test-", "recette-"}[i%2]
+				login := prefix + strconv.Itoa(i)
+				fp.fjUsers = append(fp.fjUsers, login)
+				deleted = append(deleted, login)
+			}
+			if protectedOnFirstPage == 0 {
+				fp.fjUsers = append(fp.fjUsers, protected...)
+			}
+			fp.mu.Unlock()
+			client, err := fp.operation.newResetHTTPClient(fp.folderConfig())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := client.comptesDeTestSupprimer(io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			fp.mu.Lock()
+			defer fp.mu.Unlock()
+			if len(fp.fjUserReads) < 6 || !slices.Equal(fp.fjUserReads[:5], []int{1, 2, 3, 4, 1}) {
+				t.Fatalf("inventaire et relecture : %v", fp.fjUserReads)
+			}
+			if !slices.Equal(fp.fjUserDeletes, deleted) {
+				t.Errorf("suppressions = %v, attendu %v", fp.fjUserDeletes, deleted)
+			}
+			for _, login := range protected {
+				if !slices.Contains(fp.fjUsers, login) {
+					t.Errorf("compte protégé absent : %s", login)
+				}
+			}
+		})
+	}
+}
+
+func TestResetAcceptanceAccountsFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name, listError, disappear, want string
+		deleteCode                       int
+		wantDeletes                      int
+	}{
+		{name: "liste HTTP", listError: "http", want: "HTTP 502"},
+		{name: "liste JSON", listError: "json", want: "illisible"},
+		{name: "suppression refusée", deleteCode: http.StatusForbidden, want: "HTTP 403", wantDeletes: 1},
+		{name: "cible résiduelle", deleteCode: http.StatusNoContent, want: "test-target subsiste", wantDeletes: 1},
+		{name: "tiers disparu", disappear: "dev1", want: "dev1 a disparu", wantDeletes: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fp := newStopResetFakePlatform(t)
+			fp.mu.Lock()
+			fp.fjUsers = append(fp.fjUsers, "test-target", "dev1")
+			fp.fjUserListError = tc.listError
+			fp.fjUserDisappear = tc.disappear
+			if tc.deleteCode != 0 {
+				fp.fjUserDelCodes["test-target"] = tc.deleteCode
+			}
+			fp.mu.Unlock()
+			client, err := fp.operation.newResetHTTPClient(fp.folderConfig())
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = client.comptesDeTestSupprimer(io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("erreur = %v, attendu %q", err, tc.want)
+			}
+			fp.mu.Lock()
+			defer fp.mu.Unlock()
+			if len(fp.fjUserDeletes) != tc.wantDeletes {
+				t.Errorf("suppressions = %v, attendu %d", fp.fjUserDeletes, tc.wantDeletes)
+			}
+		})
+	}
 }

@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/brainztorm/mca/code/internal/yamlcompat"
 )
@@ -25,10 +26,23 @@ type Runner interface {
 	RunStdin(ctx context.Context, stdin io.Reader, name string, args ...string) (stdout, stderr string, err error)
 }
 
+// ReloadImageBuilder prepares the requested image using the platform CLI build implementation.
+type ReloadImageBuilder interface {
+	BuildReloadImage(context.Context, *Config, string, io.Writer, io.Writer) int
+}
+
 // ExecRunner exécute les commandes réelles via le PATH du processus.
 type ExecRunner struct {
-	Dir string
-	Env []string
+	Dir           string
+	Env           []string
+	PrepareReload func(context.Context, *Config, string, io.Writer, io.Writer) int
+}
+
+func (e *ExecRunner) BuildReloadImage(ctx context.Context, cfg *Config, role string, stdout, stderr io.Writer) int {
+	if e.PrepareReload == nil {
+		return 0
+	}
+	return e.PrepareReload(ctx, cfg, role, stdout, stderr)
 }
 
 func (e *ExecRunner) Run(ctx context.Context, name string, args ...string) (string, string, error) {
@@ -189,7 +203,12 @@ func dispatchDay0(ctx context.Context, cfg *Config, opts *Options, processEnv ma
 	case ModeRenovatePreflight:
 		return RunRenovatePreflight(ctx, cfg, r, stdout, stderr)
 	case ModeReload:
-		return RunReload(ctx, cfg, r, stdout, stderr)
+		if builder, ok := r.(ReloadImageBuilder); ok {
+			if rc := builder.BuildReloadImage(ctx, cfg, opts.ReloadRole, stdout, stderr); rc != 0 {
+				return rc
+			}
+		}
+		return RunReloadRole(ctx, cfg, r, opts.ReloadRole, stdout, stderr)
 	case ModeTrim:
 		return RunTrimNodes(ctx, cfg, r, stdout, stderr)
 	case ModeReinstall:
@@ -228,7 +247,7 @@ func checkLocalOwnerOnly(cfg *Config, stderr io.Writer) int {
 
 func emitJalon(cfg *Config, w io.Writer, id, text string) {
 	if cfg.JalonsEnabled {
-		_, _ = fmt.Fprintf(w, "::jalon:: %s %s\n", id, text)
+		_, _ = fmt.Fprintf(w, "::jalon:: %s [%s] %s\n", id, time.Now().Format(time.RFC3339Nano), text)
 	}
 }
 

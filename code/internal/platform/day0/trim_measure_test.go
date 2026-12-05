@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTrimReportsNodeMeasurementsAndSnapshotDates(t *testing.T) {
@@ -60,5 +62,81 @@ func TestTrimReportsNodeMeasurementsAndSnapshotDates(t *testing.T) {
 		if !strings.Contains(warnings.String(), want) {
 			t.Errorf("H80 manque %q dans %s", want, &warnings)
 		}
+	}
+}
+
+type trimConcurrencyRunner struct {
+	started chan string
+	release chan struct{}
+}
+
+func (r trimConcurrencyRunner) Run(ctx context.Context, _ string, args ...string) (string, string, error) {
+	if slices.Contains(args, "nodes") {
+		return "n1 n2 n1", "", nil
+	}
+	for _, arg := range args {
+		if node, ok := strings.CutPrefix(arg, "node/"); ok {
+			select {
+			case r.started <- node:
+			case <-ctx.Done():
+			}
+			select {
+			case <-r.release:
+			case <-ctx.Done():
+			}
+			return "/host: 2 GiB trimmed", "", nil
+		}
+	}
+	return "", "", nil
+}
+
+func (r trimConcurrencyRunner) RunStdin(ctx context.Context, _ io.Reader, name string, args ...string) (string, string, error) {
+	return r.Run(ctx, name, args...)
+}
+
+func TestTrimNodesExactlyOnce(t *testing.T) {
+	for _, sequential := range []bool{false, true} {
+		t.Run(fmt.Sprint(sequential), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			r := trimConcurrencyRunner{started: make(chan string, 3), release: make(chan struct{})}
+			cfg := &Config{Env: map[string]string{"CONTAINER_DATA_DIR": t.TempDir()}}
+			if sequential {
+				cfg.Env["MCA_RESET_SEQUENTIAL"] = "1"
+			}
+			done := make(chan int, 1)
+			go func() { done <- TrimClusterNodes(ctx, cfg, r, io.Discard, io.Discard) }()
+			readNode := func() string {
+				select {
+				case node := <-r.started:
+					return node
+				case <-ctx.Done():
+					t.Fatal("trim did not start")
+					return ""
+				}
+			}
+			first := readNode()
+			if sequential {
+				if first != "n1" {
+					t.Fatalf("first node = %s", first)
+				}
+				select {
+				case node := <-r.started:
+					t.Fatalf("node %s started before the first finished", node)
+				case <-time.After(25 * time.Millisecond):
+				}
+				close(r.release)
+			}
+			second := readNode()
+			if !sequential {
+				close(r.release)
+			}
+			if first == second {
+				t.Fatalf("duplicate trim of %s", first)
+			}
+			if rc := <-done; rc != 0 || len(r.started) != 0 {
+				t.Fatalf("exit=%d, extra trims=%d", rc, len(r.started))
+			}
+		})
 	}
 }

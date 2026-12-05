@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -196,6 +197,13 @@ func (r *offlineCacheReloadRunner) RunStdin(_ context.Context, _ io.Reader, name
 	if name == "kiac" && len(args) >= 3 && args[0] == "load" && args[1] == "image" {
 		r.loaded = args[2]
 	}
+	if name == "git" && slices.Contains(args, "clone") {
+		path := filepath.Join(args[len(args)-1], "mca/services/values-published.yaml")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return "", "", err
+		}
+		return "", "", os.WriteFile(path, []byte("images:\n  controller: "+r.loaded+"\n"), 0o600)
+	}
 	return "", "", nil
 }
 
@@ -226,6 +234,7 @@ func TestOfflineCacheWithExternalKitCanReloadController(t *testing.T) {
 		cfg := &day0.Config{
 			RootDir: fx.root, ImagesDir: fx.outDir, Platform: day0.PlatformMacOSKiac,
 			ClusterName: "fixture-cluster", KubeContext: "fixture-context",
+			AdminUser: "ci-admin", ForgejoHost: "forgejo.example.test", TraefikLBIP: "192.0.2.1",
 			StateFile: filepath.Join(fx.root, "fixture-state.json"),
 		}
 		runner := &offlineCacheReloadRunner{}
@@ -678,4 +687,110 @@ func TestOfflineParityH219H226(t *testing.T) {
 			t.Errorf("fichier binaire ne doit pas déclencher le contrôle texte :\n%s", errStr)
 		}
 	})
+}
+
+func TestOfflineOnlyCIToolsKeepsBuilderAndVerifiesFullKit(t *testing.T) {
+	fx := setupOfflineParityFixture(t, nil, "")
+	var out, stderr bytes.Buffer
+	run := func(args ...string) int {
+		out.Reset()
+		stderr.Reset()
+		return fx.ops.offlineImages(append([]string{"--platform", "mac-kiac"}, args...), nil, &out, &stderr)
+	}
+	if rc := run(); rc != 0 {
+		t.Fatalf("full cache: rc=%d %s", rc, &stderr)
+	}
+	logPath := filepath.Join(fx.root, "container.log")
+	_ = os.Remove(logPath)
+	if rc := run("--only", "ci-tools"); rc != 0 {
+		t.Fatalf("ci-tools only: rc=%d %s", rc, &stderr)
+	}
+	log, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(log), "builder stop") || strings.Contains(string(log), "builder delete") {
+		t.Fatalf("targeted build stopped the builder: %s", log)
+	}
+	if rc := run("--check"); rc != 0 {
+		t.Fatalf("full verification: rc=%d %s", rc, &stderr)
+	}
+}
+
+func TestOfflineOnlyCarriesPreviousChecksumForUnchangedArchive(t *testing.T) {
+	fx := setupOfflineParityFixture(t, nil, "")
+	var errOut bytes.Buffer
+	run := func(args ...string) int {
+		return fx.ops.offlineImages(append([]string{"--platform", "mac-kiac"}, args...), nil, io.Discard, &errOut)
+	}
+	if rc := run(); rc != 0 {
+		t.Fatalf("full cache: rc=%d %s", rc, &errOut)
+	}
+	unchanged := filepath.Join(fx.outDir, slugImage(offlineBaseRemoteImages[0])+".tar")
+	writeOfflineTestFile(t, unchanged, "corruption after preparation")
+	if rc := run("--only", "controller"); rc != 0 {
+		t.Fatalf("targeted cache: rc=%d %s", rc, &errOut)
+	}
+	if rc := run("--check"); rc != 1 || !strings.Contains(errOut.String(), "somme SHA-256 invalide") {
+		t.Fatalf("full verification must see unchanged archive corruption: rc=%d %s", rc, &errOut)
+	}
+}
+
+func TestOfflineStagingPublishesNewKitTogether(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "offline-images")
+	if err := os.Mkdir(out, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeOfflineTestFile(t, filepath.Join(out, "images.txt"), "old")
+	staged, err := stageOfflineKit(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(staged) }()
+	if err := writeFileAtomic(filepath.Join(staged, "images.txt"), []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		got, err := os.ReadFile(filepath.Join(out, "images.txt"))
+		if err != nil || string(got) != want {
+			t.Fatalf("published manifest: %q, err=%v, want %q", got, err, want)
+		}
+	}
+	check("old")
+	if err := exchangeOfflineDirectories(staged, out); err != nil {
+		t.Fatal(err)
+	}
+	check("new")
+}
+
+func TestOfflineCacheLockSerializesReadersAndWriters(t *testing.T) {
+	parent := t.TempDir()
+	unlock, err := lockOfflineCache(parent, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := make(chan error, 1)
+	go func() {
+		release, err := lockOfflineCache(parent, true)
+		if err == nil {
+			release()
+		}
+		reader <- err
+	}()
+	select {
+	case err := <-reader:
+		unlock()
+		t.Fatalf("reader entered during publication: %v", err)
+	case <-time.After(25 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case err := <-reader:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reader did not resume after publication")
+	}
 }
