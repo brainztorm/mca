@@ -173,6 +173,7 @@ Le projet n'utilise aucun jalon à ce jour.
 
 - Première ligne : `MCA-42 : <résultat en une phrase courte>`, 72 caractères au plus ; une ligne vide ; puis le détail. Les preuves vont dans le fil de l'issue, pas dans le commit.
 - La limite se contrôle **avant** le commit (skill `commit-and-push`). Un sujet trop long **déjà poussé** se note dans le fil et reste tel quel : **jamais** de réécriture d'historique pour le raccourcir (MCA-313).
+- **Signature obligatoire de chaque agent**. Chaque agent signe les commits qu’il produit avec un trailer `Co-Authored-By: <modèle exact> (<effort exact>)` à la fin du message. Les valeurs sont celles de la session qui a produit le commit. Exemples : `Co-Authored-By: gpt-6.2-sol (medium)` et `Co-Authored-By: gemini-4-neon (high)`.
 - Un commit peut citer plusieurs issues s'il les concerne toutes.
 
 ---
