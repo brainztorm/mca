@@ -195,11 +195,7 @@ RUN cd /opt/mca/test && npm ci --ignore-scripts --no-audit --no-fund && \
     ln -s /opt/mca/test/node_modules/.bin/playwright /usr/local/bin/playwright && \
     ln -s /opt/mca/mcp/node_modules/.bin/playwright-mcp /usr/local/bin/playwright-mcp
 COPY mca-browser-check.js /opt/mca/mca-browser-check.js
-RUN set -eu; \
-    MCP_DIR=/opt/mca/mcp/node_modules/@playwright/mcp; \
-    CORE_PKG="$(node -p "require.resolve('playwright-core/package.json', { paths: ['$MCP_DIR'] })")"; \
-    PLAYWRIGHT_SKIP_BROWSER_GC=1 node "$(dirname "$CORE_PKG")/cli.js" install chromium; \
-    node /opt/mca/mca-browser-check.js
+RUN node /opt/mca/mca-browser-check.js
 RUN mkdir -p /workspace && chmod 0777 /workspace
 COPY mca-worker-ui /usr/local/bin/mca-worker-ui
 COPY mca-worker-repair /usr/local/bin/mca-worker-repair

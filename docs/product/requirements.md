@@ -178,7 +178,7 @@ Ces références ont été vérifiées dans les registres ou les publications of
 | Playwright | `mcr.microsoft.com/playwright:v1.64.0-noble` |
 | OpenHands SDK | `openhands-sdk==1.53.0` |
 | OpenHands Tools | `openhands-tools==1.53.0` |
-| Playwright MCP | `@playwright/mcp@0.0.83` |
+| Playwright MCP | `@playwright/mcp@0.0.83` (`playwright-core` aligné sur `1.64.0` : un seul Chromium dans l'image) |
 
 Les manifests ARM64 ont été vérifiés pour les quatre images publiées du tableau. Les packages OpenHands et MCP doivent être intégrés dans les images locales pendant leur préparation.
 
