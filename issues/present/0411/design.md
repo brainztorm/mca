@@ -266,7 +266,7 @@ L'utilisateur a demandé de reconsidérer `Opengrep` et d'examiner précisément
 
 À la demande de l'utilisateur (*« Je veux voir la matrice, en admettant que l'on puisse accepter Opengrep. Je veux voir ce que ça change dans la matrice, quels sont les langages qui restent sans solution »*). **Hypothèse de travail, pas une décision** : les questions 25 et 22 restent ouvertes.
 
-Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, fonction `supports_intrafile`) : le suivi de la donnée entre fonctions est déclaré **pleinement pris en charge** pour Go, Java, JavaScript, TypeScript, Kotlin, Python et Rust, soit les six langages de la matrice. Le suivi entre fichiers (`--enable-interfile`, PR #779 et #913 de la v2.0.0) construit un graphe d'appels par langage, sans liste restrictive de langages. Seul JS/TS a été mesuré chez MCA.
+Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, fonction `supports_intrafile`) : le suivi de la donnée entre fonctions est déclaré **pleinement pris en charge** pour Go, Java, JavaScript, TypeScript, Kotlin, Python et Rust, soit les six langages de la matrice. Le suivi entre fichiers (`--enable-interfile`, demandes de fusion 779 et 913 du dépôt `opengrep/opengrep`, v2.0.0) construit un graphe d'appels par langage, sans liste restrictive de langages. Seul JS/TS a été mesuré chez MCA.
 
 | Langage | Qualité (bugs) | SAST (failles) | SCA (dépendances) |
 |---|---|---|---|

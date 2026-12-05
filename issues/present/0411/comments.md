@@ -328,6 +328,10 @@ Explication de `CC0-1.0` donnée dans le chat : renonciation à tous les droits 
 
 ## 2026-12-05 13:50 — Claude (Opus 5.5)
 
-Section « Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`) » ajoutée à `design.md`, présentée comme hypothèse de travail (questions 25 et 22 toujours ouvertes). Vérifié par l'API GitHub dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, `supports_intrafile`) : suivi de flux entre fonctions pleinement pris en charge pour les six langages de la matrice ; suivi entre fichiers générique par langage depuis la v2.0.0 (PR #779, #913). Résultat : aucune case sans solution ; restent les règles à écrire et à mesurer par langage (MCA-160). Aucune implémentation, aucun binaire exécuté.
+Section « Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`) » ajoutée à `design.md`, présentée comme hypothèse de travail (questions 25 et 22 toujours ouvertes). Vérifié par l'API GitHub dans le code d'`Opengrep` (`src/call_graph/Lang_config.ml`, `supports_intrafile`) : suivi de flux entre fonctions pleinement pris en charge pour les six langages de la matrice ; suivi entre fichiers générique par langage depuis la v2.0.0 (demandes de fusion 779 et 913 du dépôt `opengrep/opengrep`). Résultat : aucune case sans solution ; restent les règles à écrire et à mesurer par langage (MCA-160). Aucune implémentation, aucun binaire exécuté.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+Correctif du même jour : le commit `d552d90` a été poussé alors que `check-project-rules` signalait un écart (référence `#n` dans ce fil, `PROJECT_RULES.md` §4.6) ; la commande enchaînée ne testait que le code de sortie de `tail`. Références remplacées par « demandes de fusion 779 et 913 du dépôt `opengrep/opengrep` » ; contrôle relancé ci-dessous.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
