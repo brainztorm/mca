@@ -243,8 +243,13 @@ func RenderInfraRepoValues(cfg *Config) string {
 }
 
 // RenderArgoCDValues produit le fichier de valeurs Helm argocd-values.yaml.
+// Dex (connexion par fournisseur d'identité) et les notifications ne servent pas à MCA : leurs pods ne sont pas déployés.
 func RenderArgoCDValues() string {
-	return `configs:
+	return `dex:
+  enabled: false
+notifications:
+  enabled: false
+configs:
   cm:
     url: http://argocd.mca.local
     users.anonymous.enabled: true
