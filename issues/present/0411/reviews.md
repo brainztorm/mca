@@ -1139,3 +1139,182 @@ L'inventaire de `design.md` comporte **18 lignes**, dont certaines regroupent pl
 - **Ce qui reste ouvert.** Q18 à Q21 concernent la base Linux, les images CI, le rendu Kustomize et les schémas. Pour Q34, le déplacement de la vérification de la liste bloquante Trivy de L0 à L6 reste une proposition soumise à arbitrage face à 14.1. Les archives établissent le lancement sur AMD64 émulé et la vérification des SHA-256. La signature Cosign des binaires Opengrep et la preuve sur AMD64 natif prévue pour le kit restent à établir. Ces points concernent la livraison, sans campagne comparative par langage.
 
 **Contrôle du reçu du superviseur.** J'ai exécuté `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` sur une copie détachée de `fb388b8`. Le contrôle a déclaré les règles conformes avec zéro exception (code de sortie 0). La vérification a porté sur le dépôt et les sources amont. Les résultats de détection cités proviennent des essais déjà consignés.
+
+## 2026-12-05 — Claude (Sonnet 5.5, `claude-sonnet-5-5`), revue d'exécutabilité du plan d'exécution (`plan.md`, `supervision.md`, `issue.md`)
+
+*Avis signé par Claude (Sonnet 5.5, `claude-sonnet-5-5`), rédigé le 2026-12-05 à 15:31 sur `MacStudio2`, sur `origin/main` au commit `85d6dc4`. Question posée : l'agent d'exécution peut-il réaliser les lots L0 à L8b sans se bloquer ?*
+
+**Verdict : exécutable par morceaux, pas de bout en bout.** L1a, L1b et L3a peuvent partir tels quels. L0 bloque sur la vérification Cosign. L2, L7 et L8b bloqueront sur trois mécanismes absents du code : la garde de propriété de la plateforme, la mise à jour non destructive d'`infra-gitops` et la mise en place des scénarios de recette (`fault quality`, CI-5, CI-6, `legacy-out-of-scope.js`). L3b, L4a, L5 et L6 laissent encore des choix de conception à l'exécuteur, contrairement à la règle « zéro choix laissé à l'agent d'exécution » de `plan.md` §1.
+
+**Méthode.** Lecture intégrale de `plan.md`, `supervision.md` et `issue.md`, ainsi que de `design.md` §4, §5.1 et des questions 18 à 22 et 31. Confrontation au code d'`origin/main`, à `.local/state/mca411-l0-notes.txt`, à `config/`, aux skills et à l'hôte (`which`, `container … --help`, `kiac create cluster --help`). Environ soixante références `fichier:ligne` contrôlées. Aucun test lancé, aucune action sur le cluster, aucun téléchargement.
+
+### 1. Bloquants : l'exécuteur s'arrêtera
+
+**B1 — Les commandes réelles lancées depuis un worktree sont refusées (L2, L7, L8b).**
+- La plateforme est rattachée au dossier principal : le reçu `.local/state/platform-installation.json` porte `directory = /Users/fire/code/projects/me/MCA`. `OwnerCheck` refuse toute mutation venue d'un autre dossier avec « installée depuis … » (`code/internal/platform/ops/owner.go:208-247`). La même garde couvre `day0`, `--verify`, `--reload-controller` et `--trim-nodes` (`code/internal/platform/day0/day0.go:118-131, 205-216`), ainsi que `reset acceptance` (`code/internal/platform/ops/internal_reset.go:680`).
+- La racine vient de `MCA_PLATFORM_DIR` ou du dossier courant (`code/internal/platform/ops/common.go:39`). Depuis `/tmp/mca-agent-411-l2`, c'est donc le worktree, qui n'a pas de `.local/` (secrets, état, kit hors ligne, binaires). Les prompts L2, L7 et L8b disent pourtant : « tu pilotes `mca-cluster` depuis les binaires compilés de ton worktree sans altérer `/Users/fire/code/projects/me/MCA` ».
+- Aggravant : `.local/offline-images/` ne se modifie que sur demande explicite (`AGENTS.md` §2). L2 (`--reload`, `offline-images --only`) et L7 (reconstruction et rechargement des images) le modifient sans que leurs accords le citent. Les opérations de projet relancent par défaut `<racine>/.local/bin/mca/darwin-arm64/mca-platform` (`code/internal/platform/projects/project.go:144`). Avec la racine principale, ce serait l'ancien binaire.
+- Correction : écrire la recette exacte dans les trois prompts : `MCA_PLATFORM_DIR=/Users/fire/code/projects/me/MCA`, binaires du worktree (`MCA_DAY0_SCRIPT=<binaire du worktree>`), jamais `--adopt-platform`. Inscrire dans les accords L2 et L7 l'écriture dans `.local/state/`, `.local/offline-images/` et `.local/bin/mca/` du dossier principal.
+
+**B2 — Aucun chemin non destructif ne met à jour `infra-gitops` (L2, L7, L8b).**
+- `day0` ne pousse ce dépôt que s'il n'a pas encore de `main` (`code/internal/platform/day0/install.go:332-337`, appel ligne 478). La branche `main` est protégée : poussée interdite, administrateurs compris, et statut `infra-check` exigé (`install.go:481-491`, `reset_helpers.go:40-52`).
+- `--reload-controller` charge l'image puis renvoie vers `--reinstall-infra-repo` (`code/internal/platform/day0/ops_modes.go:561-608`), qui efface l'historique et exige un accord explicite.
+- `day0 --verify` échoue si `values-published.yaml` diffère de l'image servie (`docs/manuals/administrator/verification.md:33`). Le contrat `projects.yaml` est lui aussi publié dans `infra-gitops` (en-tête de `code/gitops/infra-gitops/mca/services/values.yaml`).
+- Effet : quatre actions sont inatteignables telles qu'écrites. Il s'agit du « commit Git propre » de `--reload <role>` (L2) et du « déploiement via `infra-gitops` » (L7). Il s'agit aussi de « revenir à la révision GitOps précédente puis réappliquer » (L7, preuves 2 et 8) et de « mettre à jour `infra-gitops` » (L8b). `day0 --verify` = 0 l'est aussi après tout changement d'image.
+- Correction, à arbitrer. Première voie : une PR d'administrateur sur `infra-gitops`, puis l'attente d'`infra-check` et la fusion par l'API. Elle serait codée en Go dès L2 et réutilisée en L7 et L8b, avec une PR de retour pour revenir en arrière ; c'est le parcours de la règle n° 4. Seconde voie : l'autorisation explicite de `--reinstall-infra-repo` en L7 et L8b, avec retour arrière par republication de la révision précédente.
+
+**B3 — La panne `fault quality` (PANNE-3) n'a aucune base (L7).**
+- Aucune commande Go ne déclenche une panne. Le code ne contient que l'affichage, la levée et la ConfigMap `mca-recette-pannes` (`code/internal/platform/ops/internal_reset.go:26, 407-520`). `fault sonar` n'existe plus que comme libellé et comme levée. `plan.md` ne nomme la panne qu'en L7, un lot de banc.
+- Points à fixer :
+  - la syntaxe CLI ;
+  - le mécanisme : sans serveur à arrêter, qu'est-ce qui rend l'analyseur « indisponible » ?
+  - la levée dans `faultOffAll` ;
+  - le diagnostic `platform diagnose` (code, message, action) ;
+  - les documents (`diagnostics.md`, plus `commands.toml` et `all-commands.md` si la commande est cataloguée) ;
+  - les tests.
+- Correction : spécifier la panne dans `plan.md` §2.3, puis la coder avec ses tests en L4a ou en L6. L7 ne fait que l'utiliser.
+
+**B4 — Rien ne permet de préparer les scénarios de la recette L7.**
+- `projects test-pr` n'injecte qu'une régression fonctionnelle (`status: 'broken-for-mca-test'`, `code/internal/platform/projects/test_pr.go:140-153`) et n'accepte que `--yes` et `--json` (`project.go:1705-1734`).
+- Plusieurs preuves exigent des PR sur mesure :
+  - CI-5 (`title === NaN`) ;
+  - CI-6 (directive `biome-ignore` ou `nosemgrep` écrite par un humain) ;
+  - les escalades `noGlobalEval` et `Opengrep` ;
+  - `legacy-out-of-scope.js`.
+- Ces PR demandent les identifiants d'administrateur Forgejo, que l'agent ne doit pas lire. `legacy-out-of-scope.js` doit en plus se trouver sur le `main` protégé de `demo-app`, que seul le contrôleur modifie.
+- Le mode `security-first` ne vaut que pour l'acteur `renovate` (`config/projects.yaml:33-38`). Le plan ne dit pas comment obtenir une PR Renovate à la demande. Aucun document ni code ne décrit CI-5, CI-6 ou PANNE-3 (recherche dans `docs/` et `code/`).
+- Correction : spécifier un outil de scénarios, codé et testé dans un lot de code, par exemple `projects test-pr NOM --scenario ci5|ci6|eval|taint|legacy`. Il reprendrait les contenus de `code/internal/cistep/testdata/quality-corpus/` et préciserait l'acteur simulé et le nettoyage. À défaut, réduire les preuves de L7 à ce qui peut être préparé.
+
+**B5 — La vérification Cosign d'`Opengrep` est impossible en l'état (L0).**
+- `cosign` est absent de l'hôte (`which cosign`) et de `config/Brewfile`, et toute installation demande un accord (`AGENTS.md` §1). Le critère GO de L0 exige pourtant « signature Cosign `Opengrep v2.1.0` vérifiée ».
+- Le plan ne fixe ni l'outil, ni les fichiers de signature, ni l'identité de certificat et l'émetteur attendus. Sans identité épinglée, la vérification ne prouve rien. Les notes L0 indiquent seulement que « les signatures annexes n'ont pas été validées ».
+- Correction, à arbitrer : `cosign` ajouté au `Brewfile` et installé par l'utilisateur, ou image officielle `cosign` épinglée par empreinte et lancée dans Apple `container` avec réseau. Écrire la commande `cosign verify-blob` exacte avec `--certificate-identity` et `--certificate-oidc-issuer https://token.actions.githubusercontent.com`. Prévoir le repli si la publication v2.1.0 n'a pas de signature.
+
+### 2. Écarts avec les preuves acquises : arrêt probable
+
+**E1 — Les commandes Trivy du plan ne sont pas celles prouvées en L0 (L6).**
+- Commande `config` prouvée (notes L0, lignes 685 et 695-696) : `trivy --cache-dir <cache neuf avec policy/content et policy/metadata.json> config --skip-check-update --skip-version-check --disable-telemetry --format json`.
+- Commande SBOM prouvée : `trivy --cache-dir … fs --format cyclonedx --offline-scan --skip-db-update --skip-java-db-update --skip-version-check --disable-telemetry --scanners ''`.
+- `plan.md` §2.2, §2.6 et le prompt L6 prescrivent `--config-check /etc/mca-quality/trivy-checks`. Cette option charge des règles personnalisées et n'a pas été essayée. Le SBOM prescrit n'a ni `--offline-scan`, ni `--skip-java-db-update`, ni cache dédié.
+- Correction : recopier les commandes prouvées, avec la copie du paquet de règles dans un cache neuf et inscriptible à chaque analyse.
+
+**E2 — Le nom des binaires `Opengrep` varie selon le document (L0, L3b).**
+- `plan.md` §2.2 : `opengrep_manylinux_aarch64` et `opengrep_manylinux_x86`.
+- `docs/architecture/tech-choices/sast.md:42` : « binaire statique `musl` ».
+- Notes L0 : `opengrep_linux_aarch64` (`3abfc87d…`) et `opengrep_linux_x86` (`d6a68a84…`), éprouvés dans six environnements.
+- Correction : citer ces deux derniers noms et leurs sommes.
+
+**E3 — Les lectures imposées en L0 se contredisent.**
+- Le prompt L0 renvoie à `docs/architecture/options/sast-market-study.md` §6.1–6.2. Le §6.1 est titré « archive historique — moteur écarté le 2026-12-04 ».
+- Le §6.3 dit « `Opengrep` (OCaml) est écarté par décision de l'utilisateur ». Le §7 compare des options « hors OCaml » (greffons `Biome`, `Sighthound`), contraires à `25.3` et à `30.1`.
+- Le bilan des notes L0 conclut « Lot L0 — NO-GO » et « Opengrep … NO-GO ».
+- Correction : mettre l'étude à jour ou renvoyer à `docs/architecture/tech-choices/sast.md`. Ajouter au prompt L0 une phrase : le bilan NO-GO de L0 est dépassé par L0 bis et par les décisions `25.3` et `34.4`.
+
+**E4 — La « version Kubernetes livrée » ne figure pas dans le dépôt (L0, L3b).**
+- `plan.md` §3 L0 parle de la « version K3s relevée dans le dépôt ». Or MCA lance `kiac create cluster --distro k3s` sans `--k8s-version` (`code/internal/platform/day0/install.go:135`, `drivers/mac_kiac.go:118`).
+- L'aide de `kiac` 0.9.0 donne `k3s 1.37` par défaut. L0 interdit toute action sur le cluster, ce qui exclut `kubectl version`.
+- Correction : écrire « version 1.37, défaut de `kiac` 0.9.0 », avec le catalogue `v1.37.0-standalone-strict` de `yannh/kubernetes-json-schema` à la révision `e62c03bd…` déjà utilisée en L0. Préciser aussi :
+  - la méthode d'acquisition de ce seul dossier et sa taille ;
+  - l'outil de conversion des CRD en JSON : les notes L0 donnent un « SHA JSON dérivé » sans l'outil, et le convertisseur Python usuel ne peut pas être versionné (règle 100 % Go) ;
+  - la version de Gateway API servie par `kiac` (L0 a pris v1.4.0).
+
+**E5 — La version de `kustomize` n'est pas fixée (L0).**
+- « Compatible avec Argo CD » oblige l'exécuteur à chercher.
+- Correction, par une règle déterministe : prendre la version déclarée dans `hack/tool-versions.sh` d'Argo CD au tag v2.12.3. C'est la version installée (`code/internal/platform/ops/offline.go:43`, chart 7.6.4).
+
+### 3. Choix encore laissés à l'exécuteur
+
+**C1 — Arrivée des binaires et des schémas tiers dans les images (L3b).**
+- `mca-build` ne place dans le contexte de construction que les binaires Go et les `ExtraFiles` du dépôt (`code/cmd/mca-build/images.go:119-177`).
+- `config/downloads.txt` est le catalogue de `mca-platform setup`, qui télécharge vers `.local/downloads/`, avec environ 6 Go de modèles. Ce dossier est absent d'un worktree. Le Dockerfile actuel installe `helm` par `apk add`, donc avec réseau.
+- À trancher : `ADD --checksum=sha256:…` dans les Dockerfiles, si le constructeur Apple `container` le prend en charge (à vérifier), ou copie depuis `.local/downloads/` par de nouveaux `ExtraFiles`. Préciser aussi l'emplacement du catalogue Kubernetes et sa taille : dans Git sous `code/images/quality/` ?
+
+**C2 — Source de `expectedPolicyDigest` dans le contrôleur (L3b puis L4a).**
+- Le plan n'indique pas comment le contrôleur connaît l'empreinte attendue. Trois voies sont possibles : un paquet Go qui embarque les fichiers de `code/images/quality/`, une variable publiée par le chart et `values-published.yaml`, ou un calcul par `mca-build`.
+- L'algorithme n'est pas fixé non plus (fichiers, ordre, format), alors qu'un exécuteur le produit en L3b et qu'un autre le consomme en L4a.
+
+**C3 — Cohabitation avec Sonar de L4a à L8a.**
+- Côté Sonar, une étape `quality-gate` existe déjà (`code/internal/core/pipelines.go:111-131`). Elle appelle la sous-commande `mca-ci-step quality-gate`, qui lit `sonar.rc` et `report-task.txt` (`code/internal/cistep/cistep.go:484-522`). Elle passe par la route `POST /api/candidate/quality-gate` (`code/internal/controller/routes_ci.go:939`).
+- Le plan prévoit une « étape unique `quality-gate` » et une route `POST /api/quality-gate`, sans dire s'il s'agit d'une nouvelle route ou d'un renommage.
+- Il ne dit pas non plus si L4a cesse de produire `sonar-scan`, `sonar-main` et `coverage-main` (`pipelines.go:111-131, 257-288`) pour un contrat `quality.sonar` normalisé vers le nouveau moteur. Sans cela, le nom d'étape `quality-gate` apparaîtrait deux fois.
+- Le sort de `mca-sonar-gate`, embarqué dans l'image du contrôleur (`code/cmd/mca-build/images.go:36`), reste lui aussi ouvert.
+
+**C4 — Valeurs brutes et codes HTTP (L4a).**
+- Le code produit aujourd'hui les valeurs brutes `pass`, `fail` et `unknown`. `unknown` donne le code 422 et `fail` le code 409, que « candidat obsolète » utilise déjà (`routes_ci.go:913-958`).
+- Le plan dit « conserver » `Raw` avec `unavailable` et `integrity_violation`, deux valeurs qui n'existent pas, et donne aussi le code 409 à `integrity_violation`.
+- À fixer : la correspondance de `unknown` vers `unavailable`, la lecture des anciens `state.json` et les codes de sortie de `mca-ci-step`.
+
+**C5 — Forme du refus d'un contrat invalide en L3a.**
+- À ce stade, les étapes Sonar ne sont rendues que si l'analyse est active. Trois formes sont possibles pour un contrat invalide : une étape en échec, un refus de `candidate-policy` ou une réponse `unavailable` de la route.
+
+**C6 — Couverture (L5).**
+- Le déclencheur initial garde une alternative : « baseline initiale sans PR (ou … pipeline de référence initiale / première exécution `main`) ».
+- La consultation par fichier et par ligne n'a ni route ni format.
+
+### 4. Organisation et suivi
+
+**O1 — L2 est trop gros pour une session.**
+- Il regroupe six fonctions, deux mesures `reset acceptance` sur banc, `day0 --verify` et le cycle court. Il mélange aussi code et banc, ce que le skill `supervision-plan` sépare (« un lot qui demande … de longues attentes est séparé de ceux qui n'en demandent pas »).
+- Découpage proposé :
+  - L2a : R15 et remise à zéro parallèle, avec leurs mesures ;
+  - L2b : `--reload` et `offline-images --only`, avec le mécanisme de B2 ;
+  - L2c : `day0 --verify` parallèle et `--watch`.
+- Même remarque pour L7, une fois B3 et B4 déplacés vers des lots de code.
+
+**O2 — La référence de mesure n'est pas rejouable.**
+- Le commit `7f21cdb` n'existe dans aucune référence : `git rev-parse` échoue, branche locale `mca-411-alleger-et-accelerer` comprise.
+- La « PR nominale avant bascule » et le « cycle court avant » ne sont mesurés dans aucun lot : le tableau de L8b aura des trous.
+- Correction : ajouter à L2, après `--watch`, la mesure `projects test-pr demo-app --yes --watch` sur la chaîne Sonar. Chronométrer le cycle court manuel avant `--reload`.
+
+**O3 — Prérequis manquant : l'état d'Apple `container`.**
+- L0, L1b, L3b et L6 dépendent d'Apple `container`.
+- Ajouter `container system status` (service en marche) aux prérequis du superviseur. Ne jamais démarrer le service soi-même tant qu'un cluster `kiac` existe (skill `supervision-plan`, MCA-389).
+
+**O4 — Cache Go non fixé pour `mca-build` en L7 et L8b.**
+- Avant L1b, `mca-build` impose `GOMODCACHE=<racine>/.local/go-cache` avec `GOPROXY=off` (`code/cmd/mca-build/main.go:88-89`). L1b doit donc le corriger avant de le lancer dans son worktree.
+- Les prompts L7 et L8b lancent `mca-build` sans fixer `GOMODCACHE` et `GOPROXY=off`. Leur ajouter la recette de liens du §1.4.
+
+**O5 — Mentions de SonarQube hors du code (L8a).**
+- 37 fichiers, dans `docs/` et les deux README, citent encore SonarQube, comme `AGENTS.md:25` et `.claude/rules/checks-and-tests.md:23`.
+- Le critère « Vérifiable » de L8a ne contrôle que `code/` et `config/`. En ajouter un pour la documentation, hors justifications historiques de `docs/architecture/tech-choices/`.
+
+**O6 — Commande Argo CD elliptique (L8b).**
+- « `helm upgrade argocd ...` » est incomplet. Écrire la commande, ou « relancer `mca-platform day0` sans recréation ».
+- Ce relancement exécute `helm repo update` (réseau requis) puis `helm upgrade --install argocd argo/argo-cd --version 7.6.4 -f <RenderArgoCDValues>` (`code/internal/platform/day0/install.go:1644-1666`).
+
+### 5. Vérifié conforme
+
+- **Références `fichier:ligne`** : exactes pour l'essentiel. Exemples :
+  - `pipelines.go:44-64, 74-93, 195-249` ; `core/contract.go:364-412` ; `projects/contract.go:416-427` (`ClosedRepos` : deux fichiers `contract.go` distincts, à préciser) ;
+  - `state.go:1044, 1062` ; `candidate_result.go:654` ; `promote.go:435, 471` ;
+  - `reconcile.go:643, 675` : `purgeStateVolume` ne purge que `bundles` et `ui-artifacts`, donc `coverage-main/` survit ;
+  - `verify.go:269-297, 684` ; `verify_images.go:104-116, 145` ; `paths.go:196-219` ; `install.go:957-959` ; `controller.yaml:60-65` ;
+  - `internal_reset.go:697` ; `internal_reset_steps.go:1277` ; `platform.go:32` ; `layers.go:1693` ; `woodpecker-values.yaml:31-45`.
+- **Options citées** : elles existent toutes (`mca-build -cmds -targets -verify -images-only -image-roles`, `mca-check --only`, `mca-console --verify --root`, `mca-tools check-project-rules --root`, `CONFIRM_RECETTE=1`, `MCA_JALONS=1`).
+- **Apple `container` 1.5.0** : `--network none --no-dns` a fonctionné en L0 (notes, ligne 51). La réserve E10 de la revue Claude (Opus 5.5) du 2026-12-03 est levée.
+- **Décalage de `playwright-core`** : confirmé (`1.64.0-alpha-1790635538000` pour `@playwright/mcp` 0.0.83, `1.64.0` pour `@playwright/test`).
+- **`code/demo-app/`** : aucun `eval(`, `NaN`, `innerHTML`, `exec(`, `readFile(` ni `.query(`, ce qui rend plausible l'absence de faux blocage. `ci5-nan-bug.js`, `ci5-nan-fixed.js` et `legacy-out-of-scope.js` sont présents dans `quality-corpus`.
+- **Outils de l'hôte** : `node`, `npm`, `helm`, `crane` et `golangci-lint` sont présents. `opengrep`, `trivy`, `kubeconform` et `kustomize` sont absents, ce qui est attendu puisqu'ils tournent en conteneur.
+
+### 6. Ordre de correction proposé
+
+- Avant L0 : B5, E2, E3, E4, E5 et O3.
+- Avant L2 : B1, B2 (arbitrage), O1 et O2.
+- Avant L3b et L4a : C1, C2, C3, C4, C5 et E1.
+- Avant L5 : C6.
+- Avant L7 : B3 et B4, déplacés vers des lots de code.
+- Avant L8a et L8b : O5 et O6.
+
+Points à soumettre à l'utilisateur (au format du skill `user-arbitration`) :
+1. Mise à jour d'`infra-gitops` : PR, `infra-check` puis fusion, ou autorisation de `--reinstall-infra-repo`.
+2. Outil de vérification Cosign : ajout au `Brewfile` ou image épinglée par empreinte.
+3. Arrivée des binaires tiers dans les images : `ADD --checksum` ou copie depuis `.local/downloads/`.
+4. Outil de scénarios de recette, ou périmètre réduit des preuves L7.
+
+**Non vérifié.** Aucun test Go, aucune commande sur `mca-cluster`, aucun téléchargement. Restent non confirmés :
+- la présence de signatures Cosign sur les binaires `Opengrep` v2.1.0 : une recherche web n'a trouvé que le motif générique de vérification sans clé ([Chainguard](https://edu.chainguard.dev/open-source/sigstore/cosign/how-to-verify-file-signatures-with-cosign/), [Trivy](https://trivy.dev/docs/v0.51/getting-started/signature-verification/)) ;
+- le nom de la sous-commande de test des règles (`opengrep test` ou `opengrep scan --test`) ;
+- la prise en charge d'`ADD --checksum` par le constructeur Apple `container` ;
+- la durée d'une construction `linux/amd64` émulée de `mca-worker-ui`.
+
+L'état du service Apple `container` n'a pas pu être lu depuis le bac à sable de l'agent : erreur XPC sur `container network ls`.
