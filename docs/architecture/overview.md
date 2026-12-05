@@ -1,6 +1,11 @@
 # Architecture MCA — vue d'ensemble
 
-Ce document présente les composants de la plateforme mono-machine **MCA** (100 % Go), son réseau sous `kiac`, la chaîne de validation d'une Pull Request, la sécurité, les limites connues et les décisions techniques structurantes.
+> **Navigation** : [Vue fonctionnelle (sans jargon)](tech-choices/functional-overview.md) · [Glossaire](../manuals/glossary.md) · [Contrôleur](controller.md) · [Workers IA](workers.md) · [Choix technologiques](tech-choices/README.md)
+
+Ce document présente les composants techniques de la plateforme mono-machine **MCA** (100 % Go), son réseau sous `kiac`, la chaîne de validation d'une Pull Request, la sécurité, les limites connues et les décisions techniques structurantes.
+
+> **En bref — Comment la plateforme est-elle organisée ?**
+> MCA assemble des briques open source éprouvées (**Forgejo** pour le code et le registre d'images, **Woodpecker** pour exécuter les étapes CI, **Renovate** pour proposer les mises à jour, **Argo CD** pour déployer, **oMLX** pour l'IA locale) autour d'un seul décideur déterministe : **`mca-controller`**. Les autres outils exécutent ; seul le contrôleur juge, fusionne et promeut. Les termes techniques de cette page sont définis dans [`docs/manuals/glossary.md`](../manuals/glossary.md).
 
 ---
 
@@ -26,7 +31,7 @@ flowchart LR
 
 ## 2. Réseau local sous `kiac` (`apple/container`)
 
-Sous `kiac` (`apple/container`), les micro-VM obtiennent des adresses réelles sur le réseau virtuel `vmnet` (`bridge100`, `192.168.64.0/24`).
+Sous `kiac` (`apple/container`), les micro-VM Kubernetes obtiennent des adresses réelles sur le réseau virtuel `vmnet` (`bridge100`, `192.168.64.0/24`). Le trafic web passe par la passerelle Traefik (standard **Gateway API** : objets `Gateway` et `HTTPRoute` qui routent chaque nom de domaine vers son service) et la résolution interne des noms est assurée par **CoreDNS** (le DNS interne du cluster, renvoyant l'adresse interne `ClusterIP` des services).
 
 ```mermaid
 flowchart LR
@@ -59,11 +64,11 @@ flowchart LR
 
 | Composant | Rôle | Emplacement / Référence |
 |---|---|---|
-| **`mca-controller`** (Go) | Seule autorité de décision : extension Woodpecker Ed25519, politique de diff, verdicts OSV/Sonar, préproductions, fusion fast-forward, promotion, retour arrière, dette de sécurité, réconciliation (60 s). | Namespace `mca-system`, PVC `mca-state-pvc` (`state.json`) ; [`controller.md`](controller.md) |
-| **Forgejo** | Dépôts Git applicatifs, PR, dépôts GitOps (`infra-gitops`, `apps-gitops`), registre OCI et registre de paquets de preuves. | `http://forgejo.mca.local`, namespace `forgejo` |
+| **`mca-controller`** (Go) | Seule autorité de décision : extension Woodpecker signée **Ed25519** (preuve cryptographique de provenance), politique de diff, verdicts OSV/Sonar, préproductions, fusion **fast-forward** (sans commit de fusion masqué), promotion, retour arrière, dette de sécurité, réconciliation (60 s). | Namespace `mca-system`, PVC `mca-state-pvc` (`state.json`) ; [`controller.md`](controller.md) |
+| **Forgejo** | Dépôts Git applicatifs, PR, dépôts GitOps (`infra-gitops`, `apps-gitops`), registre d'images **OCI** et registre de paquets de preuves. | `http://forgejo.mca.local`, namespace `forgejo` |
 | **Woodpecker CI** + `mca-ci-step` | Exécute le pipeline central Go dicté par le contrôleur (tout `.woodpecker*` de la PR est ignoré). | `http://woodpecker.mca.local`, namespaces `woodpecker`, `mca-ci` |
 | **Argo CD** | Applique `apps-gitops` (préproductions et production) et `infra-gitops` (`mca/services` : namespaces, NetworkPolicies, RBAC, contrôleur, Renovate, Woodpecker, SonarQube). | `http://argocd.mca.local`, namespace `argocd` |
-| **SonarQube Community** | Analyse statique (projet éphémère par PR, porte qualité `MCA` : 0 bug, 0 vulnérabilité, appliquée par `mca-sonar-gate`). | `http://sonarqube.mca.local`, namespace `sonarqube` |
+| **SonarQube Community** | Analyse statique actuelle (projet éphémère par PR, porte qualité `MCA` : 0 bug, 0 vulnérabilité, appliquée par `mca-sonar-gate`). Remplacement à l'étude : [`tech-choices/README.md`](tech-choices/README.md). | `http://sonarqube.mca.local`, namespace `sonarqube` |
 | **Renovate** (CronJob 15 min + `mca-osv-refresh`) | Ouvre les PR de mise à jour et de sécurité OSV depuis la base OSV gardée localement ; ne fusionne jamais. | Namespace `mca-system`, sur `worker-1` |
 | **Workers IA** (`mca-worker-repair`, `mca-worker-ui`) | Jobs éphémères isolés sans jeton Kubernetes (OpenHands + oMLX ; Playwright + MCP pour les projets avec bloc `ui`). | Namespace `mca-workers` ; [`workers.md`](workers.md) |
 | **oMLX** | Serveur LLM local sur le Mac hôte (`Qwen3.5-9B-MLX-4bit` par défaut). | `192.168.64.1:8000` (passerelle `bridge100`) |
@@ -74,11 +79,11 @@ flowchart LR
 ## 4. Chaîne de validation d'une PR (pipeline central `mca-ci-step`)
 
 1. `candidate-policy` — contrôle d'admission du diff (chemins permis, pas de rétrogradation ni de scripts modifiés).
-2. `security` + `security-gate` — scan OSV du fichier de verrouillage et verdict du contrôleur, **avant l'installation**.
+2. `security` + `security-gate` — scan OSV du fichier de verrouillage (*lockfile*) et verdict du contrôleur, **avant l'installation**.
 3. `install` — installation des dépendances sans scripts (`npm ci --ignore-scripts`).
 4. `regression` — exécution des tests unitaires.
-5. `sonar-scan` + `quality-gate` — analyse SonarQube et verdict (si activé au contrat).
-6. `build-image` — construction Kaniko et publication par digest dans le registre Forgejo.
+5. `sonar-scan` + `quality-gate` — analyse statique et verdict (si activé au contrat).
+6. `build-image` — construction d'image conteneur sans démon privilégié (**Kaniko**) et publication par **digest** (empreinte cryptographique `sha256:`) dans le registre Forgejo.
 7. `preview-request` + `preview-ready` — déploiement en préproduction éphémère (`apps-gitops` → Argo CD) et vérification du digest.
 8. *(Optionnel, bloc `ui`)* `playwright-fixed` + `ui-agent-request` — tests navigateur et inspection visuelle IA.
 9. `publish-evidence` — archivage des preuves dans le registre de paquets Forgejo.
@@ -90,7 +95,7 @@ flowchart LR
 
 Détail complet dans [`workers.md`](workers.md) et [`controller.md`](controller.md) §2.10 :
 
-- **Workers IA (`mca-workers`)** : aucun jeton Kubernetes, Pod Security `restricted`, `default-deny` + garde `mca-netpol-gate`, sorties strictes par profil.
+- **Workers IA (`mca-workers`)** : aucun jeton Kubernetes, profil **Pod Security `restricted`** (conteneur non-root, système de fichiers en lecture seule, privilèges retirés), pare-feu réseau **`default-deny`** (tout trafic bloqué par défaut) + garde de démarrage `mca-netpol-gate`, sorties strictes par profil.
 - **Pipeline central (`mca-ci`)** : jeton SonarQube limité à l'étape de scan ; les étapes exécutant le code de la PR ne reçoivent pas `MCA_API_TOKEN`.
 - **Contrôle déterministe des diffs IA** : aucun test neutralisé, aucune dépendance ajoutée ni rétrogradée, chemins bornés, aucun secret.
 - **Autorité unique** : seul `mca-controller` peut fusionner sur `main` et écrire dans `apps-gitops`.
@@ -100,8 +105,8 @@ Détail complet dans [`workers.md`](workers.md) et [`controller.md`](controller.
 
 ## 6. Console interactive (`mca-console`) et base OSV gardée
 
-- **Console TUI Go (`mca-console`)** : binaire Go natif (sans dépendance Python/venv), lit le catalogue `code/internal/console/commands.toml` vérifié 1:1 contre `docs/manuals/commands/all-commands.md`, affiche l'état plateforme (`Pause`, `Production`, `Arrêtée`), exécute le diagnostic et les commandes avec confirmation explicite, et consulte `issues/` en lecture seule.
-- **Base OSV gardée (`mca-osv-refresh`)** : conserve localement la base OSV pour Renovate afin qu'une coupure de `github.com` ne ferme pas les PR de sécurité en cours (alerte au-delà de `OSV_DB_ALERT_HOURS`, 12 h).
+- **Console TUI Go (`mca-console`)** : interface en mode texte (*Terminal User Interface*, binaire Go natif sans dépendance Python/venv), lit le catalogue `code/internal/console/commands.toml` vérifié 1:1 contre `docs/manuals/commands/all-commands.md`, affiche l'état plateforme (`Pause`, `Production`, `Arrêtée`), exécute le diagnostic et les commandes avec confirmation explicite, et consulte `issues/` en lecture seule.
+- **Base OSV gardée (`mca-osv-refresh`)** : conserve localement la base de vulnérabilités OSV pour Renovate afin qu'une coupure de `github.com` ne ferme pas les PR de sécurité en cours (alerte au-delà de `OSV_DB_ALERT_HOURS`, 12 h).
 
 ---
 

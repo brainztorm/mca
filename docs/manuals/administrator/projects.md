@@ -1,15 +1,15 @@
 # Ajouter, retirer, rajouter un projet
 
-Comment déclarer un projet dans la plateforme, le retirer ou le rajouter sous le même nom.
+> **Navigation** : [Vue fonctionnelle](../../architecture/tech-choices/functional-overview.md) · [Architecture](../../architecture/overview.md) · [Démarrage rapide](../../quickstart/mca-quick-start.md) · [Glossaire](../glossary.md)
 
-- **Ajouter** : déclarez le projet dans `mca/services/files/projects.yaml` du dépôt d'infra GitOps du master via une PR (chart `mca/services` dans `infra-gitops`) et laissez Argo CD mettre à jour la ConfigMap `mca-projects`, puis créez son dépôt Forgejo **avec son code** et sa base GitOps (`apps-gitops/bases/<projet>` et `production/<projet>`), puis exécutez `mca-platform day0 --add-project NOM` (schéma du chemin complet plus bas). La commande lit le contrat en service sans jamais réécrire la ConfigMap depuis `config/projects.yaml` (sauf en recette avec `MCA_CONTRAT_LOCAL=1`), **ne dépose pas le code** d'un projet autre que `demo-app`, crée les étiquettes `renovate` et `security` du dépôt (Renovate ne les crée pas sur Forgejo), pose les protections de `main`, active le dépôt dans Woodpecker puis lance la validation de référence.
-- **Retirer** : `mca-platform day0 --remove-project NOM`, le pendant de `--add-project`. Elle montre ce qui sera retiré et **demande de taper le nom du projet** (sans terminal : `CONFIRM_REMOVE_PROJECT=NOM`) ; elle est refusée pour `demo-app` (projet de la plateforme : sa remise à neuf passe par `mca-platform reset platform acceptance`) et pour un nom absent de `config/projects.yaml`. Elle retire, dans cet ordre : l'enregistrement Woodpecker (pipelines compris), le dépôt Forgejo, les dossiers `bases/<projet>` et `production/<projet>` d'`apps-gitops`, les projets SonarQube `<projet>` et `<projet>-prN`, la mémoire du contrôleur (tâches, dettes, scans) avec les copies de son code, puis la déclaration de `config/projects.yaml` (une copie de l'original est gardée dans un dossier jetable, son chemin est affiché) ; elle recharge le contrôleur et finit par la vérification « il ne reste rien du projet » : `GO`, ou `NO-GO` en code 1 avec les traces. Un projet retiré ne se récupère pas. Le contrat que publie la gouvernance (dépôt d'infra) n'est pas modifié : retirez aussi le projet par une PR de ce dépôt, sinon `--governance-status` signale l'écart (dérogation locale).
-- **Projets de recette** (`demo-break`, `demo-mcs-ui`, `demo-vuln`, sources dans `code/mca/acceptance/`) : `mca-platform projects project add NOM` fait tout ce qui précède en une commande (dépôt avec son code, base GitOps, contrat inséré dans `config/projects.yaml` entre marqueurs `# --- recette:NOM ---`, `--add-project`, première mise en production) et `mca-platform projects project remove NOM` retire tout (dépôt, GitOps, Woodpecker, SonarQube, contrat, projets validés) puis recharge le contrôleur et finit par la même vérification « il ne reste rien » (`GO` ou `NO-GO`) ; il explique ce qui sera effacé et **demande de taper le nom du projet** (sans terminal : `CONFIRM_RECETTE=1`, sinon refus en code 1 avant tout appel au cluster). Mode d'emploi et scénarios : `docs/quickstart/mca-quick-start.md`.
-- **Rajouter sous le même nom** (cas d'un projet de test) : c'est géré. Un enregistrement Woodpecker resté **inactif** est supprimé puis le dépôt réactivé ; un enregistrement **actif** dont le dépôt Forgejo a été recréé est rattaché au nouveau dépôt par `--add-project`, sans suppression, historique des pipelines conservé ; les anciennes tâches du contrôleur dont le numéro de PR est réutilisé sont retirées (une PR plus récente que sa tâche) ; les marques « pipeline déjà traité » incluent l'identifiant du dépôt ; l'issue « MCA — dette de sécurité » n'est mise à jour que si l'issue mémorisée porte bien ce titre.
+Comment déclarer un projet applicatif dans la plateforme MCA, le retirer proprement ou le rajouter sous le même nom.
 
-## Enrôler un projet : le chemin complet
+> **En bref — Qu'est-ce qu'enrôler un projet ?**
+> Pour qu'MCA maintienne une application, trois éléments doivent exister : son **contrat de projet** dans la gouvernance (`infra-gitops` → ConfigMap Kubernetes `mca-projects`), son dépôt de code dans **Forgejo**, et sa **base Kustomize** (les manifestes Kubernetes de déploiement) dans `apps-gitops`. La commande `--add-project` relie ensuite ces trois éléments, verrouille la branche `main` et exécute une validation initiale avant d'activer Renovate.
 
-Pour déclarer un nouveau microservice sous la gouvernance de MCA :
+---
+
+## 1. Enrôler un projet : le chemin complet
 
 ```mermaid
 flowchart LR
@@ -21,9 +21,56 @@ flowchart LR
     INIT_RUN -->|Échec| REFUSE["Projet refusé :<br/>Renovate non activé"]
 ```
 
-1. Déclarez le projet par une PR sur `mca/services/files/projects.yaml` du dépôt d'infra GitOps du master, puis laissez Argo CD synchroniser la ConfigMap `mca-projects`.
-2. Ajoutez la base Kustomize correspondante dans `code/gitops/apps-gitops/bases/mon-service/`.
+1. Déclarez le projet par une PR sur `mca/services/files/projects.yaml` du dépôt d'infrastructure GitOps (`infra-gitops`, chart `mca/services`), puis laissez Argo CD synchroniser la ConfigMap `mca-projects`.
+2. Créez le dépôt Forgejo du projet **avec son code** et ajoutez la base Kustomize correspondante dans `apps-gitops/bases/<projet>/` et `apps-gitops/production/<projet>/`.
 3. Exécutez l'enrôlement automatique :
    ```bash
    mca-platform day0 --add-project mon-service
    ```
+
+**Ce que fait `--add-project`** :
+- lit le contrat en service sans jamais réécrire la ConfigMap depuis `config/projects.yaml` (sauf en recette locale avec `MCA_CONTRAT_LOCAL=1`) ;
+- **ne dépose pas le code** d'un projet autre que `demo-app` ;
+- crée les étiquettes `renovate` et `security` sur le dépôt Forgejo (Renovate ne les crée pas lui-même sur Forgejo) ;
+- pose les protections de la branche `main`, active le dépôt dans Woodpecker et lance la validation de référence.
+
+---
+
+## 2. Retirer un projet (`--remove-project`)
+
+```bash
+mca-platform day0 --remove-project mon-service
+```
+
+- **Confirmations et garde-fous** : la commande affiche ce qui sera retiré et **demande de taper le nom du projet** (sans terminal : `CONFIRM_REMOVE_PROJECT=NOM`). Elle est refusée pour `demo-app` (projet de la plateforme : sa remise à neuf passe par `mca-platform reset platform acceptance`) et pour un nom absent de `config/projects.yaml`.
+- **Ordre de nettoyage** :
+  1. enregistrement Woodpecker (pipelines compris) ;
+  2. dépôt Forgejo ;
+  3. dossiers `bases/<projet>` et `production/<projet>` d'`apps-gitops` ;
+  4. projets SonarQube `<projet>` et `<projet>-prN` ;
+  5. mémoire du contrôleur (tâches, dettes, scans et copies de code) ;
+  6. déclaration dans `config/projects.yaml` (une copie de l'original est conservée dans un dossier jetable dont le chemin est affiché).
+- **Vérification finale** : la commande recharge le contrôleur et vérifie qu'il ne reste aucune trace du projet (`GO`, ou `NO-GO` en code 1 avec les traces). Un projet retiré ne se récupère pas.
+- **Gouvernance** : le contrat publié dans le dépôt d'infra (`infra-gitops`) n'est pas modifié automatiquement ; retirez aussi le projet par une PR sur ce dépôt, sinon `--governance-status` signale l'écart (dérogation locale).
+
+---
+
+## 3. Projets de recette (`demo-break`, `demo-mcs-ui`, `demo-vuln`)
+
+Les projets de recette prêts à l'emploi (sources locales dans `.local/projects/`, ou chemin défini par `RECETTE_DIR`) se gèrent en une seule commande :
+
+- **Ajouter** : `mca-platform projects project add NOM` réalise toute la chaîne (dépôt Forgejo + code, base GitOps, insertion du contrat dans `config/projects.yaml` entre marqueurs `# --- recette:NOM ---`, `--add-project` et première mise en production).
+- **Retirer** : `mca-platform projects project remove NOM` retire tout (dépôt, GitOps, Woodpecker, SonarQube, contrat, projets validés), recharge le contrôleur et finit par la vérification « il ne reste rien » (`GO` ou `NO-GO`). Il explique ce qui sera effacé et **demande de taper le nom du projet** (sans terminal : `CONFIRM_RECETTE=1`, sinon refus en code 1 avant tout appel au cluster).
+
+Mode d'emploi et scénarios détaillés : [`docs/quickstart/mca-quick-start.md`](../../quickstart/mca-quick-start.md).
+
+---
+
+## 4. Rajouter un projet sous le même nom
+
+Réutiliser le nom d'un ancien projet (cas courant lors des essais) est géré automatiquement :
+- un enregistrement Woodpecker resté **inactif** est supprimé puis le dépôt réactivé ;
+- un enregistrement **actif** dont le dépôt Forgejo a été recréé est rattaché au nouveau dépôt par `--add-project`, sans perte de l'historique des pipelines ;
+- les anciennes tâches du contrôleur dont le numéro de PR est réutilisé sont purgées (une PR plus récente remplace son ancienne tâche) ;
+- les marques « pipeline déjà traité » incluent l'identifiant du dépôt Forgejo ;
+- l'issue « MCA — dette de sécurité » n'est mise à jour que si l'issue mémorisée porte bien ce titre.
