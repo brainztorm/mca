@@ -6,6 +6,21 @@ Cette étude compare en profondeur les **meilleurs outils open source (OSI) de q
 
 > **Périmètre strict** : uniquement la qualité de code, les bugs idiomatiques, le typage et la couverture. Les failles de sécurité applicatives (SAST) sont étudiées dans [`sast-market-study.md`](sast-market-study.md) et les vulnérabilités de dépendances tierces (SCA) dans [`sca-market-study.md`](sca-market-study.md).
 
+### Où se situe cette étude dans la chaîne MCA ?
+
+```mermaid
+flowchart LR
+    PR["Pull Request<br/>Renovate · Dev · IA"] --> SCA["3. SCA<br/>Dépendances"]
+    SCA --> QUAL["▶ 1. Qualité & bugs ◀<br/>(cette étude)"]
+    QUAL --> SAST["2. SAST<br/>Sécurité du code"]
+    SAST --> BUILD["Tests & Image"]
+    BUILD --> PROD["Préprod → Prod"]
+    style QUAL fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff,stroke-width:2px
+```
+
+> **En bref — À quoi sert cette étude pour MCA ?**
+> Elle compare les **linters** (détection de bugs probables), les **vérificateurs de types** (*type checkers*) et la lecture des rapports de **couverture de tests** capables de remplacer le serveur SonarQube (lourd et non rejouable par l'agent IA local) par des outils natifs rapides et hors ligne. Pour une introduction accessible avant les tableaux comparatifs, voir [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md) et [`../tech-choices/code-quality.md`](../tech-choices/code-quality.md).
+
 ---
 
 ## 1. Constat de départ : pourquoi remplacer SonarQube Community sur la qualité

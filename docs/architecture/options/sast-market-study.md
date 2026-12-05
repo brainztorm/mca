@@ -6,6 +6,21 @@ Cette étude analyse l'état réel du marché **SAST open source communautaire e
 
 > **Périmètre strict** : uniquement la détection de vulnérabilités écrites dans le code source applicatif. Pour la qualité de code et les bugs idiomatiques, voir [`code-quality-market-study.md`](code-quality-market-study.md) ; pour les dépendances tierces (SCA/SBOM), voir [`sca-market-study.md`](sca-market-study.md).
 
+### Où se situe cette étude dans la chaîne MCA ?
+
+```mermaid
+flowchart LR
+    PR["Pull Request<br/>Renovate · Dev · IA"] --> SCA["3. SCA<br/>Dépendances"]
+    SCA --> QUAL["1. Qualité & bugs"]
+    QUAL --> SAST["▶ 2. SAST applicatif ◀<br/>(cette étude)"]
+    SAST --> BUILD["Tests & Image"]
+    BUILD --> PROD["Préprod → Prod"]
+    style SAST fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff,stroke-width:2px
+```
+
+> **En bref — À quoi sert cette étude pour MCA ?**
+> Le **SAST** (*Static Application Security Testing*) détecte les failles de sécurité écrites directement dans le code de l'application (injections SQL, commande système, traversée de chemin, XSS, `eval`…) sans l'exécuter. Dans une boucle automatisée avec IA, le défi est de trouver des outils **100 % libres et hors ligne** capables de suivre le flux des données (**analyse de teinte**) afin d'éviter les faux blocages sur du code sain. Pour une vue accessible avant le détail technique, voir [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md) et [`../tech-choices/sast.md`](../tech-choices/sast.md).
+
 ---
 
 ## 1. Pourquoi le SAST open source est un point dur structurel en 2025–2026

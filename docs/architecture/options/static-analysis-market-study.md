@@ -1,10 +1,22 @@
 # Études de marché — Analyse de code et sécurité dans MCA (2026)
 
-> **Point d'entrée des choix retenus pour le projet** : [`../tech-choices/README.md`](../tech-choices/README.md)
->
-> **Vue fonctionnelle** (à quoi sert MCA, risques gérés et couverture) : [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md)
+> **Vue fonctionnelle** (comprendre la boucle MCA, les risques et les types de contrôles) : [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md)
+> **Point d'entrée des choix retenus** : [`../tech-choices/README.md`](../tech-choices/README.md) · **Vocabulaire** : [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun) · **Glossaire MCA** : [`../../manuals/glossary.md`](../../manuals/glossary.md)
 
 Ce document fait office de **sommaire unique** pour les études de marché d'analyse de code et de sécurité réalisées dans le cadre de `MCA-411` (retrait de SonarQube) et de la préparation multi-langages `MCA-160` (**JS/TS, Go, Rust, Java, Kotlin, Python**).
+
+### Où se situent ces études dans la chaîne MCA ?
+
+```mermaid
+flowchart LR
+    PR["Pull Request<br/>Renovate · Dev · IA"] --> GATE["▶ Contrôles statiques & dépendances ◀<br/>1. Qualité · 2. SAST · 3. SCA (ces études)"]
+    GATE --> BUILD["Tests & Image"]
+    BUILD --> PROD["Préprod → Prod"]
+    style GATE fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff,stroke-width:2px
+```
+
+> **En bref — Pourquoi trois études séparées ?**
+> Un outil qui détecte les bugs courants (*linter*), un outil qui traque les failles écrites dans le code applicatif (**SAST**) et un outil qui vérifie les failles publiques des bibliothèques tierces (**SCA** + inventaire logiciel **SBOM**) ne répondent pas au même problème. Les comparer séparément évite de choisir un outil polyvalent mais médiocre, et permet de voir clairement où les contraintes de MCA (100 % hors ligne, rejeu par l'agent IA dans `2 Gi`, licences pleinement libres, zéro faux blocage) s'accordent ou entrent en tension avec les standards du marché.
 
 Les études sont scindées en trois documents indépendants afin de séparer clairement qualité de code, sécurité applicative (SAST) et dépendances tierces (SCA) :
 
@@ -106,7 +118,7 @@ Si le projet réexamine ses contraintes au vu de ces consensus, les 6 leviers n'
 | **L1 — Lever « Zéro OCaml » seul** | Débloque uniquement **`Pysa`** (taint Python). **Ne débloque pas un SAST JS/TS/Java/Kotlin complet** : `opengrep-rules` (`Commons Clause`) et `semgrep-rules` (`SRL v1.0`) restent bloqués par L2. | Maintenance d'une pile OCaml/OPAM + double architecture `Pyrefly` + `Pysa` pour un seul langage (`Python`). | **Mauvais rapport gain/coût** pris isolément. |
 | **L2a — Assouplir OSI strict pour tolérer `CC0-1.0` (domaine public)** | Permet d'évaluer **`Foxguard`** (moteur Rust/Tree-sitter, taint intra- et inter-fichiers JS/TS, Kotlin/Spring, Python, Go, Java). | Dépendance transitive `CC0-1.0` (non approuvée OSI sur le volet brevets), projet jeune dans un mono-repo `0security` contenant `enterprise/`, build `musl` à assurer soi-même, `reqwest` à verrouiller hors ligne, qualification complète requise. | **Seul assouplissement licence à faible coût juridique** si un vrai taint inter-fichiers JS/TS/Kotlin devient prioritaire. |
 | **L2b — Accepter *source-available* usage interne (`ELv2`, `Commons Clause`, `SRL v1.0`)** | Combiné à L1 (OCaml), débloque **`Semgrep CE`** ou **`Opengrep` + catalogues communautaires** (vrai SAST multi-langages mature). *(Attention : `SonarJS` en `SSALv1` interdit quand même l'interprétation des diagnostics par une IA externe comme oMLX, et `Bearer` en `ELv2` garde des défauts techniques rédhibitoires.)* | **Renoncement au kit autonome librement redistribuable** (risque juridique si MCA est diffusé ou exploité en service), plus retour d'OCaml si `Semgrep`/`Opengrep`. | **À éviter** tant que MCA vise un kit distribuable librement ; n'a de sens que pour un usage strictement interne fermé. |
-| **L2c — Rejeter tout copyleft (`GPL`/`LGPL`)** | Simplifie la distribution d'images OCI (zéro archive source correspondante à livrer). | Remplacer `golangci-lint` (GPL-3.0) par **`go vet` + `staticcheck` (MIT) + `gosec` (Apache-2.0)** dans le kit distribué (très propre), et écarter `SpotBugs`/`FSB`/`Nyx`. | **Option très propre pour Go**, sans sacrifice fonctionnel. |
+| **L2c — Rejeter tout copyleft (`GPL`/`LGPL`)** | Simplifie la distribution d'images OCI (zéro archive source correspondante à livrer). | Remplacer `golangci-lint` (GPL-3.0) par **`go vet` + `staticcheck` (MIT) + `gosec` (Apache-2.0)** dans le kit distribué (très propre), et écarter `SpotBugs`/`FSB`/`Nyx`. | **Écarté** : la règle en vigueur accepte le copyleft (obligations assumées). |
 | **L3 — Assouplir « 100 % hors ligne »** | Autorise `npm audit`, `pip-audit`, API SaaS. | Détruit une exigence fondatrice de MCA (fonctionnement autonome hors réseau externe) alors que `osv-scanner` + lockfiles + SBOM sont déjà de vraies alternatives. | **Ne pas toucher.** |
 | **L4 — Assouplir « Zéro faux blocage »** | Autorise `-D warnings`, `allWarningsAsErrors`, *type checkers* bloquants d'office. | Casse immédiatement la boucle **Renovate + worker IA** à chaque mise à jour d'outil ou de compilateur. | **Ne pas toucher.** |
 | **L5 — Assouplir « Parité `2 Gi` + porte strictement pré-build » pour les langages compilés (`MCA-160`)** | Débloque proprement les vrais standards du marché sur **Java** (`Error Prone`, `NullAway`, `OpenTaint`, SBOM Maven), **Kotlin** (K2, `Detekt`, `OpenTaint`, SBOM Gradle) et **Rust** (`Clippy`). | Architecture de porte en **2 temps** : (1) contrôles précoces légers sur sources, rejouables en `2 Gi` (`JS/TS`, `Go`, `Python`, `osv-scanner` sur lockfiles) ; (2) contrôles post-build isolés en CI uniquement pour JVM / Rust (sans rejeu complet dans le worker `2 Gi`). | **Assouplissement le plus réaliste et quasiment inévitable** dès l'ouverture de `MCA-160`. |

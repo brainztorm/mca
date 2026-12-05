@@ -1,8 +1,23 @@
 # Étude de marché (2026) — Catégorie 3 : SCA, dépendances tierces et SBOM (6 langages)
 
-> **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sca.md`](../tech-choices/sca.md) · **Vocabulaire** : [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun)
+> **Vue fonctionnelle** : [`../tech-choices/functional-overview.md`](../tech-choices/functional-overview.md) · **Index des études** : [`static-analysis-market-study.md`](static-analysis-market-study.md) · **Choix retenus pour MCA** : [`../tech-choices/sca.md`](../tech-choices/sca.md) · **Vocabulaire** : [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun) · **Glossaire MCA** : [`../../manuals/glossary.md`](../../manuals/glossary.md)
 
-Cette étude analyse les **meilleurs outils open source (OSI) de SCA** (*Software Composition Analysis* : CVE dans les bibliothèques tierces, génération de SBOM, priorisation EPSS/KEV/VEX, contrôle de chaîne d'approvisionnement et atteignabilité) en décembre 2026, sous la contrainte centrale de MCA : **fonctionnement 100 % hors ligne (isolé du réseau), multi-architecture (`arm64` + `amd64`), léger et rejouable localement par un worker IA**, sur les **six langages cibles (JS/TS, Go, Rust, Python, Java, Kotlin)**.
+Cette étude analyse les **meilleurs outils open source (OSI) de SCA** (*Software Composition Analysis* : détection des vulnérabilités publiques **CVE** dans les bibliothèques tierces, génération de l'inventaire logiciel **SBOM**, priorisation des risques **EPSS/KEV/VEX**, contrôle de chaîne d'approvisionnement et atteignabilité) en décembre 2026, sous la contrainte centrale de MCA : **fonctionnement 100 % hors ligne (isolé du réseau), multi-architecture (`arm64` + `amd64`), léger et rejouable localement par un worker IA**, sur les **six langages cibles (JS/TS, Go, Rust, Python, Java, Kotlin)**.
+
+### Où se situe cette étude dans la chaîne MCA ?
+
+```mermaid
+flowchart LR
+    PR["Pull Request<br/>Renovate · Dev · IA"] --> SCA["▶ 3. SCA & SBOM ◀<br/>(cette étude — avant build)"]
+    SCA --> QUAL["1. Qualité & bugs"]
+    QUAL --> SAST["2. SAST applicatif"]
+    SAST --> BUILD["Tests & Image"]
+    BUILD --> PROD["Préprod → Prod"]
+    style SCA fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff,stroke-width:2px
+```
+
+> **En bref — À quoi sert cette étude pour MCA ?**
+> Avant d'installer ou d'exécuter du code candidat, MCA inspecte les **fichiers de verrouillage** (*lockfiles*) pour détecter les bibliothèques tierces vulnérables, et prépare l'archivage d'un **SBOM** (*Software Bill of Materials*, inventaire normalisé CycloneDX/SPDX) pour réanalyser plus tard ce qui tourne en production sans tout reconstruire. Cette étude compare les scanners utilisables **sans accès Internet** (les définitions de tous les sigles `PURL`, `CPE`, `NVD`, `EPSS`, `CISA KEV`, `OpenVEX`, `SLSA` figurent dans [`../tech-choices/README.md#3-vocabulaire-commun`](../tech-choices/README.md#3-vocabulaire-commun)).
 
 > **Périmètre strict** : uniquement les dépendances tierces, SBOM et supply chain. Pour la qualité/bugs du code, voir [`code-quality-market-study.md`](code-quality-market-study.md) ; pour le SAST du code applicatif, voir [`sast-market-study.md`](sast-market-study.md).
 
