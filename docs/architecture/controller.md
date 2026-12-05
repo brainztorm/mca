@@ -1,5 +1,7 @@
 # Le contrôleur MCA (`mca-controller`)
 
+> **Navigation** : [Vue fonctionnelle](tech-choices/functional-overview.md) · [Architecture](overview.md) · [Workers IA](workers.md) · [Glossaire](../manuals/glossary.md)
+
 Document de référence du composant central de la plateforme. **Partie 1** : ce qu'il fait et ce que chacun en voit, sans vocabulaire
 interne. **Partie 2** : comment il est construit (déploiement, routes, données, états, séquences, sécurité, exploitation).
 Les règles de gestion qu'il applique sont dans `docs/manuals/administrator/business-rules.md` (R1 à R19) : ce document
@@ -73,10 +75,10 @@ En résumé, le contrôleur :
 - **obéit aux gestes de l'administrateur** : Pause de la plateforme, reprise d'un projet arrêté, oubli d'un projet retiré, retenue
   de démonstration de la console.
 
-**Ce qu'il est, concrètement** : un service web écrit en Python (FastAPI), un seul processus, qui tourne dans le cluster
+**Ce qu'il est, concrètement** : un service web compilé en **Go** (`mca-controller`), un seul processus, qui tourne dans le cluster
 (namespace `mca-system`). Il répond aux appels du pipeline et des Jobs d'IA, et toutes les 60 secondes il fait le tour de ce qui est en
-cours pour relancer ce qui attend et nettoyer ce qui est fini. Il garde sa mémoire dans un fichier sur un petit disque (1 Gio) qui
-survit à ses redémarrages. Ce n'est **ni un programme en Go ni un « opérateur » Kubernetes** : il ne définit aucune ressource Kubernetes
+cours pour relancer ce qui attend et nettoyer ce qui est fini. Il garde sa mémoire dans un fichier (`state.json`) sur un petit disque (1 Gio) qui
+survit à ses redémarrages. Ce n'est **pas un « opérateur » Kubernetes** : il ne définit aucune ressource personnalisée (CRD)
 à lui ; il pilote Kubernetes (Jobs d'IA, lecture des pods et des applications Argo CD) comme un client ordinaire.
 
 **Pourquoi un seul composant de confiance** : si Renovate pouvait fusionner, une mise à jour passerait sans tests ; si l'IA pouvait
