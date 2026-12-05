@@ -284,10 +284,55 @@ Fait vérifié le 2026-12-05 dans le code d'`Opengrep` (`src/call_graph/Lang_con
 - **Questions qui restent** : 22 (obligatoire : `Opengrep` compile une grammaire `CC0-1.0`) ; 23 (emplacement des outils de qualité qui compilent, indépendant d'`Opengrep`) ; 18 à 21 (outillage CI) ; piste `C6`.
 
 **Ce qui reste à faire, même avec `Opengrep`** (rien n'est « sans solution », mais tout n'est pas prêt) :
-- **Règles à écrire et à qualifier par MCA** pour Python, Rust, Java et Kotlin, sans aucun faux blocage sur du code sain. Aucun catalogue libre réutilisable n'existe (`opengrep-rules` sous `Commons Clause`, `semgrep-rules` sous `SRL v1.0`). C'est le vrai coût, renvoyé à MCA-160.
+- **Règles à écrire et à qualifier par MCA** pour Python, Rust, Java et Kotlin, sans aucun faux blocage sur du code sain. Les deux grands catalogues ne sont pas réutilisables (`opengrep-rules` sous `Commons Clause`, `semgrep-rules` sous `SRL v1.0`), mais des catalogues libres partiels existent (section suivante). C'est le vrai coût, renvoyé à MCA-160.
 - **Cadriciels à décrire dans les règles** (sources et puits propres à Spring, Django, Flask, FastAPI, Axum…) : sans eux, le moteur ne sait pas qu'une donnée vient de l'utilisateur.
 - **Mesure par langage** sur un corpus failles / corrections / usages sains, comme en L0 bis pour JS/TS.
 - **Pérennité** : moteur OCaml que MCA utilise sans le compiler ni le modifier (exigence E6 levée pour ce seul binaire).
+
+#### Écrire et piloter nos propres règles `Opengrep` : ressources vérifiées (2026-12-05)
+
+À la demande de l'utilisateur (*« vérifie bien que l'on peut piloter ça ! Que l'on peut écrire nous-mêmes les règles et que ça pose pas de problème … il doit bien y avoir des bonnes pratiques ou des sites qui listent ces règles ! Et que l'on pourra modifier ou créer ensuite »*). Faits relevés le 2026-12-05 par l'API GitHub, l'API GitLab et recherche Web ; aucun binaire exécuté.
+
+**1. Écrire les règles** : la syntaxe est celle de Semgrep (YAML), publique et très répandue ; un agent IA sait l'écrire, à condition que chaque règle soit prouvée par ses tests (point 4).
+
+| Ressource | Licence | Contenu |
+|---|---|---|
+| Wiki `opengrep/opengrep` + dossier `docs/interfile/` | `LGPL-2.1` (dépôt) | Tutoriels du suivi de flux entre fonctions et des fonctions d'ordre supérieur ; 7 notes sur le suivi entre fichiers (architecture, graphe d'appels, particularités par langage) |
+| `opengrep/skills` (`SKILL.md`) | `MIT` | Guide officiel destiné aux agents IA : structure d'une règle, opérateurs, mode `taint`, règles entre fichiers, pièges (identifiants dupliqués) |
+| Documentation Semgrep « Writing rules » et « Testing rules » | Lecture seule | Référence de la syntaxe commune et des annotations de test |
+| Trail of Bits : *Testing Handbook* et compétence `semgrep-rule-creator` (`trailofbits/skills`) | `CC-BY-SA-4.0` | Bonnes pratiques : tests écrits avant la règle, cas sains obligatoires, une règle par fichier, mode `taint` pour les injections, suppressions justifiées |
+
+**Catalogues réutilisables, à vérifier règle par règle** :
+- `gitlab-org/security-products/sast-rules` (actif le 02/12) est une mosaïque de licences :
+  - **réutilisables** : les dossiers `java/`, `python/`, `javascript/`, `go/` (en-tête `License: MIT (c) GitLab Inc.`, dont une partie en mode `taint`) et `rules/lgpl/` (`LGPL`, notamment Kotlin et JavaScript) ;
+  - **à exclure** : `rules/lgpl-cc/` (`Commons Clause`) et `rules/gitlab/` (licence GitLab EE, propriétaire).
+- `trailofbits/semgrep-rules` (`AGPL-3.0`, copyleft accepté par E9) : Go, Python, JavaScript, un peu de Rust et de JVM.
+- `elttam/semgrep-rules` (`MIT`) : surtout Java (règles d'audit) et Go.
+- **Exclus** : `opengrep/opengrep-rules` (fork de `semgrep-rules` du 13/12/2024, `Commons Clause`, archivé) et `semgrep/semgrep-rules` (`SRL v1.0`). Ils ne doivent pas servir de modèle à recopier.
+
+**2. Décrire les cadriciels** : les modèles de `CodeQL` (`github/codeql`, `MIT`) listent, par bibliothèque, les sources de données utilisateur et les puits dangereux. On peut les transcrire en règles `Opengrep` :
+
+| Langage | Fichiers de modèles relevés | Exemples |
+|---|---|---|
+| Java (vaut aussi pour Kotlin, même JVM) | 417 (`java/ql/lib/ext`) | Spring, Jakarta/Javax Servlet, JDBC, Hibernate, MyBatis |
+| Python | 111 (`python/ql/lib/semmle/python/frameworks`) | Django, Flask, FastAPI… |
+| Go | 156 (`go/ql/lib/ext`) | Bibliothèques standard et web |
+| Rust | 28 (`rust/ql/lib/codeql/rust/frameworks`) | `axum`, `actix-web`, `poem`, `rusqlite`, `postgres`, `mysql`, `reqwest` |
+| JS/TS | 27 (`javascript/ql/lib/ext`) + modèles en QL | Express, etc. |
+
+Listes de fonctions dangereuses complémentaires : `Bandit` (`Apache-2.0`, Python), `gosec` (`Apache-2.0`, Go), `Find Security Bugs` (`LGPL-3.0`, Java/Kotlin).
+
+**3. Mesurer** (corpus utilisés pour les essais, jamais livrés dans le kit) :
+- **Tests de sécurité de `CodeQL`** (`MIT`), classés par faille et par langage : Java, Python, JS, Go et Rust. Pour Rust, 18 dossiers, dont injection SQL (CWE-089), commande (CWE-078), chemin (CWE-022) et XSS (CWE-079).
+- **`OWASP Benchmark`**, avec résultats attendus : Java (`GPL-2.0`) et Python (`GPL-3.0`).
+- **Applications volontairement vulnérables** : `Juice Shop` (`MIT`, JS/TS) et `PyGoat` (`MIT`, Python).
+
+**4. Piloter, modifier, créer** :
+- **Où vivent les règles** : chaque règle est un fichier YAML versionné dans le dépôt, avec son fichier de test à côté. Le fichier de test porte des annotations `ruleid:` (doit alerter) et `ok:` (ne doit pas alerter), prises en charge par `Opengrep` (`src/osemgrep/cli_test/Test_annotation.mli`).
+- **Contrôle en CI** : `opengrep test` vérifie chaque règle, et une règle qui casse un test est refusée comme tout code.
+- **Contournements** : l'option `--disable-nosem` fait ignorer les commentaires `nosemgrep` posés dans le code (cohérent avec `1.1`, contournements bloqués).
+- **Lisibilité** : la sortie SARIF et `--dataflow-traces` montrent le chemin de la donnée, de la source au puits.
+- **Modifier ou créer une règle** passe par une PR sur le dépôt, revue, tracée et réversible : le mode GitOps du projet.
 
 #### Question 16 — Quelle couverture de sécurité sur le code applicatif (SAST) voulez-vous avec `Biome 2.6.10` seul dans MCA-411 ?
 

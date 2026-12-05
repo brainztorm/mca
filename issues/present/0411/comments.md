@@ -335,3 +335,16 @@ Section « Matrice dans l'hypothèse où `Opengrep` est admis (`25.3` + `22.1`) 
 Correctif du même jour : le commit `d552d90` a été poussé alors que `check-project-rules` signalait un écart (référence `#n` dans ce fil, `PROJECT_RULES.md` §4.6) ; la commande enchaînée ne testait que le code de sortie de `tail`. Références remplacées par « demandes de fusion 779 et 913 du dépôt `opengrep/opengrep` » ; contrôle relancé ci-dessous.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 14:10 — utilisateur
+
+> 1. Est-ce que tu peux les écrire ou est-ce que tu n'as pas suffisamment de données et tu n'as pas été entraîné avec ça ? Je ne peux pas croire qu'il n'existe pas des ressources en ligne pour écrire les règles nous-mêmes ?!
+> 2. Même question que 1
+> 3. Bah même question encore ...
+> Donc vérifie bien que l'on peut piloter ça ! Que l'on peut écrire nous-mêmes les règles et que ça pose pas de problème ... il doit bien y avoir des bonnes pratiques ou des sites qui liste ces règles ! Et que l'on pourra modifier ou créer ensuite ou voir ...
+
+## 2026-12-05 14:10 — Claude (Opus 5.5)
+
+Section « Écrire et piloter nos propres règles `Opengrep` : ressources vérifiées » ajoutée à `design.md` ; la mention « aucun catalogue libre réutilisable » est corrigée. Vérifié par l'API GitHub, l'API GitLab et recherche Web : guide officiel d'écriture de règles pour agents IA (`opengrep/skills`, MIT), wiki et notes `docs/interfile/` d'`Opengrep`, bonnes pratiques Trail of Bits (CC-BY-SA-4.0) ; catalogues libres partiels (GitLab `sast-rules` : dossiers MIT et `rules/lgpl/` réutilisables, `rules/lgpl-cc/` Commons Clause et `rules/gitlab/` licence EE à exclure ; Trail of Bits AGPL-3.0 ; elttam MIT) ; sources et puits par cadriciel dans les modèles `CodeQL` (MIT, dont Spring, Django, Flask, axum, actix-web) ; corpus de mesure (tests `CodeQL` par CWE dont Rust, OWASP Benchmark Java et Python, Juice Shop, PyGoat) ; pilotage par fichiers YAML versionnés, annotations `ruleid:`/`ok:`, `opengrep test`, `--disable-nosem`. Aucune implémentation, aucun binaire exécuté.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
