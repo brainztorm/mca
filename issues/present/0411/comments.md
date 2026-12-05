@@ -311,3 +311,13 @@ La vérification des autres pistes issues de l'étude externe du projet d'origin
 Vérifié par l'API GitHub : la question reste nécessaire. `Opengrep` compile la même grammaire Clojure `sogaiu/tree-sitter-clojure`, sous `CC0-1.0` (sous-module `languages/lisp/tree-sitter/semgrep-clojure`, `COPYING.txt` repris dans `fyi/versions`). L'affirmation « `CC0-1.0` ne concerne que `Foxguard` » était fausse ; elle est corrigée dans `design.md` (§5.1, question 22, comparatif). Admettre `Opengrep` suppose donc d'accepter `CC0-1.0`. La question 22 ne serait sans objet que si ni `Opengrep` ni `Foxguard` n'était retenu. Aucune implémentation ; `business-rules.md` inchangé.
 
 `go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
+
+## 2026-12-05 13:40 — utilisateur
+
+> 22. 1 précise-moi ce que c'est que cette licence là c'est quoi le problème en fait avec cette licence ? Quels inconvénients ?
+
+## 2026-12-05 13:40 — Claude (Opus 5.5)
+
+Explication de `CC0-1.0` donnée dans le chat : renonciation à tous les droits d'auteur, avec une licence sans condition de repli là où la renonciation est impossible (droit moral en France). Seul point distinctif : l'article 4(a) exclut expressément toute licence de brevet. C'est la raison du retrait de la demande d'approbation OSI en 2012 et du refus de Fedora pour le code depuis 2022. FSF et Debian l'acceptent. Pour MCA, il s'agit d'une grammaire Clojure inutilisée ; le risque de brevet est jugé négligeable. Le message « 22. 1 » accompagnant une demande d'explication est lu comme une question : la confirmation est redemandée avant de modifier `business-rules.md`. Aucune implémentation.
+
+`go -C code run ./cmd/mca-tools check-project-rules --root "$PWD"` → RÈGLES DU PROJET : CONFORMES (0 exception(s) de la reprise en cours).
