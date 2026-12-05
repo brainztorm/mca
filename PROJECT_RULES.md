@@ -183,7 +183,7 @@ docs/
 ├── vision.md          pourquoi le projet, périmètre, hors périmètre
 ├── model-perfs.md     mesures des modèles d'IA locaux (oMLX)
 ├── product/           requirements.md (cahier des charges)
-├── architecture/      overview.md, controller.md, inventory.md, workers.md, options/
+├── architecture/      overview.md, controller.md, inventory.md, workers.md, options/, tech-choices/
 ├── manuals/           glossary.md ; administrator/ (dont business-rules.md et diagnostics.md) ; developer/ ; commands/ (all-commands.md, cheatsheet.md)
 ├── quickstart/        mca-quick-start.md (guide pas à pas)
 └── testing/           strategy.md (stratégie de tests et garde-fous Go)
@@ -224,6 +224,8 @@ docs/
 
 - **Un fichier = un sujet = une nature** : on ne mélange pas tutoriel, guide pratique, référence et explication.
 - **Fonctionnel d'abord, technique ensuite**, avec des schémas (séquence, interactions, architecture, états).
+- **Lisibilité à deux niveaux et repérage dans la chaîne** : chaque document technique ou sous-partie s'ouvre sur un court bloc « En bref » (de quoi parle-t-on, quel problème cela résout et à quoi cela sert dans MCA) et, pour les sous-parties d'une chaîne, un petit schéma de repérage situant le sujet dans le flux global ; le détail technique suit sans ralentir le lecteur averti.
+- **Aucun sigle ni concept technique non trivial posé « tout sec »** : tout acronyme ou notion métier/sécurité (SBOM, SAST, SCA, SARIF, lockfile…) est défini brièvement à sa première apparition ou relié au glossaire central (`docs/manuals/glossary.md`).
 - **Chaque document commence par une phrase qui dit son objet.**
 - **Un résumé et un lien plutôt qu'une copie** (§1, règle 2).
 - **Mise à jour dans le même commit** que ce qu'elle décrit ; ce qui devient faux est corrigé ou supprimé.
