@@ -13,7 +13,6 @@
       "Bash(sudo *)"
     ],
     "ask": [
-      "Bash(git rebase *)",
       "Bash(git filter-branch *)",
       "Bash(git filter-repo *)",
       "Bash(git commit --amend*)",

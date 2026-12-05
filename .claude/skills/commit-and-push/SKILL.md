@@ -1,22 +1,29 @@
 ---
 name: commit-and-push
-description: Applique la discipline git de MCA : 1 issue = 1 branche, tickets sur main, un sujet = un commit ≤ 72 car., push immédiat, jamais de réécriture ni de fusion sans accord.
+description: Prépare, contrôle et publie chaque commit MCA sur origin/main, avec isolation par worktree détaché et branche d'exception sur demande explicite.
 ---
 # Commiter et pousser
 
-Cette procédure résume la discipline git d'`AGENTS.md` §1 et de `PROJECT_RULES.md` §4.9.
+Cette procédure applique les règles Git d'`AGENTS.md` §1 et de `PROJECT_RULES.md` §4.9.
 
-- **Un sujet réglé et vérifié = un commit `MCA-n : …` (≤ 72 caractères)**, poussé aussitôt ; le doute sur la justesse = commit « WIP » sur la branche de l'issue, et question à l'utilisateur si une décision manque. Ne supprimer aucun fichier existant sans demande. **Ce que l'agent a créé lui-même et qui ne sert plus, il le retire lui-même** (MCA-123) : clones, fichiers et sauvegardes provisoires de sa tâche, dès que le travail est publié.
-- **1 issue = 1 branche (MCA-317, MCA-323)** : l'implémentation d'une issue (code, configuration, manifestes, documents de référence) va sur sa branche `mca-<n>-<sujet>`, poussée aussitôt ; **les tickets et les règles** (`issues/`, `AGENTS.md`, `PROJECT_RULES.md`, `.claude/`) **se commitent sur `main`** (MCA-341), sauf exception décidée par l'utilisateur (ex. chantier local sur branche dédiée).
-- **Jamais deux agents dans le même dossier ni sur la même branche (MCA-324)** ; aucun worktree ni autre branche sans accord explicite (règle n° 6).
-- **Aucune fusion (`git merge`) sans accord explicite de l'utilisateur**, et jamais `--force`, `reset --hard`, réécriture d'historique, `stash` ni `checkout` destructif sans demande.
-- **Avant de reprendre une issue** (MCA-322) : `git fetch --all` puis `git branch -r | grep -E 'mca-<n>(-|$)'` et `git log --oneline main..origin/<branche>`.
-- **Rendre la main = tout est commité et poussé** (hors chantier local sans remote) : y compris le non vérifié en `MCA-n : WIP, non validé : …` sur la branche de l'issue (jamais sur `main`), dit explicitement au compte rendu ; `git status --short` et `git log @{u}..` vides.
-- **Mettre à jour le dossier principal** : après poussée sur `main`, enchaîner `git pull --ff-only` dans le dossier principal `MCA` s'il est propre et sur `main` (sinon dire pourquoi).
-- **Ne jamais commiter** d'archive d'images (`.local/offline-images/`, `*.tar`), de dump, de clé ni de jeton (`.local/` est ignoré).
-- **Contrôles** : `mca-check --all` uniquement aux étapes d'`AGENTS.md` §3 (validation avant fusion ; fin de lot compliqué). Pour documentation et suivi seuls : `mca-tools check-project-rules` (`grep -q CONFORMES`). Citer la dernière ligne dans le compte rendu si lancé, sinon écrire « tests non lancés ».
+1. Après accord d'implémentation, préparer le travail de code ou le travail en parallèle dans un worktree détaché hors du dépôt. Depuis `MCA/`, exécuter `git fetch origin`, puis `git worktree add --detach /tmp/mca-agent-<id> origin/main`. Chaque agent utilise son propre dossier sous `/tmp` (MCA-324). Le dossier principal reste propre sur `main`.
+2. Quand le sujet est prêt, créer un seul commit local `MCA-n : …` de 72 caractères au plus. Dans le worktree, synchroniser ensuite avec `git fetch origin && git rebase origin/main` avant le contrôle final.
+3. Lancer les contrôles proportionnés après rebase.
+   - Pour la documentation ordinaire, les règles et le suivi, exécuter uniquement `mca-tools check-project-rules`.
+   - Pour les documents lus par le code, exécuter les contrôles ciblés du document et `check-project-rules` selon `.claude/rules/docs-read-by-code.md`.
+   - Pour le code ou la configuration, exécuter `mca-check --all` une seule fois à la fin du ticket avant le push final. Pour les lots intermédiaires, cibler les contrôles touchés.
+4. Dès que les contrôles sont verts, pousser le commit avec `git push origin HEAD:main`. GitHub reste à jour à chaque commit publié et `git log origin/main..HEAD` est vide après le push. Si le distant a avancé, synchroniser avant de relancer les contrôles proportionnés et de pousser.
+5. Dès que le push est confirmé, exécuter `git worktree remove /tmp/mca-agent-<id>` depuis `MCA/`, puis `git pull --ff-only` si le dossier principal est propre et sur `main`. Indiquer au compte rendu toute synchronisation qui reste à faire et la sortie des contrôles exécutés.
 
-Garde-fou des 72 caractères (un sujet trop long déjà poussé ne se réécrit jamais, MCA-313) :
+En cas d'arrêt avant validation, conserver le chantier sur disque dans son worktree sous `/tmp` et indiquer son chemin et son état exact au compte rendu. `main` reçoit uniquement les commits vérifiés.
+
+Une branche `mca-<n>-<sujet>` exige une demande explicite de l'utilisateur. Pousser chaque commit sur `origin` immédiatement, signaler tout WIP comme non validé et solliciter un accord explicite avant fusion. En cas de reprise, rechercher une branche distante seulement si cette exception a été demandée.
+
+Respecter les interdits Git d'`AGENTS.md` §1. Retirer les seuls fichiers provisoires créés pour la tâche dès que le travail est publié (MCA-123). Exclure les archives d'images, dumps, clés et jetons du dépôt.
+
+Contrôler la longueur du sujet avant le commit (MCA-313).
+
 ```bash
-M="MCA-n : <résultat>"; n=$(printf '%s' "$M" | wc -m); [ "$n" -le 72 ] && git commit -m "$M" || echo "MESSAGE TROP LONG ($n)"
+M="MCA-n : <résultat>"
+test "$(printf '%s' "$M" | wc -m)" -le 72
 ```

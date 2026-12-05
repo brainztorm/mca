@@ -64,7 +64,8 @@ MCA/
 | `issues/present/` | décidé : à faire ou en cours | ouverte, étiquette `to do`, ou `in progress` si elle la porte (jamais les deux) |
 | `issues/past/` | fait ou abandonné | fermée |
 
-- **Créer** : **seulement à la demande ou sur l'accord explicite de l'utilisateur, pour cette issue précise** (règle n° 5 d'`AGENTS.md`) : ni dans `future/`, ni pour prendre note, ni par un prompt rédigé par un agent. Un constat ou un défaut se note au fil de l'issue en cours et se signale à l'utilisateur, qui décide. **Concentrer les sujets** : un sujet nouveau se rattache d'abord à l'issue ouverte la plus proche ; une nouvelle issue ne se propose que si aucune ne convient, en une ligne numérotée, et ne se crée que sur autorisation explicite. **Les tickets vivent sur `main`** : création, fil, recherche, conception, plan, cases et clôture d'une issue se commitent et se poussent sur `main` ; seule son implémentation (code, configuration, manifestes, documents de référence) a sa branche `mca-<n>-<sujet>`, fusionnée sur accord (MCA-341).
+- **Créer** : **seulement à la demande ou sur l'accord explicite de l'utilisateur, pour cette issue précise** (règle n° 5 d'`AGENTS.md`) : ni dans `future/`, ni pour prendre note, ni par un prompt rédigé par un agent. Un constat ou un défaut se note au fil de l'issue en cours et se signale à l'utilisateur, qui décide. **Concentrer les sujets** : un sujet nouveau se rattache d'abord à l'issue ouverte la plus proche ; une nouvelle issue ne se propose que si aucune ne convient, en une ligne numérotée, et ne se crée que sur autorisation explicite.
+- **Publier**. Par défaut, tickets, documentation et implémentation vérifiée vont directement sur `main`, sans branche de tâche ni PR. En parallèle, chaque agent travaille dans son worktree détaché sous `/tmp/mca-agent-<id>` (voir `AGENTS.md` §1). Chaque commit vérifié est poussé immédiatement sur `origin`. Une branche `mca-<n>-<sujet>` est réservée à une exception demandée explicitement par l'utilisateur. Sa fusion requiert un accord explicite.
 - **Attendre une décision** : quand une issue de `future/` attend la décision ou une information de l'utilisateur (plan prêt, question posée), elle porte l'étiquette `question`, retirée une fois la décision prise.
 - **Décider de faire** = déplacer le dossier de `future/` à `present/`, **uniquement sur l'accord explicite de l'utilisateur** (règle n° 3 d'`AGENTS.md`). L'accord est cité mot pour mot, avec l'option retenue, dans le fil de l'issue (§4.4).
 - **Commencer** : l'agent pose l'étiquette `in progress` sur l'issue de `present/` qu'il travaille ; il la retire en la terminant.
@@ -244,7 +245,7 @@ Le contrôle des règles (`mca-tools check-project-rules`) est intégré à `mca
 - **le garde-fou 100 % Go** : aucun fichier suivi en `.py`, `.sh` ou `.rb` dans le dépôt ;
 - **les noms** : majuscules de la liste fermée, dossiers en minuscules avec des tirets (exceptions du §7), absence de dossiers français interdits ;
 - **les issues** :
-  - si l'issue en cours d'implémentation (branche courante `mca-<n>-…` ou étiquette `in progress`, hors `past/`) a un `plan.md`, elle a aussi son `supervision.md` (§4.3) ;
+  - si l'issue en cours d'implémentation (étiquette `in progress` ou branche d'exception courante `mca-<n>-…`, hors `past/`) a un `plan.md`, elle a aussi son `supervision.md` (§4.3) ;
   - numéros à 4 chiffres à partir de `0001`, uniques sur les trois dossiers ;
   - `issue.md` présent, en-tête limité à `title` et `labels` ; titre ≤ 255 car., corps ≤ 65 536 car., sections « Contexte » puis « Attendu » ;
   - étiquettes existant dans `labels.yaml`, `to do` jamais écrite, `question` seulement dans `future/`, `in progress` seulement dans `present/`, `wontfix` et `duplicate` seulement dans `past/` ;
