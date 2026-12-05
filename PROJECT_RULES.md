@@ -180,7 +180,7 @@ Le projet n'utilise aucun jalon à ce jour.
 
 #### Nomenclature des coauteurs
 
-Consulter cette table à chaque attribution dans un message de commit ou une note Git. Reporter le nom de l’agent et l’identifiant du modèle tels qu’ils figurent dans la table. Écrire l’effort exact de la session en minuscules entre parenthèses. Pour un modèle absent de la table, relever l’identifiant exact dans la session et compléter la table avant d’utiliser cet identifiant.
+Consulter cette table à chaque attribution dans un message de commit ou une note Git. Reporter le nom de l’agent et l’identifiant du modèle tels qu’ils figurent dans la table. Écrire l’effort exact de la session en minuscules entre parenthèses. Si le nom d’un agent ou l’identifiant d’un modèle est absent de la table, prévenir l’utilisateur et lui proposer la ligne exacte à ajouter à partir de l’identité indiquée par la session. Attendre son accord avant d’ajouter la ligne et d’utiliser ce nouveau nom ou identifiant dans une attribution.
 
 | Agent (`Agent`) | Modèle affiché | Identifiant dans `Co-Authored-By` |
 |---|---|---|
