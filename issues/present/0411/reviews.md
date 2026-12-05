@@ -965,3 +965,122 @@ Revue critique indépendante conduite au premier plan le 2026-12-04 (20:39–20:
 - **Rust (`cargo-deny`)** : [PR 520 (suppression `standalone`)](https://github.com/EmbarkStudios/cargo-deny/pull/520) · [PR 841 (correctif `--frozen`)](https://github.com/EmbarkStudios/cargo-deny/pull/841)
 - **Java / Kotlin** : [apache/nullaway](https://github.com/apache/nullaway) · [Detekt Issue 9786 (Kotlin 2.5.0)](https://github.com/detekt/detekt/issues/9786) · [find-sec-bugs releases](https://github.com/find-sec-bugs/find-sec-bugs/releases)
 - **SCA & Secrets** : [Grype DB v6 `latest.json`](https://grype.anchore.io/databases/v6/latest.json) · [osv-scanner Issue 3319](https://github.com/google/osv-scanner/issues/3319) · [osv-scanner PR 3339](https://github.com/google/osv-scanner/pull/3339) · [osv-scanner Issue 2753](https://github.com/google/osv-scanner/issues/2753) · [cdxgen/cdxgen](https://github.com/cdxgen/cdxgen) · [Betterleaks `docs/v2_migration.md`](https://github.com/betterleaks/betterleaks/blob/main/docs/v2_migration.md) · [mongodb/kingfisher](https://github.com/mongodb/kingfisher)
+
+---
+
+## 2026-12-05 — Antigravity (Gemini), revue des recouvrements liés à l'acceptation d'Opengrep
+
+**Verdict : GLOBALEMENT SOLIDE SUR LA DIRECTION (`Opengrep` moteur SAST unique hors Go), MAIS PLUSIEURS ÉCARTS FACTUELS ET TROIS PROPOSITIONS À AJUSTER (`Q31`, `Q34` et la frontière `Error Prone` / `Ruff S`).** Revue effectuée en lecture seule sur `origin/main` au commit `82f6139` (`design.md`, `comments.md`, `issue.md`, `business-rules.md`, `docs/architecture/tech-choices/README.md`, `docs/architecture/options/sast-rules-sources.md`, `code/internal/core/diff.go`) complétée par des vérifications sur les documentations officielles (`biomejs.dev`, `errorprone.info`, `docs.astral.sh/ruff`, `opengrep/opengrep`). Aucun binaire exécuté, aucune implémentation engagée.
+
+### 1. En bref
+
+L'architecture cible proposée par le superviseur (`Opengrep` pour le SAST sur 5 langages et `gosec` pour Go, en conservant tous les outils de bugs, de dépendances et d'infrastructure) est **cohérente et pragmatique** pour une preuve de concept (règle n° 4). En revanche, la vérification montre :
+1. **Des inexactitudes factuelles** dans l'inventaire et le message récapitulatif (18 lignes réelles et non 19 ; règle Biome `noDangerouslySetInnerHtml` absente du message et `noDangerouslySetInnerHtmlWithChildren` absente de `design.md` ; statut `Experimental` de `BanSerializableRead` dans Error Prone ; oubli du détecteur de secrets Go déjà présent dans `code/internal/core/diff.go`).
+2. **Trois points où je propose mieux que le superviseur** :
+   - **Q31 (`Biome security` vs `Opengrep`)** : `31.1` laisse `noGlobalEval` en avertissement dans Biome tout en bloquant `eval` dans Opengrep, ce qui produit **quand même deux diagnostics sur la même ligne**. Je propose un partage strict sans aucun doublon : soit **Biome bloque `eval`** (`noGlobalEval`, symétrique à `Ruff S307` en Python, **ma préférence**), soit `noGlobalEval` est **désactivé** dans Biome si Opengrep gère tout `eval`. Il faut aussi tracer la frontière XSS (`noDangerouslySetInnerHtml`, `noScriptUrl`) avant MCA-160.
+   - **Q34 (`trivy config` et lot L0)** : supprimer tout essai de `trivy config` (`34.1`) revient à choisir une liste bloquante « sur papier » au risque de bloquer nos propres manifestes `infra-gitops` (`controller.yaml`, `renovate.yaml`) en plein lot L6. Je propose de **supprimer la campagne de qualification sur corpus artificiel**, mais de vérifier la liste bloquante directement sur nos **vrais manifestes MCA** au moment du câblage en L6 (10 secondes, zéro corpus dédié).
+   - **Frontière `Error Prone` (Java) vs `Opengrep` (Java + Kotlin)** : l'affirmation « aucune règle Opengrep en double sur JNDI / désérialisation / chiffrement faible » crée un **angle mort involontaire pour Kotlin** (Error Prone ne s'applique qu'à `javac`) et prive le worker IA du rejeu local (Error Prone tourne après compilation, Q23).
+3. **Des impacts collatéraux de l'acceptation d'`Opengrep` omis dans le bilan** : embarquement d'`Opengrep 2.1.0` (~160 Mo) dans les **deux workers IA** en plus de `mca-ci-tools`, vigilance sur la marge mémoire `2 Gi` avec `--enable-interfile`, et nettoyage des mentions obsolètes « Opengrep écarté » dans `design.md` (notamment Q18 et Q19).
+
+---
+
+### 2. Vérification factuelle du message et de `design.md` (`82f6139`)
+
+| Point vérifié | Ce que dit le superviseur (`82f6139`) | Fait vérifié | Impact |
+|---|---|---|---|
+| **Décompte de l'inventaire** | « 19 lignes au total » (message et `design.md` ligne 440) | Le tableau de `design.md` (lignes 421 à 438) contient **18 lignes** de données, pas 19. | Mineur (détail de forme à corriger). |
+| **Règles `security` natives de Biome 2.6.10** | Message : « `eval`, liens `javascript:`, `target=_blank`, `iframe` ». Tableau `design.md` : 5 règles citées ; recouvrement « seulement `eval` ». | Biome 2.6.10 possède **7 règles `lint/security/*`** : `noGlobalEval`, `noScriptUrl`, `noBlankTarget`, `noDangerouslySetInnerHtml`, **`noDangerouslySetInnerHtmlWithChildren`** (absente de `design.md` et du message), `useIframeSandbox`, et `noSecrets` (exclue). `noImpliedEval` (`setTimeout(str)`, `new Function`) est encore en `nursery`. De plus, `noDangerouslySetInnerHtml` et `noScriptUrl` touchent la famille **XSS (CWE-79)**, pas seulement `eval`. | **Moyen** : fausse la frontière de Q31 (voir mes propositions §3). |
+| **Détection de secrets existante dans MCA** | Seul `noSecrets` de Biome est cité (« secrets hors périmètre »). | `code/internal/core/diff.go` (`core.ScanSecrets`, lignes 18–24 et 101–114) applique déjà un contrôle de secrets sur les diffs (clés privées, jetons GitHub, clés AWS, mots de passe littéraux, JWT). | **Moyen** : outil existant à recenser dans l'inventaire pour garantir qu'aucune règle « secrets » n'est dupliquée dans `Opengrep` ni dans `Ruff S` (`S105`–`S107`). |
+| **Frontière `Ruff S` vs `Opengrep` (Python, `28.1`)** | `Ruff S` garde les « appels dangereux », `Opengrep` fait le suivi de la donnée. | `Ruff S` (`flake8-bandit`) inclut **`S608` (`hardcoded-sql-expression`)**, qui détecte par heuristique les chaînes SQL concaténées et **recoupe directement le taint SQL d'`Opengrep`** (avec faux positifs sur constantes SQL), ainsi que **`S105`–`S107`** (mots de passe en dur = secrets). | **Moyen** : préciser dans `28.1` que `S608` et `S105`–`S107` sont **exclus** de la courte liste bloquante `Ruff S`. |
+| **Contrôles de sécurité d'`Error Prone` (Java)** | Tableau ligne 431 : « JNDI, désérialisation, chiffrement faible… Garder ; aucune règle Opengrep en double sur ces cas » (déduit). | Vérifié sur `errorprone.info` : `BanJNDI` (`ERROR`) et `InsecureCryptoUsage`/`InsecureCipherMode` sont bien présents, mais **`BanSerializableRead` (désérialisation) et `BanClassLoader` sont classés `Experimental`** (non actifs par défaut). Surtout : `Error Prone` est un plugin `javac` — il **ne couvre pas Kotlin** et tourne **après compilation** (hors worker IA `2 Gi`). | **Élevé pour MCA-160** : ne pas supprimer les règles `Opengrep` JVM sur ces familles sans traiter Kotlin et la parité worker IA. |
+| **Matrice résumée du message utilisateur** | Kotlin Bugs : « compilateur K2 » ; Java Bugs : « Error Prone » ; Java/Kotlin SCA : « osv-scanner / verrous Gradle ». | Omet dans le tableau résumé du message `Detekt` (pourtant cité plus bas dans « Rien à trancher »), `NullAway` (optionnel Java), les plugins **CycloneDX Maven/Gradle** (SCA), et les outils de rendu **`Helm` + `Kustomize`**. | Faible (incohérence mineure entre le tableau résumé et `design.md`). |
+| **Support `Opengrep 2.x` en Rust et Kotlin** | « aucune case sans solution » (d'après `supports_intrafile` et `--enable-interfile`). | Confirmé sur `opengrep/opengrep` (`docs/interfile/`), avec prise en charge dédiée des blocs `impl` Rust et des fonctions de portée Kotlin (`let`, `also`, `?:`). **Limites connues à noter** : en Rust, l'arbre syntaxique n'expanse pas les macros compilateur (appels imbriqués dans des arguments de macros suivis dans la demande de fusion 855) ; en Kotlin, accesseurs de propriétés personnalisés suivis dans la demande de fusion 842 ; en mode `--enable-interfile`, profondeur bornée à `3` par défaut (`--interfile-depth`). | **Informatif** (ne remet pas en cause le choix d'`Opengrep`, mais évite de le présenter comme exempt d'angles morts). |
+| **État interne de `design.md`** | `Opengrep` admis (Q25), questions 16, 17 et 24 censées tomber. | Plusieurs sections de `design.md` (lignes 30, 128, 140, 153, 528, 565) affirment encore qu'`Opengrep` est « définitivement écarté » et limitent l'image CI / workers IA à `Biome` seul. | **Important** : à nettoyer dès validation de Q30–Q34 pour éviter toute contradiction lors de la mise à jour de `plan.md`. |
+
+---
+
+### 3. Mes propositions sur les recouvrements et sur chaque question (`Q30`–`Q34`, `Q22`)
+
+#### Question 30 — JS/TS : remplacer les plugins `Biome` par `Opengrep` ?
+- **Ma position : d'accord avec `30.1` (Remplacer par `Opengrep`).**
+- **Pourquoi** : dès lors qu'`Opengrep` est admis (`25`), maintenir des plugins JS `Biome 2.6` en *Developer Preview* (strictement intra-fichier, sans taint, non qualifiés hors ligne, API instable) pour détecter les mêmes 5 familles qu'`Opengrep` (déjà mesuré **5/5 failles, 0 faux blocage, inter-fichiers, 0,25 s** sur le corpus MCA) ajouterait de la complexité sans aucun gain.
+- **Complément indispensable** : acter explicitement que le binaire statique `Opengrep 2.1.0` et les règles YAML MCA sont embarqués à la fois dans `mca-ci-tools` **et** dans les deux workers IA (`mca-worker-repair`, `mca-worker-ui`) avec `--disable-nosem` et lecture stricte *fail-closed* des codes de sortie et erreurs JSON dans `mca-ci-step`.
+
+#### Question 31 — JS/TS : garder les règles `security` natives de `Biome` à côté d'`Opengrep` ?
+- **Ma position : je ne recommande pas `31.1` telle que formulée (elle crée un double diagnostic sur `eval`). Je propose deux options propres sans doublon, avec une préférence nette pour `31-A` :**
+  - **Proposition `31-A` (ma recommandation — zéro doublon, symétrique à `28.1` `Ruff S`)** :
+    - **Garder dans `Biome` les 6 règles `security` natives sûres** (`noGlobalEval`, `noScriptUrl`, `noBlankTarget`, `noDangerouslySetInnerHtml`, `noDangerouslySetInnerHtmlWithChildren`, `useIframeSandbox` ; `noSecrets` reste exclu).
+    - **Confier `eval()` direct exclusivement à `Biome` (`noGlobalEval` bloquant)** — exactement comme `Ruff S307` garde `eval()` en Python (`28.1`) : c'est un appel intrinsèquement dangereux qui ne dépend pas d'un chemin de donnée, détecté gratuitement en ~50 ms sans règle YAML à maintenir.
+    - **Confier à `Opengrep` ce que `Biome` ne fait pas** : suivi de flux (`taint`) sur SQL, commande système, traversée de chemin, XSS DOM (`innerHTML` / `outerHTML` / `insertAdjacentHTML`), SSRF, et les formes indirectes d'exécution dynamique (`new Function`, `setTimeout(string)`) tant que `noImpliedEval` est en `nursery`. Aucune règle `Opengrep` en double sur `eval()` simple ni sur `javascript:` / `target=_blank` / `iframe`.
+    - *Note d'implémentation* : dans `mca-ci-step`, mapper la règle `Biome` `lint/security/noGlobalEval` (et `noScriptUrl` / `noDangerouslySetInnerHtml` si jugées graves) sur la gravité `security_critical` (`11.1`) au même titre que `Ruff S307`, ce qui est trivial puisque tout passe par le même contrat `store.QualityResult`.
+  - **Proposition `31-B` (alternative si vous voulez que 100 % des escalades `11.1` en JS/TS viennent d'`Opengrep` seul)** :
+    - Garder dans `Biome` uniquement les règles sans recouvrement (`noBlankTarget`, `useIframeSandbox`, `noScriptUrl`, `noDangerouslySetInnerHtml`, `noDangerouslySetInnerHtmlWithChildren`), et **désactiver `noGlobalEval` (`"off"`)** dans le `biome.json` imposé par MCA (au lieu de le laisser en avertissement comme `31.1`), afin d'avoir **strictement 1 diagnostic et 1 blocage** via `Opengrep` sur `eval`.
+
+#### Question 32 — Python : ajouter `Pysa` à `Opengrep` ?
+- **Ma position : pleinement d'accord avec `32.1` (Ne pas ajouter `Pysa`).**
+- **Pourquoi** : recouvrement total avec `Opengrep`, second binaire OCaml + environnement Python complet + modèles `.pysa` à maintenir, totalement disproportionné pour MCA (règle n° 4). Le garder en recours documenté suffit largement.
+- **Précision à ajouter sur `28.1` (`Ruff S`)** : dans la courte liste bloquante `Ruff S` (appels intrinsèquement dangereux : `S307`, `S301`, `S506`, `S602`, `S501`…), **exclure explicitement `S608`** (SQL concaténé → doublon bruyant avec le taint SQL d'`Opengrep`) et **`S105`–`S107`** (secrets → hors SAST).
+
+#### Question 33 — Java et Kotlin : ajouter `SpotBugs` + `Find Security Bugs` après compilation ?
+- **Ma position : d'accord avec `33.1` (Ne pas ajouter `SpotBugs` + `FSB`), mais je corrige le traitement du recouvrement `Error Prone` :**
+  - **Pourquoi `33.1` est le bon choix** : évite un outil post-compilation supplémentaire non rejouable dans le worker IA `2 Gi`, peu entretenu (aucune release depuis juin 2025) et faible sur Kotlin. La question 24 tombe proprement.
+  - **Ma proposition sur le recouvrement `Error Prone` (ligne 431 de `design.md`)** :
+    - **Ne pas** s'interdire d'écrire des règles `Opengrep` JVM sur JNDI, désérialisation et chiffrement faible.
+    - **Pourquoi** : (1) `Error Prone` ne tourne **pas sur Kotlin** ; (2) `BanSerializableRead` y est encore `Experimental` ; (3) `Error Prone` tourne **après compilation** (hors worker IA, Q23), alors qu'`Opengrep` tourne sur sources et est rejoué par le worker IA.
+    - **Règle de partage propre pour MCA-160** : confier la sécurité applicative JVM (injections + JNDI + désérialisation + crypto faible) à **`Opengrep` pour Java et Kotlin**, et limiter `Error Prone` à sa liste fermée de **bugs de compilation/correctness** (en désactivant `BanJNDI` / `InsecureCryptoUsage` si jamais une règle `Opengrep` Java identique est activée, afin de respecter « 1 seule alerte par faille » tout en gardant la parité Java/Kotlin et le rejeu IA).
+
+#### Question 34 — Portée de « pas de campagne de mesure » sur le lot L0 de MCA-411 ?
+- **Ma position : désaccord partiel avec `34.1` telle que formulée. Je propose une variante `34-A` plus sûre et fidèle à la décision de l'utilisateur :**
+  - **Constat** :
+    - Sur `(a)` (lancement hors ligne `arm64`/`amd64`), **`Biome 2.6.10`, `Trivy 0.77.0`, `Kubeconform 0.6.7` et `Opengrep 2.1.0` ont déjà été exécutés hors ligne** en L0 / L0 bis. Les seuls éléments jamais lancés hors ligne sont **`kustomize`** (Q20) et le **jeu complet de schémas `Kubeconform`** (Q21).
+    - Sur `(b)`, le superviseur met dans le même sac « retester si Trivy détecte des failles sur un corpus artificiel » (ce que l'utilisateur refuse à juste titre) et « vérifier que la courte liste bloquante `trivy config` (`14.1`) ne rejette pas **nos propres manifestes `infra-gitops` et `apps-gitops`** ». Or les revues précédentes ont déjà relevé des cas sensibles dans `controller.yaml` (`state-perms`) et `renovate.yaml`. Fixer la liste bloquante à l'aveugle sans la passer une seule fois sur nos manifestes déplace simplement l'échec en plein lot L6.
+  - **Proposition `34-A` (recommandée)** :
+    1. **Supprimer toute campagne de test de détection sur corpus artificiel** (ni pour MCA-160, ni pour `trivy config`, ni re-test d'`Opengrep`/`Biome` déjà qualifiés).
+    2. **Réduire L0 au strict minimum technique** : vérifier le téléchargement épinglé (SHA-256 / signature) et le lancement hors ligne `arm64` + `amd64` uniquement pour les briques pas encore exécutées (`kustomize` et schémas `Kubeconform`).
+    3. **Vérifier la courte liste bloquante `trivy config` directement sur les vrais rendus `infra-gitops` (`helm template`), `apps-gitops` (`kustomize build`) et `code/demo-app/Dockerfile`** comme contrôle d'intégration normal du lot L6 (quelques secondes, zéro corpus dédié).
+
+#### Question 22 — Confirmer le domaine public (`CC0-1.0`) ?
+- **Ma position : d'accord avec `22.1` (Accepter `CC0-1.0`).**
+- **Pourquoi** : `Opengrep` embarque effectivement `sogaiu/tree-sitter-clojure` sous `CC0-1.0`. L'acceptation d'`Opengrep` (`25`) implique `22.1`. La grammaire Clojure est inutilisée par MCA, le risque brevet est négligeable en pratique et `CC0-1.0` n'impose aucune restriction d'usage (cohérent avec E9). Penser à reporter la mise à jour dans `docs/manuals/administrator/business-rules.md` dès confirmation, et rappeler que la distribution d'`Opengrep` (`LGPL-2.1`) demande de conserver les notices et l'accès aux sources amont dans le kit.
+
+---
+
+### 4. Synthèse des recouvrements corrigée (chaîne complète)
+
+| Outil / composant | Recouvrement réel avec `Opengrep` | Proposition retenue |
+|---|---|---|
+| Plugins JS de `Biome` (JS/TS) | Total | **Remplacer par `Opengrep`** (`30.1`) |
+| Règles `security` natives de `Biome` (6 règles sûres : `noGlobalEval`, `noScriptUrl`, `noBlankTarget`, `noDangerouslySetInnerHtml`, `noDangerouslySetInnerHtmlWithChildren`, `useIframeSandbox`) | Partiel : `eval` aujourd'hui ; XSS (`noDangerouslySetInnerHtml`, `noScriptUrl`) à terme | **Garder les 6 sans aucun doublon** : `Biome` bloque `eval` (`noGlobalEval`, comme `Ruff S307`) et les motifs fixes ; `Opengrep` gère le taint et `new Function`/`setTimeout(str)` (`31-A`), ou `noGlobalEval: "off"` si tout `eval` passe par `Opengrep` (`31-B`) |
+| `noSecrets` de `Biome` | Aucun (secrets) | **Déjà exclu** (4 faux positifs sur `demo-app`) |
+| **`core.ScanSecrets`** (`code/internal/core/diff.go`) *(omis dans l'inventaire)* | Aucun (secrets dans les diffs) | **Garder** ; ne jamais ajouter de règles « secrets » dans `Opengrep` ni `Ruff S` (`S105`–`S107`) |
+| `gosec` autonome (Go) | Total en théorie | **Garder** (`27.1`) ; `Opengrep` ne tourne pas sur Go |
+| `gosec` intégré à `golangci-lint` | Doublon de `gosec` | **Désactivé** dans `golangci-lint` |
+| `Ruff S` (Python) | Partiel (`S608` SQL recoupe le taint SQL ; `S105`–`S107` secrets) | **Garder en liste fermée d'appels dangereux** (`28.1`), en **excluant explicitement `S608` et `S105`–`S107`** |
+| `Pysa` (Python) | Total | **Ne pas ajouter**, secours documenté (`32.1`) |
+| `Foxguard`, `Nyx`, `Joern` (Python, Rust) | Total | **Secours documentés**, non installés (`29.1`) |
+| `SpotBugs` + `Find Security Bugs` et `OpenTaint` (Java, Kotlin) | Total | **Ne pas ajouter** (`33.1`) ; Q24 tombe |
+| Contrôles de sécurité d'`Error Prone` (Java seul : `BanJNDI`, `InsecureCryptoUsage`, `BanSerializableRead` expérimental) | Partiel sur Java uniquement ; **aucun sur Kotlin** ; post-build hors worker IA | **Ne pas compter sur `Error Prone` pour la sécurité JVM** : couvrir JNDI / désérialisation / crypto dans **`Opengrep` pour Java + Kotlin** (rejouable par l'IA) et désactiver le doublon dans `Error Prone` le jour où la règle `Opengrep` Java est ajoutée |
+| Outils de bugs : `Biome` (`correctness`), `golangci-lint` + `go vet`, `Ruff` + `ty`, `Clippy`, `Error Prone` (bugs), `NullAway`, compilateur K2, `Detekt` | Aucun (types / compilation / AST de bugs) | **Garder** ; emplacement des outils qui compilent : **Q23** |
+| Outils de dépendances / licences : `osv-scanner`, `govulncheck`, `cargo-deny`, plugins CycloneDX Maven/Gradle | Aucun | **Garder** |
+| `Trivy config` (`Dockerfile`, manifestes rendus) | Partiel théorique (YAML/Dockerfile), catalogue prêt dans Trivy | **Garder** ; aucune règle `Opengrep` sur `Dockerfile`/manifestes ; vérifier la liste bloquante sur les vrais rendus MCA en L6 (`34-A`) |
+| SBOM `Trivy`, `Kubeconform`, `Helm`, `Kustomize` | Aucun | **Garder** (Q20 et Q21 restent à trancher) |
+| `SonarQube`, `CodeQL`, `Semgrep CE`, `Bearer`, `Sighthound` | Remplacés / écartés | **Retirés ou écartés** (`1.1`, `26.1`, §5.2) |
+
+---
+
+### 5. Impacts collatéraux de l'admission d'`Opengrep` à traiter juste après ces arbitrages
+
+1. **Parité CI / workers IA et marge mémoire `2 Gi` (Q18, Q19)** :
+   - `Opengrep 2.1.0` (~160 Mo, binaire statique `musl` compatible Alpine) doit être embarqué dans **`mca-ci-tools` ET dans les workers IA (`mca-worker-repair`, `mca-worker-ui`)** pour que l'IA rejoue exactement la porte SAST avant de pousser un correctif.
+   - `18.1` (`Alpine 3.24`) reste parfaitement compatible, mais le texte de Q18 et Q19 dans `design.md` doit être actualisé (il exclut encore `Opengrep`).
+   - En rejeu dans le worker IA (`2 Gi` partagés avec OpenHands), garder `--interfile-depth 3` (défaut) ou prévoir le repli `--taint-intrafile` si la consommation dépasse la marge mémoire sur un gros dépôt.
+2. **Questions encore ouvertes après ce bloc** : une fois `30`, `31`, `32`, `33`, `34` et `22` tranchées, il restera pour débloquer l'implémentation de MCA-411 les questions **Q18** (Alpine vs Debian), **Q19** (1 image CI unifiée vs 2), **Q20** (`kustomize` binaire vs bibliothèque) et **Q21** (jeu de schémas `Kubeconform`), ainsi que **Q23** pour MCA-160.
+3. **Réponse synthétique suggérée si vous suivez mes propositions** : `30.1, 31-A (Biome bloque eval + 5 règles sûres, zéro règle Opengrep en double sur eval), 32.1 (+ exclure S608 et S105-S107 de Ruff S), 33.1 (+ Opengrep gère aussi JNDI/désérialisation/crypto pour Java et Kotlin), 34-A (L0 réduit à kustomize + schémas Kubeconform ; liste trivy config vérifiée sur nos vrais manifestes en L6), 22.1`.
+
+### 6. Sources primaires vérifiées
+
+- Dépôt MCA (`origin/main` à `82f6139`) : `design.md`, `comments.md`, `issue.md`, `docs/manuals/administrator/business-rules.md`, `docs/architecture/tech-choices/README.md`, `docs/architecture/options/sast-rules-sources.md`, `code/internal/core/diff.go`.
+- **Biome** (`lint/security/*`, v2.6.10) : [Règles `security`](https://biomejs.dev/linter/rules/) (`noBlankTarget`, `noDangerouslySetInnerHtml`, `noDangerouslySetInnerHtmlWithChildren`, `noGlobalEval`, `noScriptUrl`, `noSecrets`, `useIframeSandbox`) et [`noImpliedEval` (`nursery`)](https://biomejs.dev/linter/rules/no-implied-eval/).
+- **Error Prone** : [`InsecureCryptoUsage`](https://errorprone.info/bugpattern/InsecureCryptoUsage), [`BanJNDI`](https://errorprone.info/bugpattern/BanJNDI), [`BanSerializableRead`](https://errorprone.info/bugpattern/BanSerializableRead) (`Experimental`), [`BanClassLoader`](https://errorprone.info/bugpattern/BanClassLoader) (`Experimental`).
+- **Ruff** (`flake8-bandit`) : [`S608`](https://docs.astral.sh/ruff/rules/hardcoded-sql-expression/), [`S602`](https://docs.astral.sh/ruff/rules/subprocess-popen-with-shell-equals-true/), [`S307`](https://docs.astral.sh/ruff/rules/suspicious-eval-usage/), [`S105`](https://docs.astral.sh/ruff/rules/hardcoded-password-string/).
+- **Opengrep 2.x** : [`opengrep/opengrep` `docs/interfile/`](https://github.com/opengrep/opengrep/tree/main/docs/interfile) (architecture `projidx`, particularités Rust `impl`, options `--enable-interfile` et `--interfile-depth`, demandes de fusion 842 et 855).
